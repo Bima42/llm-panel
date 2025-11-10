@@ -12,10 +12,8 @@
 - Les fichiers matchant un pattern sont invisibles dans l'autocomplétion
 
 **Insertion - Fichier unique :**
-```markdown
 ```extension path/to/file.ext
 [contenu du fichier]
-```
 ```
 
 **Insertion - Dossier :**
