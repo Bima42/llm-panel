@@ -15,9 +15,32 @@ Bouton `...` dans la navbar ouvre la modal settings.
 **Paramètres initiaux :**
 ```json
 {
-  "appearance": "system" // ou "light" / "dark"
+  "appearance": "system",
+  "globalFileExclusions": [
+    "node_modules/",
+    ".git/",
+    "dist/",
+    "build/",
+    "*.log",
+    ".next/",
+    ".cache/",
+    "coverage/",
+    "*.sql"
+  ]
 }
 ```
+
+## Paramètres
+
+### `appearance`
+- Valeurs possibles : `"system"`, `"light"`, `"dark"`
+- Thème de l'application
+
+### `globalFileExclusions`
+- Array de patterns d'exclusion (format `.gitignore`)
+- Utilisé comme **valeur par défaut** lors de la création d'un nouveau chat
+- Chaque nouveau chat est initialisé avec une copie de ces patterns
+- Modifiable dans le JSON des settings
 
 ## Comportement
 

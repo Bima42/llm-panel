@@ -27,10 +27,35 @@ Tous les fichiers sont en JSON ou markdown, stockés localement.
 
 #### `/settings`
 - `settings.json` : Configuration globale de l'application
+  - Contient `globalFileExclusions` : patterns par défaut pour tous les nouveaux chats
 
 #### `/chats`
 - Un fichier JSON par chat sauvegardé
 - Contient tout l'historique du chat en markdown
+- **Structure d'un chat :**
+```json
+{
+  "id": "uuid",
+  "name": "Nom du chat",
+  "worktree": "/path/to/worktree",
+  "model": "model-id",
+  "createdAt": "timestamp",
+  "updatedAt": "timestamp",
+  "fileExclusions": [
+    "node_modules/",
+    "*.sql",
+    "dist/"
+  ],
+  "messages": [...]
+}
+```
+
+**Champ `fileExclusions` :**
+- Array de patterns d'exclusion spécifiques à ce chat
+- **Initialisé avec une copie de `globalFileExclusions`** lors de la création du chat
+- Modifiable via la modal de configuration d'exclusion (bouton ignore)
+- Utilisé par la commande `/file` pour filtrer les fichiers du worktree
+- Indépendant des settings globaux après création (modifications locales au chat)
 
 #### `/prompts`
 - Un fichier par prompt

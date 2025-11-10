@@ -10,6 +10,7 @@ Interface minimaliste centrée sur l'éditeur, divisée en trois zones : navbar 
 
 - **Nom du folder** : Affiche le worktree actuel
 - **Titre du chat** : Éditable, vide (blank) si nouveau chat
+- **Bouton ignore** : Ouvre la modal de configuration d'exclusion de fichiers
 - **Bouton `+`** : Crée un nouveau chat vide
 - **Bouton liste** : Ouvre la page d'historique des chats
 - **Bouton code `</>`** : Ouvre le panel de gestion des prompts
