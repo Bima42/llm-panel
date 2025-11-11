@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { Editor } from '@/components/editor';
+import { ChatView } from '@/components/chat-view';
 
 export const Route = createFileRoute('/chat/$id')({
-    component: Editor
+    component: ChatView
 });
