@@ -32,9 +32,9 @@ module.exports = {
     {
       name: '@electron-forge/plugin-webpack',
       config: {
-        mainConfig: './webpack.main.config.js',
+        mainConfig: './config/webpack.main.config.js',
         renderer: {
-          config: './webpack.renderer.config.js',
+          config: './config/webpack.renderer.config.js',
           entryPoints: [
             {
               html: './src/index.html',
