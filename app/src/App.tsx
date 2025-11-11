@@ -6,7 +6,8 @@ import {
   List, 
   Code, 
   MoreHorizontal, 
-  Send 
+  ArrowUp,
+  ChevronDown
 } from 'lucide-react';
 
 // Interface for the directory result from Electron API
@@ -17,17 +18,20 @@ interface DirectoryResult {
 }
 
 // WorktreeBar Component - Top bar showing current worktree
-const WorktreeBar: React.FC<{ 
+const WorktreeBar = ({ 
+  path, 
+  onSelect 
+}: { 
   path: string; 
   onSelect: () => void 
-}> = ({ path, onSelect }) => {
+}) => {
   return (
     <div 
       onClick={onSelect}
-      className="w-full bg-gray-100 border-b border-gray-200 px-4 py-2 cursor-pointer hover:bg-gray-150 transition-colors"
+      className="w-full bg-gray-100 border-b border-gray-200 px-3 py-1.5 cursor-pointer hover:bg-gray-150 transition-colors"
     >
-      <div className="flex items-center gap-2 text-sm text-gray-600">
-        <Folder size={14} />
+      <div className="flex items-center gap-1.5 text-xs text-gray-600">
+        <Folder size={12} />
         <span className="font-mono">
           {path || 'No worktree selected - Click to select'}
         </span>
@@ -37,9 +41,9 @@ const WorktreeBar: React.FC<{
 };
 
 // Navbar Component - Chat title and action buttons
-const Navbar: React.FC<{ chatName: string }> = ({ chatName }) => {
+const Navbar = ({ chatName }: { chatName: string }) => {
   return (
-    <div className="w-full bg-white border-b border-gray-200 px-6 py-3">
+    <div className="w-full bg-white border-b border-gray-200 px-4 py-1.5">
       <div className="flex items-center justify-between">
         {/* Left: Chat title */}
         <input
@@ -47,49 +51,49 @@ const Navbar: React.FC<{ chatName: string }> = ({ chatName }) => {
           value={chatName}
           placeholder="Untitled chat"
           readOnly
-          className="text-lg font-medium text-gray-800 bg-transparent border-none outline-none placeholder:text-gray-400"
+          className="text-sm font-medium text-gray-800 bg-transparent border-none outline-none placeholder:text-gray-400"
         />
         
         {/* Right: Action buttons */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1">
           <button 
             disabled
-            className="p-2 hover:bg-gray-100 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="p-1.5 hover:bg-gray-100 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             title="File exclusions"
           >
-            <Ban size={18} className="text-gray-600" />
+            <Ban size={14} className="text-gray-600" />
           </button>
           
           <button 
             disabled
-            className="p-2 hover:bg-gray-100 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="p-1.5 hover:bg-gray-100 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             title="New chat"
           >
-            <Plus size={18} className="text-gray-600" />
+            <Plus size={14} className="text-gray-600" />
           </button>
           
           <button 
             disabled
-            className="p-2 hover:bg-gray-100 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="p-1.5 hover:bg-gray-100 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             title="Chat history"
           >
-            <List size={18} className="text-gray-600" />
+            <List size={14} className="text-gray-600" />
           </button>
           
           <button 
             disabled
-            className="p-2 hover:bg-gray-100 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="p-1.5 hover:bg-gray-100 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             title="Prompts library"
           >
-            <Code size={18} className="text-gray-600" />
+            <Code size={14} className="text-gray-600" />
           </button>
           
           <button 
             disabled
-            className="p-2 hover:bg-gray-100 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="p-1.5 hover:bg-gray-100 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             title="Settings"
           >
-            <MoreHorizontal size={18} className="text-gray-600" />
+            <MoreHorizontal size={14} className="text-gray-600" />
           </button>
         </div>
       </div>
@@ -98,16 +102,19 @@ const Navbar: React.FC<{ chatName: string }> = ({ chatName }) => {
 };
 
 // ContentArea Component - Main content showing worktree files
-const ContentArea: React.FC<{ 
+const ContentArea = ({ 
+  worktreePath, 
+  files 
+}: { 
   worktreePath: string; 
   files: string[] 
-}> = ({ worktreePath, files }) => {
+}) => {
   if (!worktreePath) {
     return (
       <div className="flex-1 flex items-center justify-center bg-white">
         <div className="text-center text-gray-400">
-          <Folder size={48} className="mx-auto mb-4 opacity-50" />
-          <p className="text-lg">Select a worktree to get started</p>
+          <Folder size={32} className="mx-auto mb-3 opacity-50" />
+          <p className="text-sm">Select a worktree to get started</p>
         </div>
       </div>
     );
@@ -115,16 +122,16 @@ const ContentArea: React.FC<{
 
   return (
     <div className="flex-1 bg-white overflow-y-auto">
-      <div className="p-6">
-        <h2 className="text-sm font-semibold text-gray-500 mb-4 uppercase tracking-wide">
+      <div className="p-4">
+        <h2 className="text-xs font-semibold text-gray-500 mb-3 uppercase tracking-wide">
           Worktree Contents ({files.length} items)
         </h2>
         
-        <ul className="space-y-1">
+        <ul className="space-y-0.5">
           {files.map((file, index) => (
             <li
               key={index}
-              className="px-3 py-2 text-sm font-mono text-gray-700 hover:bg-gray-50 rounded transition-colors"
+              className="px-2 py-1.5 text-xs font-mono text-gray-700 hover:bg-gray-50 rounded transition-colors"
             >
               {file}
             </li>
@@ -136,31 +143,33 @@ const ContentArea: React.FC<{
 };
 
 // Footer Component - Token counter, model selector, send button
-const Footer: React.FC = () => {
+const Footer = () => {
   return (
-    <div className="w-full bg-white border-t border-gray-200 px-6 py-3">
-      <div className="flex items-center justify-between">
-        {/* Left: Token counter */}
-        <div className="text-sm text-gray-600 font-mono">
-          2.8k / 200k
+    <div className="w-full bg-white border-t border-gray-200 px-4 py-1.5">
+      <div className="flex items-center justify-end gap-3">
+        {/* Token counter */}
+        <div className="text-xs text-gray-600 font-mono">
+          2.8k/200k
         </div>
         
-        {/* Center: Model selector */}
-        <div className="flex items-center gap-2 px-4 py-1.5 bg-gray-50 rounded-lg border border-gray-200">
-          <span className="text-lg">🤖</span>
-          <span className="text-sm font-medium text-gray-700">
-            Claude Sonnet 4.5
-          </span>
-        </div>
-        
-        {/* Right: Send button */}
+        {/* Model selector */}
         <button
           disabled
-          className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          className="flex items-center gap-1.5 px-2 py-1 hover:bg-gray-50 rounded transition-colors disabled:cursor-not-allowed"
         >
-          <span className="text-sm font-medium">Send</span>
-          <span className="text-xs opacity-75">⌘ ↵</span>
-          <Send size={16} />
+          <span className="text-xs font-medium text-gray-700">
+            Claude Sonnet 4.5
+          </span>
+          <ChevronDown size={12} className="text-gray-500" />
+        </button>
+        
+        {/* Send button */}
+        <button
+          disabled
+          className="flex items-center gap-1.5 px-2 py-1 hover:bg-gray-100 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <span className="text-xs font-medium text-gray-700">Send</span>
+          <ArrowUp size={14} className="text-gray-600" />
         </button>
       </div>
     </div>
@@ -168,7 +177,7 @@ const Footer: React.FC = () => {
 };
 
 // Main App Component
-const App: React.FC = () => {
+const App = () => {
   const [worktreePath, setWorktreePath] = useState<string>('');
   const [files, setFiles] = useState<string[]>([]);
   const [chatName] = useState<string>('');
