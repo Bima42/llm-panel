@@ -4,7 +4,7 @@
       "module": "ESNext",
       "lib": ["ES2020", "DOM", "DOM.Iterable"],
       "jsx": "react-jsx",
-      "moduleResolution": "node",
+      "moduleResolution": "bundler",
       "resolveJsonModule": true,
       "allowJs": true,
       "checkJs": false,
@@ -19,8 +19,9 @@
       "noImplicitReturns": true,
       "skipLibCheck": true,
       "allowSyntheticDefaultImports": true,
+      "isolatedModules": true,
       "types": ["node"]
     },
     "include": ["src/**/*"],
-    "exclude": ["node_modules", ".webpack", "out"]
+    "exclude": ["node_modules", ".vite", "out"]
   }

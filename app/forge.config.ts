@@ -30,22 +30,28 @@ module.exports = {
       config: {},
     },
     {
-      name: '@electron-forge/plugin-webpack',
+      name: '@electron-forge/plugin-vite',
       config: {
-        mainConfig: './config/webpack.main.config.js',
-        renderer: {
-          config: './config/webpack.renderer.config.js',
-          entryPoints: [
-            {
-              html: './src/index.html',
-              js: './src/renderer.tsx',
-              name: 'main_window',
-              preload: {
-                js: './src/preload.ts',
-              },
-            },
-          ],
-        },
+        // `build` can specify multiple entry builds, which can be
+        // Main process, Preload scripts, Worker process, etc.
+        build: [
+          {
+            // `entry` is an alias for `build.lib.entry`
+            // in the corresponding file of `config`.
+            entry: 'src/main.ts',
+            config: 'vite.main.config.ts',
+          },
+          {
+            entry: 'src/preload.ts',
+            config: 'vite.preload.config.ts',
+          },
+        ],
+        renderer: [
+          {
+            name: 'main_window',
+            config: 'vite.renderer.config.ts',
+          },
+        ],
       },
     },
     // Fuses are used to enable/disable various Electron functionality

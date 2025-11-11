@@ -1,5 +1,5 @@
 /**
- * This file will automatically be loaded by webpack and run in the "renderer" context.
+ * This file will automatically be loaded by Vite and run in the "renderer" context.
  * To learn more about the differences between the "main" and the "renderer" context in
  * Electron, visit:
  *
@@ -18,7 +18,7 @@ import App from './app';
 import './styles.css';
 
 console.log(
-  '👋 This message is being logged by "renderer.tsx", included via webpack',
+  '👋 This message is being logged by "renderer.tsx", included via Vite',
 );
 
 // Get the root element
