@@ -1,0 +1,14 @@
+{
+  "appearance": "system",
+  "globalFileExclusions": [
+    "node_modules/",
+    ".git/",
+    "dist/",
+    "build/",
+    "*.log",
+    ".next/",
+    ".cache/",
+    "coverage/",
+    "*.sql"
+  ]
+}

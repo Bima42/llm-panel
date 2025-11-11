@@ -1,4 +1,9 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import { databaseApiContract, DatabaseAPI } from './db/database-contract';
+
+// ============================================================================
+// TYPE DEFINITIONS
+// ============================================================================
 
 // Interface for the directory reading result
 interface DirectoryResult {
@@ -7,17 +12,38 @@ interface DirectoryResult {
   error?: string;
 }
 
-// Interface for the Electron API exposed to the renderer
+// Interface for the full Electron API exposed to the renderer
 interface ElectronAPI {
   openDirectory: () => Promise<DirectoryResult>;
+  database: DatabaseAPI;
 }
 
-// Expose the API to communicate with the main process
-contextBridge.exposeInMainWorld('electronAPI', {
-  openDirectory: () => ipcRenderer.invoke('dialog:openDirectory')
-} as ElectronAPI);
+// ============================================================================
+// API GENERATION & EXPOSURE
+// ============================================================================
 
-// Declare the global Window interface augmentation
+const createDatabasePreloadAPI = (): DatabaseAPI => {
+  const api: Partial<DatabaseAPI> = {};
+  
+  for (const [key, channel] of Object.entries(databaseApiContract)) {
+    const apiKey = key as keyof DatabaseAPI;
+    (api[apiKey] as any) = (...args: any[]) => ipcRenderer.invoke(channel, ...args);
+  }
+  
+  return api as DatabaseAPI;
+};
+
+
+contextBridge.exposeInMainWorld('electronAPI', {
+  openDirectory: () => ipcRenderer.invoke('dialog:openDirectory'),
+  database: createDatabasePreloadAPI(),
+});
+
+
+// ============================================================================
+// GLOBAL WINDOW TYPE AUGMENTATION
+// ============================================================================
+
 declare global {
   interface Window {
     electronAPI: ElectronAPI;
