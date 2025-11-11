@@ -1,7 +1,7 @@
 {
-  "id": "eb66451e-3011-4ce0-9e7b-328f3229a60e",
+  "id": "90a1fe05-14b8-42b6-853d-24cc5a7366ae",
   "name": "New Chat 2",
-  "worktree": "/no/worktree/selected",
+  "worktree": "/Users/eddiebennacer/Documents/Programming/Config",
   "model": "claude-3-sonnet",
   "fileExclusions": [
     "node_modules/",
@@ -15,6 +15,6 @@
     "*.sql"
   ],
   "messages": [],
-  "createdAt": 1762872938992,
-  "updatedAt": 1762872938992
+  "createdAt": 1762874691686,
+  "updatedAt": 1762874691686
 }

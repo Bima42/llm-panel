@@ -1,9 +1,10 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { ipcMain } from 'electron';
+import { ipcMain, IpcMainInvokeEvent } from 'electron';
 import { Chat, CreateChatInput, UpdateChatInput } from '../types/TChat';
 import { Prompt, CreatePromptInput, UpdatePromptInput } from '../types/TPrompt';
 import { Settings, DEFAULT_SETTINGS } from '../types/TSettings';
+import { databaseApiContract, DatabaseAPI } from './database-contract';
 
 // ============================================================================
 // CONSTANTS - Path de base de données
@@ -19,6 +20,9 @@ const SETTINGS_FILE = path.join(APP_DATA_PATH, 'settings.json');
 // ============================================================================
 
 class Database {
+  // ... (toutes les méthodes de la classe Database restent inchangées)
+  // getSettings, updateSettings, getAllChats, etc.
+  
   /**
    * Initialise la base de données
    */
@@ -290,35 +294,33 @@ class Database {
       throw error;
     }
   }
-
+  
   // ==========================================================================
   // IPC REGISTRATION
   // ==========================================================================
 
-  /**
-   * Enregistre tous les handlers IPC
-   * À appeler dans main.ts après l'initialisation
-   */
   registerIPC(): void {
-    // Settings
-    ipcMain.handle('db:getSettings', () => this.getSettings());
-    ipcMain.handle('db:updateSettings', (_, settings) => this.updateSettings(settings));
-    
-    // Chats
-    ipcMain.handle('db:getAllChats', () => this.getAllChats());
-    ipcMain.handle('db:getChatById', (_, id) => this.getChatById(id));
-    ipcMain.handle('db:createChat', (_, input) => this.createChat(input));
-    ipcMain.handle('db:updateChat', (_, id, updates) => this.updateChat(id, updates));
-    ipcMain.handle('db:deleteChat', (_, id) => this.deleteChat(id));
-    
-    // Prompts
-    ipcMain.handle('db:getAllPrompts', () => this.getAllPrompts());
-    ipcMain.handle('db:getPromptById', (_, id) => this.getPromptById(id));
-    ipcMain.handle('db:createPrompt', (_, input) => this.createPrompt(input));
-    ipcMain.handle('db:updatePrompt', (_, id, updates) => this.updatePrompt(id, updates));
-    ipcMain.handle('db:deletePrompt', (_, id) => this.deletePrompt(id));
+    const handlers: { [K in keyof DatabaseAPI]: (event: IpcMainInvokeEvent, ...args: any[]) => Promise<any> } = {
+      getSettings: () => this.getSettings(),
+      updateSettings: (_, settings) => this.updateSettings(settings),
+      getAllChats: () => this.getAllChats(),
+      getChatById: (_, id) => this.getChatById(id),
+      createChat: (_, input) => this.createChat(input),
+      updateChat: (_, id, updates) => this.updateChat(id, updates),
+      deleteChat: (_, id) => this.deleteChat(id),
+      getAllPrompts: () => this.getAllPrompts(),
+      getPromptById: (_, id) => this.getPromptById(id),
+      createPrompt: (_, input) => this.createPrompt(input),
+      updatePrompt: (_, id, updates) => this.updatePrompt(id, updates),
+      deletePrompt: (_, id) => this.deletePrompt(id),
+    };
 
-    console.log('✅ Database IPC handlers registered');
+    for (const [apiKey, channel] of Object.entries(databaseApiContract)) {
+      const key = apiKey as keyof DatabaseAPI;
+      ipcMain.handle(channel, handlers[key]);
+    }
+
+    console.log('✅ Database IPC handlers registered dynamically');
   }
 }
 
