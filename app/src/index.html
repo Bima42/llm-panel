@@ -2,9 +2,18 @@
 <html>
   <head>
     <meta charset="UTF-8" />
-    <title>File System App</title>
+    <title>File System Access</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="app">
+      <h1>📁 File System Access</h1>
+      <button id="selectDirBtn">Select a Directory</button>
+      
+      <div id="result" style="display: none;">
+        <h2>Directory: <span id="dirPath"></span></h2>
+        <h3>Contents (<span id="fileCount">0</span> items):</h3>
+        <ul id="fileList"></ul>
+      </div>
+    </div>
   </body>
 </html>
