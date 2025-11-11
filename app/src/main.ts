@@ -1,14 +1,20 @@
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
-const path = require('node:path');
-const fs = require('node:fs');
+import { app, BrowserWindow, ipcMain, dialog } from 'electron';
+import fs from 'node:fs';
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (require('electron-squirrel-startup')) {
   app.quit();
 }
 
-// Handler pour ouvrir un dossier et lire son contenu
-async function handleOpenDirectory() {
+// Interface for the directory reading result
+interface DirectoryResult {
+  path: string;
+  files: string[];
+  error?: string;
+}
+
+// Handler to open a directory and read its content
+async function handleOpenDirectory(): Promise<DirectoryResult> {
   const { canceled, filePaths } = await dialog.showOpenDialog({
     properties: ['openDirectory']
   });
@@ -19,14 +25,18 @@ async function handleOpenDirectory() {
       return { path: filePaths[0], files };
     } catch (error) {
       console.error('Error reading directory:', error);
-      return { path: '', files: [], error: error.message };
+      return { 
+        path: '', 
+        files: [], 
+        error: error instanceof Error ? error.message : 'Unknown error' 
+      };
     }
   }
   
   return { path: '', files: [] };
 }
 
-const createWindow = () => {
+const createWindow = (): void => {
   // Create the browser window.
   const mainWindow = new BrowserWindow({
     width: 800,
@@ -47,7 +57,7 @@ const createWindow = () => {
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(() => {
-  // Enregistrer le handler IPC
+  // Register the IPC handler
   ipcMain.handle('dialog:openDirectory', handleOpenDirectory);
   
   createWindow();
@@ -70,5 +80,6 @@ app.on('window-all-closed', () => {
   }
 });
 
-// In this file you can include the rest of your app's specific main process
-// code. You can also put them in separate files and import them here.
+// Webpack magic variables declarations
+declare const MAIN_WINDOW_WEBPACK_ENTRY: string;
+declare const MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
