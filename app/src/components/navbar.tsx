@@ -1,4 +1,4 @@
-import { SimpleButton } from './components/simple-button';
+import { SimpleButton } from './button/simple-button';
 import { Ban, Plus, List, Code, MoreHorizontal } from 'lucide-react';
 
 interface NavbarProps {

@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { WorktreeBar } from './worktree';
-import { Navbar } from './navbar';
-import { Chat } from './chat';
-import { Footer } from './footer';
+import { WorktreeBar } from './components/worktree';
+import { Navbar } from './components/navbar';
+import { Chat } from './components/chat';
+import { Footer } from './components/footer';
 
 export interface DirectoryResult {
     path: string;
