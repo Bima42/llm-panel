@@ -1,19 +1,39 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { WorktreeBar } from './components/worktree';
 import { Navbar } from './components/navbar';
 import { Chat } from './components/chat';
 import { Footer } from './components/footer';
+import { useDatabase } from './hooks/use-database';
+import { Chat as ChatType } from './types/TChat';
 
 export interface DirectoryResult {
-    path: string;
-    files: string[];
-    error?: string;
-  }
+  path: string;
+  files: string[];
+  error?: string;
+}
 
 const App = () => {
   const [worktreePath, setWorktreePath] = useState<string>('');
   const [files, setFiles] = useState<string[]>([]);
-  const [chatName] = useState<string>('');
+  const [currentChat, setCurrentChat] = useState<ChatType | null>(null);
+  const [allChats, setAllChats] = useState<ChatType[]>([]);
+
+  const { getAllChats, createChat, getSettings } = useDatabase();
+
+  // Charger tous les chats au démarrage
+  useEffect(() => {
+    const loadChats = async () => {
+      try {
+        const chats = await getAllChats();
+        setAllChats(chats);
+        console.log('📚 Chats loaded:', chats);
+      } catch (error) {
+        console.error('❌ Error loading chats:', error);
+      }
+    };
+
+    loadChats();
+  }, [getAllChats]);
 
   const handleSelectDirectory = async (): Promise<void> => {
     try {
@@ -29,6 +49,31 @@ const App = () => {
     }
   };
 
+  const handleCreateNewChat = async (): Promise<void> => {
+    try {
+      const settings = await getSettings();
+      
+      const newChat = await createChat({
+        name: `New Chat ${allChats.length + 1}`,
+        worktree: worktreePath || '/no/worktree/selected',
+        model: 'claude-3-sonnet',
+        fileExclusions: settings.globalFileExclusions,
+        messages: []
+      });
+      
+      console.log('✅ New chat created:', newChat);
+      
+      // Mettre à jour la liste des chats
+      setAllChats([...allChats, newChat]);
+      setCurrentChat(newChat);
+      
+      alert(`Chat créé avec succès ! ID: ${newChat.id}`);
+    } catch (error) {
+      console.error('❌ Error creating chat:', error);
+      alert('Erreur lors de la création du chat');
+    }
+  };
+
   return (
     <div className="h-screen flex flex-col bg-white">
       <WorktreeBar 
@@ -36,11 +81,16 @@ const App = () => {
         onSelect={handleSelectDirectory} 
       />
       
-      <Navbar chatName={chatName} />
+      <Navbar 
+        chatName={currentChat?.name || ''} 
+        onCreateChat={handleCreateNewChat}
+      />
       
       <Chat 
         worktreePath={worktreePath} 
-        files={files} 
+        files={files}
+        currentChat={currentChat}
+        allChats={allChats}
       />
       
       <Footer />

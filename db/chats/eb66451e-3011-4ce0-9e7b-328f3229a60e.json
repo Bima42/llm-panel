@@ -1,0 +1,20 @@
+{
+  "id": "eb66451e-3011-4ce0-9e7b-328f3229a60e",
+  "name": "New Chat 2",
+  "worktree": "/no/worktree/selected",
+  "model": "claude-3-sonnet",
+  "fileExclusions": [
+    "node_modules/",
+    ".git/",
+    "dist/",
+    "build/",
+    "*.log",
+    ".next/",
+    ".cache/",
+    "coverage/",
+    "*.sql"
+  ],
+  "messages": [],
+  "createdAt": 1762872938992,
+  "updatedAt": 1762872938992
+}

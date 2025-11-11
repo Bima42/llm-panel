@@ -3,9 +3,10 @@ import { Ban, Plus, List, Code, MoreHorizontal } from 'lucide-react';
 
 interface NavbarProps {
   chatName: string;
+  onCreateChat: () => void;
 }
 
-export const Navbar = ({ chatName }: NavbarProps) => {
+export const Navbar = ({ chatName, onCreateChat }: NavbarProps) => {
   return (
     <div className="w-full bg-white border-b border-gray-200 px-4 py-1.5">
       <div className="flex items-center justify-between">
@@ -32,8 +33,7 @@ export const Navbar = ({ chatName }: NavbarProps) => {
             icon={Plus}
             label="New chat"
             size="md"
-            disabled
-            onClick={() => console.log('New chat')}
+            onClick={onCreateChat}
           />
           
           <SimpleButton 
