@@ -1,3 +1,4 @@
+import { SimpleButton } from './components/simple-button';
 import { Ban, Plus, List, Code, MoreHorizontal } from 'lucide-react';
 
 interface NavbarProps {
@@ -19,45 +20,45 @@ export const Navbar = ({ chatName }: NavbarProps) => {
         
         {/* Right: Action buttons */}
         <div className="flex items-center gap-1">
-          <button 
+          <SimpleButton 
+            icon={Ban}
+            label="File exclusions"
+            size="md"
             disabled
-            className="p-1.5 hover:bg-gray-50 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            title="File exclusions"
-          >
-            <Ban size={14} className="text-gray-600" />
-          </button>
+            onClick={() => console.log('File exclusions')}
+          />
           
-          <button 
+          <SimpleButton 
+            icon={Plus}
+            label="New chat"
+            size="md"
             disabled
-            className="p-1.5 hover:bg-gray-50 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            title="New chat"
-          >
-            <Plus size={14} className="text-gray-600" />
-          </button>
+            onClick={() => console.log('New chat')}
+          />
           
-          <button 
+          <SimpleButton 
+            icon={List}
+            label="Chat history"
+            size="md"
             disabled
-            className="p-1.5 hover:bg-gray-50 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            title="Chat history"
-          >
-            <List size={14} className="text-gray-600" />
-          </button>
+            onClick={() => console.log('Chat history')}
+          />
           
-          <button 
+          <SimpleButton 
+            icon={Code}
+            label="Prompts library"
+            size="md"
             disabled
-            className="p-1.5 hover:bg-gray-50 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            title="Prompts library"
-          >
-            <Code size={14} className="text-gray-600" />
-          </button>
+            onClick={() => console.log('Prompts library')}
+          />
           
-          <button 
+          <SimpleButton 
+            icon={MoreHorizontal}
+            label="Settings"
+            size="md"
             disabled
-            className="p-1.5 hover:bg-gray-50 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            title="Settings"
-          >
-            <MoreHorizontal size={14} className="text-gray-600" />
-          </button>
+            onClick={() => console.log('Settings')}
+          />
         </div>
       </div>
     </div>
