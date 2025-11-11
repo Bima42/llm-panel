@@ -1,8 +1,8 @@
 {
-  "name": "app-vite-temp",
-  "productName": "app-vite-temp",
+  "name": "llm-panel",
+  "productName": "llm-panel",
   "version": "1.0.0",
-  "description": "My Electron application description",
+  "description": "LLM Panel is an open-source desktop application that provides a user-friendly interface for managing and interacting with LLMs.",
   "main": ".vite/build/main.js",
   "scripts": {
     "start": "electron-forge start",
