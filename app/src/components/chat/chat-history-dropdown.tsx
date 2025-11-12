@@ -5,8 +5,8 @@ import {
     DropdownMenuLabel,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
-  } from '../ui/dropdown-menu';
-  import { Chat as ChatType } from '../../types/TChat';
+  } from '@/components/ui/dropdown-menu';
+  import { Chat as ChatType } from '@/types/TChat';
   
   interface ChatHistoryDropdownProps {
     allChats: ChatType[];

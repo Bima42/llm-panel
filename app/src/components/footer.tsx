@@ -1,4 +1,4 @@
-import { SimpleButton } from './ui/simple-button';
+import { SimpleButton } from '@/components/ui/simple-button';
 import { ArrowUp, ChevronDown } from 'lucide-react';
 
 export const Footer = () => {

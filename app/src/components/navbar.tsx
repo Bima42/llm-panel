@@ -1,7 +1,7 @@
-import { SimpleButton } from './ui/simple-button';
+import { SimpleButton } from '@/components/ui/simple-button';
 import { Ban, Plus, List, Code, MoreHorizontal } from 'lucide-react';
-import { Chat as ChatType } from '../types/TChat';
-import { ChatHistoryDropdown } from './chat/chat-history-dropdown';
+import { Chat as ChatType } from '@/types/TChat';
+import { ChatHistoryDropdown } from '@/components/chat/chat-history-dropdown';
 
 interface ChatHistoryButtonProps {
   allChats: ChatType[];

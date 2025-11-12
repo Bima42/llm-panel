@@ -1,7 +1,7 @@
 import { Folder } from 'lucide-react';
-import { Chat as ChatType } from '../../types/TChat';
-import { Message } from '../../types/TMessage';
-import { cn } from '../../lib/utils';
+import { Chat as ChatType } from '@/types/TChat';
+import { Message } from '@/types/TMessage';
+import { cn } from '@/lib/utils';
 
 interface ChatProps {
     worktreePath: string;
