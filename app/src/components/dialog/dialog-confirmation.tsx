@@ -30,11 +30,10 @@ export function ConfirmationDialog({
 }: ConfirmationDialogProps) {
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent>
+            <DialogContent className="text-neutral-800">
                 <DialogHeader>
-                    <DialogTitle>{title}</DialogTitle>
-                    <DialogDescription>
-                        {/* We add a little space for better layout */}
+                    <DialogTitle className="text-neutral-900">{title}</DialogTitle>
+                    <DialogDescription className="text-neutral-500">
                         <div className="pt-2">{description}</div>
                     </DialogDescription>
                 </DialogHeader>

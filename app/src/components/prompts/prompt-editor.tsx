@@ -40,7 +40,7 @@ export function PromptEditor({ prompt, onUpdate, onDelete }: PromptEditorProps) 
 
   if (!prompt) {
     return (
-      <main className="flex-1 flex items-center justify-center bg-white">
+      <main className="flex-1 flex items-center justify-center bg-neutral-0">
         <div className="text-center">
           <p className="text-sm text-neutral-500">Select a prompt to start editing</p>
           <p className="text-xs text-neutral-400">or create a new one from the sidebar.</p>
@@ -50,7 +50,7 @@ export function PromptEditor({ prompt, onUpdate, onDelete }: PromptEditorProps) 
   }
 
   return (
-    <main className="flex-1 flex flex-col p-4 bg-white">
+    <main className="flex-1 flex flex-col p-4 bg-neutral-0">
       {/* Header with Title and Controls */}
       <header className="flex items-center justify-between mb-4">
         {/* Editable Name */}
@@ -59,7 +59,7 @@ export function PromptEditor({ prompt, onUpdate, onDelete }: PromptEditorProps) 
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Untitled Prompt"
-          className="flex-grow text-lg font-semibold text-neutral-500 bg-transparent border-none outline-none placeholder:text-gray-500 hover:bg-gray-50 px-2 py-1 rounded transition-colors"
+          className="flex-grow text-lg font-semibold text-neutral-500 bg-transparent border-none outline-none placeholder:text-neutral-500 hover:bg-neutral-100 px-2 py-1 rounded transition-colors"
         />
         {/* Top right controls: Tokens and Delete button */}
         <div className="flex-shrink-0 flex items-center gap-4 ml-4">

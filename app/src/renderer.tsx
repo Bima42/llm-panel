@@ -17,7 +17,7 @@ import { createRoot } from 'react-dom/client';
 import { RouterProvider, createRouter } from '@tanstack/react-router';
 import { routeTree } from './routeTree.gen';
 import { ThemeProvider } from '@/providers/theme-provider';
-import './styles.css';
+import '@/styles/styles.css';
 
 const router = createRouter({ routeTree });
 

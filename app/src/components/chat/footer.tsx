@@ -3,10 +3,10 @@ import { ArrowUp, ChevronDown } from 'lucide-react';
 
 export const Footer = () => {
   return (
-    <div className="w-full bg-white border-t border-gray-200 px-4 py-1.5">
+    <div className="w-full bg-neutral-0 border-t border-neutral-200 px-4 py-1.5">
       <div className="flex items-center justify-end gap-3">
         {/* Token counter */}
-        <div className="text-xs text-gray-600 font-mono">
+        <div className="text-xs text-neutral-600 font-mono">
           2.8k / {' '} 200k
         </div>
         
