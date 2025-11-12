@@ -1,10 +1,11 @@
+import * as React from 'react';
 import { LucideIcon } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './tooltip';
-import { LoadingSpinner } from './loading-spinner';
+import { LoadingSpinner } from '../ui/loading-spinner';
 
-interface SimpleButtonProps {
+interface SimpleButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
     icon?: LucideIcon;
-    onClick: () => void;
+    onClick?: () => void;
     onMouseDown?: (e: React.MouseEvent) => void;
     label?: string;
     disabled?: boolean;
@@ -25,19 +26,19 @@ interface SimpleButtonProps {
 }
 
 const iconSizes = {
-    xs: 'w-2.5 h-2.5',   // 10px
-    sm: 'w-3 h-3',       // 12px
-    md: 'w-3.5 h-3.5',   // 14px
-    lg: 'w-4 h-4',       // 16px
-    xl: 'w-5 h-5'        // 20px
+    xs: 'w-2.5 h-2.5',
+    sm: 'w-3 h-3',
+    md: 'w-3.5 h-3.5',
+    lg: 'w-4 h-4',
+    xl: 'w-5 h-5'
 } as const;
 
 const buttonSizes = {
-    xs: 'p-0.5',   // 2px
-    sm: 'p-1',     // 4px
-    md: 'p-1.5',   // 6px
-    lg: 'p-2',     // 8px
-    xl: 'p-2.5'    // 10px
+    xs: 'p-0.5',
+    sm: 'p-1',
+    md: 'p-1.5',
+    lg: 'p-2',
+    xl: 'p-2.5'
 } as const;
 
 const roundedSizes = {
@@ -54,7 +55,7 @@ const textSizes = {
     lg: 'text-lg'
 } as const;
 
-export const SimpleButton: React.FC<SimpleButtonProps> = ({
+export const SimpleButton = React.forwardRef<HTMLButtonElement, SimpleButtonProps>(({
     icon: Icon,
     onClick,
     label,
@@ -73,8 +74,9 @@ export const SimpleButton: React.FC<SimpleButtonProps> = ({
     tooltipSide = 'bottom',
     text,
     textSize,
-    isLoading
-}) => {
+    isLoading,
+    ...props
+}, ref) => {
     const buttonClassName = `
         ${buttonSizes[size]} 
         ${roundedSizes[rounded]} 
@@ -88,10 +90,9 @@ export const SimpleButton: React.FC<SimpleButtonProps> = ({
 
     const textClassName = textSize ? textSizes[textSize] : 'text-xs';
 
-    // Loading state
     if (isLoading) {
         return (
-            <button disabled className={buttonClassName}>
+            <button disabled className={buttonClassName} ref={ref}>
                 <div className="flex items-center justify-center">
                     <LoadingSpinner size={size === 'xs' || size === 'sm' ? 'sm' : 'md'} />
                 </div>
@@ -99,54 +100,46 @@ export const SimpleButton: React.FC<SimpleButtonProps> = ({
         );
     }
 
-    // Button sans tooltip
+    const buttonContent = (
+        <>
+            {Icon && (
+                <Icon
+                    className={`${iconSizes[size]} ${iconClassName || 'text-gray-600'}`}
+                    strokeWidth={strokeWidth}
+                />
+            )}
+            {text && (
+                <span className={`${textClassName} text-gray-700 font-medium`}>
+                    {text}
+                </span>
+            )}
+        </>
+    );
+    
+    const buttonProps = {
+        onClick,
+        onMouseDown,
+        disabled,
+        type,
+        className: buttonClassName,
+        ref,
+        ...props, // Spread the rest of the props here
+    };
+
     if (!label) {
         return (
-            <button
-                onClick={onClick}
-                onMouseDown={onMouseDown}
-                disabled={disabled}
-                type={type}
-                className={buttonClassName}
-            >
-                {Icon && (
-                    <Icon
-                        className={`${iconSizes[size]} ${iconClassName || 'text-gray-600'}`}
-                        strokeWidth={strokeWidth}
-                    />
-                )}
-                {text && (
-                    <span className={`${textClassName} text-gray-700 font-medium`}>
-                        {text}
-                    </span>
-                )}
+            <button {...buttonProps}>
+                {buttonContent}
             </button>
         );
     }
 
-    // Button avec tooltip
     return (
         <TooltipProvider delayDuration={0}>
             <Tooltip>
                 <TooltipTrigger asChild>
-                    <button
-                        onClick={onClick}
-                        onMouseDown={onMouseDown}
-                        disabled={disabled}
-                        type={type}
-                        className={buttonClassName}
-                    >
-                        {Icon && (
-                            <Icon
-                                className={`${iconSizes[size]} ${iconClassName || 'text-gray-600'}`}
-                                strokeWidth={strokeWidth}
-                            />
-                        )}
-                        {text && (
-                            <span className={`${textClassName} text-gray-700 font-medium`}>
-                                {text}
-                            </span>
-                        )}
+                    <button {...buttonProps}>
+                        {buttonContent}
                     </button>
                 </TooltipTrigger>
                 <TooltipContent
@@ -159,4 +152,4 @@ export const SimpleButton: React.FC<SimpleButtonProps> = ({
             </Tooltip>
         </TooltipProvider>
     );
-};
+});

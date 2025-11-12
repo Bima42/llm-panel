@@ -84,6 +84,8 @@ const App = () => {
       <Navbar 
         chatName={currentChat?.name || ''} 
         onCreateChat={handleCreateNewChat}
+        allChats={allChats}
+        currentChat={currentChat}
       />
       
       <Chat 
