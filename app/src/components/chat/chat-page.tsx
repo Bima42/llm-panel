@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { WorktreeBar } from '../worktree';
-import { Navbar } from '../navbar';
+import { WorktreeBar } from './worktree';
+import { Navbar } from './navbar';
 import { Chat } from './chat';
-import { Footer } from '../footer';
+import { Footer } from './footer';
 import { useDatabase } from '@/hooks/use-database';
 import { Chat as ChatType } from '@/types/TChat';
 
