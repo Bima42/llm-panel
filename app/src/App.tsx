@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { WorktreeBar } from './components/worktree';
 import { Navbar } from './components/navbar';
-import { Chat } from './components/chat';
+import { Chat } from './components/chat/chat';
 import { Footer } from './components/footer';
 import { useDatabase } from './hooks/use-database';
 import { Chat as ChatType } from './types/TChat';
