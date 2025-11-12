@@ -7,11 +7,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Chat as ChatType } from '@/types/TChat';
+import { Link } from '@tanstack/react-router';
 
 interface ChatHistoryDropdownProps {
   allChats: ChatType[];
   onSelectChat: (chat: ChatType) => void;
-  onViewAll: () => void;
   children: React.ReactNode;
 }
 
@@ -24,7 +24,6 @@ const formatTime = (date: Date): string => {
 export const ChatHistoryDropdown = ({
   allChats,
   onSelectChat,
-  onViewAll,
   children,
 }: ChatHistoryDropdownProps) => {
   const recentChats = allChats.slice(0, 5);
@@ -67,10 +66,12 @@ export const ChatHistoryDropdown = ({
         )}
         <DropdownMenuSeparator className="my-0.5" />
         <DropdownMenuItem
-          onSelect={onViewAll}
+          asChild
           className="cursor-pointer py-1 text-xs italic text-neutral-500 hover:bg-neutral-50 hover:text-neutral-700 focus:bg-neutral-50 focus:text-neutral-700 outline-none"
         >
-          View all chats...
+          <Link to="/chats">
+            View all chats...
+          </Link>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

@@ -6,15 +6,13 @@ import { ChatHistoryDropdown } from '@/components/chat/chat-history-dropdown';
 interface ChatHistoryButtonProps {
   allChats: ChatType[];
   onSelectChat: (chat: ChatType) => void;
-  onViewAllChats: () => void;
 }
 
-export const ChatHistoryButton = ({ allChats, onSelectChat, onViewAllChats }: ChatHistoryButtonProps) => {
+export const ChatHistoryButton = ({ allChats, onSelectChat }: ChatHistoryButtonProps) => {
   return (
     <ChatHistoryDropdown 
       allChats={allChats} 
       onSelectChat={onSelectChat}
-      onViewAll={onViewAllChats}
     >
       <SimpleButton 
         icon={List}
@@ -66,7 +64,6 @@ export const Navbar = ({ chatName, onCreateChat, allChats, onSelectChat }: Navba
           <ChatHistoryButton 
             allChats={allChats} 
             onSelectChat={onSelectChat} 
-            onViewAllChats={() => console.log('Navigate to all chats page')}
           />
           
           <SimpleButton 
