@@ -99,8 +99,6 @@ const App = () => {
         worktreePath={worktreePath} 
         files={files}
         currentChat={currentChat}
-        allChats={allChats}
-        onSelectChat={handleSelectChat}
       />
       
       <Footer />

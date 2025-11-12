@@ -1,54 +1,21 @@
 import { SimpleButton } from './ui/simple-button';
 import { Ban, Plus, List, Code, MoreHorizontal } from 'lucide-react';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from './ui/dropdown-menu';
 import { Chat as ChatType } from '../types/TChat';
-
-interface ChatHistoryDropdownProps {
-  allChats: ChatType[];
-  onSelectChat: (chat: ChatType) => void;
-  children: React.ReactNode;
-}
-
-const ChatHistoryDropdown = ({ allChats, onSelectChat, children }: ChatHistoryDropdownProps) => {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <div>{children}</div>
-      </DropdownMenuTrigger>
-
-      <DropdownMenuContent align="end">
-        <DropdownMenuLabel>Chat History</DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        {allChats.length > 0 ? (
-          allChats.map((chat) => (
-            <DropdownMenuItem key={chat.id} onSelect={() => onSelectChat(chat)}>
-              {chat.name}
-            </DropdownMenuItem>
-          ))
-        ) : (
-          <DropdownMenuItem disabled>No chats yet</DropdownMenuItem>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-};
-
+import { ChatHistoryDropdown } from './chat/chat-history-dropdown';
 
 interface ChatHistoryButtonProps {
   allChats: ChatType[];
   onSelectChat: (chat: ChatType) => void;
+  onViewAllChats: () => void;
 }
 
-export const ChatHistoryButton = ({ allChats, onSelectChat }: ChatHistoryButtonProps) => {
+export const ChatHistoryButton = ({ allChats, onSelectChat, onViewAllChats }: ChatHistoryButtonProps) => {
   return (
-    <ChatHistoryDropdown allChats={allChats} onSelectChat={onSelectChat}>
+    <ChatHistoryDropdown 
+      allChats={allChats} 
+      onSelectChat={onSelectChat}
+      onViewAll={onViewAllChats}
+    >
       <SimpleButton 
         icon={List}
         size="md"
@@ -96,7 +63,11 @@ export const Navbar = ({ chatName, onCreateChat, allChats, onSelectChat }: Navba
             onClick={onCreateChat}
           />
           
-          <ChatHistoryButton allChats={allChats} onSelectChat={onSelectChat} />
+          <ChatHistoryButton 
+            allChats={allChats} 
+            onSelectChat={onSelectChat} 
+            onViewAllChats={() => console.log('Navigate to all chats page')}
+          />
           
           <SimpleButton 
             icon={Code}
