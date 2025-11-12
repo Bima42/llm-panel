@@ -85,7 +85,7 @@ const App = ({ chatId }: AppProps) => {
   };
 
   return (
-    <div className="h-screen flex flex-col bg-white">
+    <div className="h-screen flex flex-col bg-neutral-0">
       <WorktreeBar 
         path={worktreePath} 
         onSelect={handleSelectDirectory} 

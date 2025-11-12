@@ -16,7 +16,7 @@ type AppearanceSwitcherProps = {
 function AppearanceSwitcher({ theme, onAppearanceChange }: AppearanceSwitcherProps) {
   return (
     <section>
-      <h2 className="text-base font-semibold text-neutral-600 mb-1">Appearance</h2>
+      <h2 className="text-base font-semibold text-neutral-700 mb-1">Appearance</h2>
       <p className="text-sm text-neutral-500 mb-3">Choose how the application looks.</p>
       <Tabs 
         value={theme} 
@@ -24,15 +24,15 @@ function AppearanceSwitcher({ theme, onAppearanceChange }: AppearanceSwitcherPro
         className="w-fit"
       >
         <TabsList className="bg-neutral-200 p-1 rounded-lg">
-          <TabsTrigger value="system" className="data-[state=active]:bg-white data-[state=active]:shadow-md rounded-md">
+          <TabsTrigger value="system" className="data-[state=active]:bg-neutral-0 data-[state=active]:shadow-md rounded-md">
             <Monitor className="mr-2 h-4 w-4" />
             System
           </TabsTrigger>
-          <TabsTrigger value="light" className="data-[state=active]:bg-white data-[state=active]:shadow-md rounded-md">
+          <TabsTrigger value="light" className="data-[state=active]:bg-neutral-0 data-[state=active]:shadow-md rounded-md">
             <Sun className="mr-2 h-4 w-4" />
             Light
           </TabsTrigger>
-          <TabsTrigger value="dark" className="data-[state=active]:bg-white data-[state=active]:shadow-md rounded-md">
+          <TabsTrigger value="dark" className="data-[state=active]:bg-neutral-0 data-[state=active]:shadow-md rounded-md">
             <Moon className="mr-2 h-4 w-4" />
             Dark
           </TabsTrigger>
@@ -83,7 +83,7 @@ function FileExclusionsSet() {
 
   return (
     <section>
-      <h2 className="text-base font-semibold text-neutral-600 mb-1">Global File Exclusions</h2>
+      <h2 className="text-base font-semibold text-neutral-700 mb-1">Global File Exclusions</h2>
       <p className="text-sm text-neutral-500 mb-3">
         Paths to exclude from the context. Separate each entry with a comma.
       </p>
@@ -103,8 +103,8 @@ export function SettingsPage() {
   const { theme, setTheme } = useTheme();
 
   return (
-    <div className="h-screen flex flex-col bg-neutral-50/50 text-neutral-800">
-      <header className="flex-shrink-0 p-3 flex items-center gap-4 border-b border-neutral-200 bg-white">
+    <div className="h-screen flex flex-col bg-neutral-50 text-neutral-800">
+      <header className="flex-shrink-0 p-3 flex items-center gap-4 border-b border-neutral-200 bg-neutral-0">
         <Link to="/">
           <SimpleButton 
             icon={Home} 
