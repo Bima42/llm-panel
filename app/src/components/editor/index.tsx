@@ -1,16 +1,19 @@
 import { LexicalComposer } from '@lexical/react/LexicalComposer';
-import { OnChangePlugin } from '@lexical/react/LexicalOnChangePlugin';
-import { EditorState } from 'lexical';
-import { $convertToMarkdownString } from '@lexical/markdown';
-
 import editorTheme from './themes/editor';
 import EditorPlugins from './plugins/plugins';
 import nodes from './nodes';
-import { $convertFromMarkdownString } from '@lexical/markdown';
-import { VOLTAIRE_TRANSFORMERS } from '@/components/editor/plugins/markdown-transformers/markdown-transformers';
 import { SharedHistoryContent } from '@/components/editor/providers/shared-history-content';
+import { $getRoot, $createParagraphNode, $createTextNode } from 'lexical';
+import { MessageMetadata } from '@/types/TMessage';
+import { MessageProvider } from '@/components/editor/providers/message-context';
 
-export default function Editor({ content, onChange }: { content: string; onChange?: (markdown: string) => void }) {
+interface EditorProps {
+    content: string;
+    messages?: MessageMetadata[];
+    onChange?: (text: string) => void;
+}
+
+export default function Editor({ content, messages = [], onChange }: EditorProps) {
     const initialConfig = {
         namespace: 'Voltaire Editor',
         theme: editorTheme,
@@ -19,25 +22,24 @@ export default function Editor({ content, onChange }: { content: string; onChang
             throw error;
         },
         editorState: () => {
-            return $convertFromMarkdownString(content, VOLTAIRE_TRANSFORMERS);
+            const root = $getRoot();
+            const paragraph = $createParagraphNode();
+
+            if (content) {
+                paragraph.append($createTextNode(content));
+            }
+
+            root.append(paragraph);
         }
-    };
-
-    const handleChange = (editorState: EditorState) => {
-        if (!onChange) return;
-
-        editorState.read(() => {
-            const markdown = $convertToMarkdownString(VOLTAIRE_TRANSFORMERS);
-            onChange(markdown);
-        });
     };
 
     return (
         <LexicalComposer initialConfig={initialConfig}>
-            <SharedHistoryContent>
-                <EditorPlugins />
-                {onChange && <OnChangePlugin onChange={handleChange} />}
-            </SharedHistoryContent>
+            <MessageProvider messages={messages}>
+                <SharedHistoryContent>
+                    <EditorPlugins onChange={onChange} />
+                </SharedHistoryContent>
+            </MessageProvider>
         </LexicalComposer>
     );
 }

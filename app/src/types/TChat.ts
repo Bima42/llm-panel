@@ -1,18 +1,19 @@
-import { Message } from './TMessage';
+import { MessageMetadata } from './TMessage';
+import { SlashCommandOutputSection } from './TSlashCommand';
 
 export interface Chat {
-  id: string;
-  name: string;
-  worktree: string;
-  model: string;
-  createdAt: number;
-  updatedAt: number;
-  fileExclusions: string[];
-  messages: Message[];
+    id: string;
+    name: string;
+    worktree: string;
+    model: string;
+    createdAt: number;
+    updatedAt: number;
+    fileExclusions: string[];
+
+    text: string; // entire conversation as plain text
+    messages: MessageMetadata[]; // metadata pointers into text
+    slash_command_output_sections: SlashCommandOutputSection[];
 }
 
-// Type pour la création d'un chat (sans les champs auto-générés)
 export type CreateChatInput = Omit<Chat, 'id' | 'createdAt' | 'updatedAt'>;
-
-// Type pour les updates partiels
 export type UpdateChatInput = Partial<Omit<Chat, 'id' | 'createdAt'>>;

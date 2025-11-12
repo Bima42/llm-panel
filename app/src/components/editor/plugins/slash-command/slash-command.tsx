@@ -1,11 +1,9 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { INSERT_HORIZONTAL_RULE_COMMAND } from '@lexical/react/LexicalHorizontalRuleNode';
 import {
     LexicalTypeaheadMenuPlugin,
     MenuOption,
     useBasicTypeaheadTriggerMatch
 } from '@lexical/react/LexicalTypeaheadMenuPlugin';
-import { $createHeadingNode } from '@lexical/rich-text';
 import { $setBlocksType } from '@lexical/selection';
 import { INSERT_TABLE_COMMAND } from '@lexical/table';
 import { $createParagraphNode, $getSelection, $isRangeSelection, LexicalEditor, TextNode } from 'lexical';
@@ -13,8 +11,6 @@ import { useCallback, useMemo, useState } from 'react';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { Pilcrow } from 'lucide-react';
-
-import { Heading1, Heading2, Heading3, Minus, Table } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import {
@@ -100,53 +96,6 @@ function getBaseOptions(editor: LexicalEditor) {
                     }
                 }),
             desc: 'Just start writing with plain text'
-        }),
-        ...([1, 2, 3] as const).map(
-            (n) =>
-                new ComponentPickerOption(`Heading ${n}`, {
-                    icon:
-                        n === 1 ? (
-                            <Heading1 className="w-9 h-9 max-sm:h-5 max-sm:w-5" />
-                        ) : n === 2 ? (
-                            <Heading2 className="w-9 h-9 max-sm:h-5 max-sm:w-5" />
-                        ) : (
-                            <Heading3 className="w-9 h-9 max-sm:h-5 max-sm:w-5" />
-                        ),
-                    keywords: ['heading', 'header', `h${n}`],
-                    // keyboardShortcut:
-                    //     n === 1
-                    //         ? SHORTCUTS.HEADING1
-                    //         : n === 2
-                    //           ? SHORTCUTS.HEADING2
-                    //           : SHORTCUTS.HEADING3,
-                    onSelect: () =>
-                        editor.update(() => {
-                            const selection = $getSelection();
-                            if ($isRangeSelection(selection)) {
-                                $setBlocksType(selection, () => $createHeadingNode(`h${n}`));
-                            }
-                        }),
-                    desc: `${
-                        n == 1 ? 'Big section heading' : n == 2 ? 'Meduim section heading.' : 'Small section heading'
-                    }`
-                })
-        ),
-        new ComponentPickerOption('Table', {
-            icon: <Table className="w-9 h-9 max-sm:h-5 max-sm:w-5" />,
-            keywords: ['table', 'grid', 'spreadsheet', 'rows', 'columns'],
-            desc: 'Add simple table content to your blog.',
-            onSelect: () =>
-                editor.dispatchCommand(INSERT_TABLE_COMMAND, {
-                    rows: '4',
-                    columns: '4'
-                })
-        }),
-        new ComponentPickerOption('Divider', {
-            icon: <Minus className="w-9 h-9 max-sm:h-5 max-sm:w-5" />,
-            keywords: ['horizontal rule', 'divider', 'hr'],
-            desc: 'Visually divide blocks',
-
-            onSelect: () => editor.dispatchCommand(INSERT_HORIZONTAL_RULE_COMMAND, undefined)
         })
     ];
 }
