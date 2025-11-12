@@ -3,21 +3,26 @@ import { Link } from '@tanstack/react-router';
 import { Home, Monitor, Sun, Moon } from 'lucide-react';
 import { useDatabase } from '@/hooks/use-database';
 import { Settings } from '@/types/TSettings';
+import { useTheme } from '@/providers/theme-provider';
 import { SimpleButton } from '@/components/ui/simple-button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 
 type AppearanceSwitcherProps = {
-  settings: Settings;
-  onAppearanceChange: (value: string) => void;
+  theme: Settings['appearance'];
+  onAppearanceChange: (value: Settings['appearance']) => void;
 };
 
-function AppearanceSwitcher({ settings, onAppearanceChange }: AppearanceSwitcherProps) {
+function AppearanceSwitcher({ theme, onAppearanceChange }: AppearanceSwitcherProps) {
   return (
     <section>
       <h2 className="text-base font-semibold text-neutral-600 mb-1">Appearance</h2>
       <p className="text-sm text-neutral-500 mb-3">Choose how the application looks.</p>
-      <Tabs value={settings.appearance} onValueChange={onAppearanceChange} className="w-fit">
+      <Tabs 
+        value={theme} 
+        onValueChange={(value) => onAppearanceChange(value as Settings['appearance'])} 
+        className="w-fit"
+      >
         <TabsList className="bg-neutral-200 p-1 rounded-lg">
           <TabsTrigger value="system" className="data-[state=active]:bg-white data-[state=active]:shadow-md rounded-md">
             <Monitor className="mr-2 h-4 w-4" />
@@ -37,23 +42,25 @@ function AppearanceSwitcher({ settings, onAppearanceChange }: AppearanceSwitcher
   );
 }
 
-type FileExclusionsSetProps = {
-  settings: Settings;
-  setSettings: React.Dispatch<React.SetStateAction<Settings | null>>;
-  updateSettings: (newSettings: Settings) => Promise<void>;
-};
-
-function FileExclusionsSet({ settings, setSettings, updateSettings }: FileExclusionsSetProps) {
+function FileExclusionsSet() {
+  const { getSettings, updateSettings } = useDatabase();
+  const [settings, setSettings] = useState<Settings | null>(null);
   const [exclusionsText, setExclusionsText] = useState('');
 
   useEffect(() => {
-    setExclusionsText(settings.globalFileExclusions.join(', '));
-  }, [settings.globalFileExclusions]);
-
+    const fetchSettings = async () => {
+      const currentSettings = await getSettings();
+      setSettings(currentSettings);
+      setExclusionsText(currentSettings.globalFileExclusions.join(', '));
+    };
+    fetchSettings();
+  }, [getSettings]);
+  
   useEffect(() => {
-    if (exclusionsText === settings.globalFileExclusions.join(', ')) {
+    if (!settings || exclusionsText === settings.globalFileExclusions.join(', ')) {
       return;
     }
+
     const handler = setTimeout(() => {
       const updatedExclusions = exclusionsText
         .split(',')
@@ -68,7 +75,11 @@ function FileExclusionsSet({ settings, setSettings, updateSettings }: FileExclus
     return () => {
       clearTimeout(handler);
     };
-  }, [exclusionsText, settings, setSettings, updateSettings]);
+  }, [exclusionsText, settings, updateSettings]);
+
+  if (!settings) {
+    return <div className="text-neutral-500">Loading file exclusions...</div>;
+  }
 
   return (
     <section>
@@ -89,37 +100,7 @@ function FileExclusionsSet({ settings, setSettings, updateSettings }: FileExclus
 
 
 export function SettingsPage() {
-  const [settings, setSettings] = useState<Settings | null>(null);
-  const { getSettings, updateSettings } = useDatabase();
-
-  useEffect(() => {
-    const fetchSettings = async () => {
-      try {
-        const currentSettings = await getSettings();
-        setSettings(currentSettings);
-      } catch (error) {
-        console.error("❌ Error fetching settings:", error);
-      }
-    };
-    fetchSettings();
-  }, [getSettings]);
-
-
-  const handleAppearanceChange = (value: string) => {
-    if (settings && (value === 'system' || value === 'light' || value === 'dark')) {
-      const newSettings = { ...settings, appearance: value as Settings['appearance'] };
-      setSettings(newSettings);
-      updateSettings(newSettings);
-    }
-  };
-
-  if (!settings) {
-    return (
-        <div className="h-screen flex items-center justify-center">
-            <p>Loading settings...</p>
-        </div>
-    );
-  }
+  const { theme, setTheme } = useTheme();
 
   return (
     <div className="h-screen flex flex-col bg-neutral-50/50 text-neutral-800">
@@ -137,16 +118,12 @@ export function SettingsPage() {
       </header>
 
       <main className="flex-1 overflow-y-auto p-6 space-y-8 max-w-4xl mx-auto w-full">
-        <AppearanceSwitcher 
-          settings={settings}
-          onAppearanceChange={handleAppearanceChange}
+        <AppearanceSwitcher
+          theme={theme}
+          onAppearanceChange={setTheme}
         />
 
-        <FileExclusionsSet 
-          settings={settings}
-          setSettings={setSettings}
-          updateSettings={updateSettings}
-        />
+        <FileExclusionsSet />
       </main>
     </div>
   );

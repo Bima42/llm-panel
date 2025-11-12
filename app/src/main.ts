@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, dialog } from 'electron';
+import { app, BrowserWindow, ipcMain, dialog, nativeTheme } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
 import { database } from './db/database';
@@ -47,6 +47,13 @@ const createWindow = (): void => {
     },
   });
 
+  nativeTheme.on('updated', () => {
+    mainWindow.webContents.send(
+      'theme:system:updated', 
+      nativeTheme.shouldUseDarkColors
+    );
+  });
+
   if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
     mainWindow.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
   } else {
@@ -59,8 +66,10 @@ const createWindow = (): void => {
 app.whenReady().then(async () => {
   await database.initialize();
   database.registerIPC();
-  ipcMain.handle('dialog:openDirectory', handleOpenDirectory);
   
+  ipcMain.handle('dialog:openDirectory', handleOpenDirectory);
+  ipcMain.handle('theme:system:get', () => nativeTheme.shouldUseDarkColors);
+
   createWindow();
 
   app.on('activate', () => {

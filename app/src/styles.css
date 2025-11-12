@@ -2,6 +2,34 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-    --color-primary: 0 0 0;
+@layer base {
+  :root {
+    /* Light Mode Palette */
+    --neutral-0: 255 255 255;
+    --neutral-50: 250 250 250;
+    --neutral-100: 245 245 245;
+    --neutral-200: 229 229 229;
+    --neutral-300: 212 212 212;
+    --neutral-400: 163 163 163;
+    --neutral-500: 115 115 115;
+    --neutral-600: 82 82 82;
+    --neutral-700: 64 64 64;
+    --neutral-800: 38 38 38;
+    --neutral-900: 23 23 23;
+  }
+
+  .dark {
+    /* Dark Mode Palette (inverted) */
+    --neutral-0: 23 23 23;       /* was 900 */
+    --neutral-50: 38 38 38;      /* was 800 */
+    --neutral-100: 64 64 64;     /* was 700 */
+    --neutral-200: 82 82 82;     /* was 600 */
+    --neutral-300: 115 115 115;  /* was 500 */
+    --neutral-400: 163 163 163;  /* was 400 */
+    --neutral-500: 212 212 212;  /* was 300 */
+    --neutral-600: 229 229 229;  /* was 200 */
+    --neutral-700: 245 245 245;  /* was 100 */
+    --neutral-800: 250 250 250;  /* was 50 */
+    --neutral-900: 255 255 255;  /* was 0 */
+  }
 }
