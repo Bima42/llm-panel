@@ -1,9 +1,10 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, MouseEvent } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Chat } from '@/types/TChat';
 import { ArrowLeft, Search, Trash2 } from 'lucide-react';
 import { useDatabase } from '@/hooks/use-database';
 import { isToday, isYesterday, isThisWeek, formatTime, formatDateTime } from '@/lib/date';
+import { DeleteChatDialog } from '../dialog/dialog-delete-chat';
 
 const ChatHistoryHeader = () => (
   <header className="flex-shrink-0 flex items-center justify-between px-4 py-1.5 border-b border-neutral-200">
@@ -45,35 +46,49 @@ const SearchBar = ({ searchTerm, setSearchTerm }: SearchBarProps) => (
 interface ChatItemProps {
   chat: Chat;
   groupName: string;
+  onDeleteRequest: (chat: Chat) => void;
 }
 
-const ChatItem = ({ chat, groupName }: ChatItemProps) => (
-  <Link to="/chat/$id" params={{ id: chat.id }}>
-    <li
-      className="group flex items-center justify-between px-4 py-1.5 hover:bg-neutral-100 cursor-pointer transition-colors"
-    >
-      <span className="text-xs truncate pr-4">{chat.name}</span>
-      <div className="flex items-center shrink-0">
-        <span className="text-xs text-neutral-400">
-          {groupName === 'Today' || groupName === 'Yesterday'
-            ? formatTime(chat.createdAt)
-            : formatDateTime(chat.createdAt)}
-        </span>
-        <button className="flex items-center justify-center w-0 group-hover:w-5 group-hover:ml-1.5 overflow-hidden transition-all duration-200 ease-in-out text-neutral-500 hover:text-neutral-800">
-          <Trash2 size={14} />
-        </button>
-      </div>
-    </li>
-  </Link>
-);
+const ChatItem = ({ chat, groupName, onDeleteRequest }: ChatItemProps) => {
+  const handleDeleteClick = (e: MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    onDeleteRequest(chat);
+  };
+  
+  return (
+    <Link to="/chat/$id" params={{ id: chat.id }}>
+      <li
+        className="group flex items-center justify-between px-4 py-1.5 hover:bg-neutral-100 cursor-pointer transition-colors"
+      >
+        <span className="text-xs truncate pr-4">{chat.name}</span>
+        <div className="flex items-center shrink-0">
+          <span className="text-xs text-neutral-400">
+            {groupName === 'Today' || groupName === 'Yesterday'
+              ? formatTime(chat.createdAt)
+              : formatDateTime(chat.createdAt)}
+          </span>
+          <button 
+            onClick={handleDeleteClick}
+            className="flex items-center justify-center w-0 group-hover:w-5 group-hover:ml-1.5 overflow-hidden transition-all duration-200 ease-in-out text-neutral-500 hover:text-red-500"
+            aria-label={`Delete chat ${chat.name}`}
+          >
+            <Trash2 size={14} />
+          </button>
+        </div>
+      </li>
+    </Link>
+  );
+};
 
 interface ChatListProps {
   groupedChats: Record<string, Chat[]>;
   allChatsCount: number;
   searchTerm: string;
+  onDeleteRequest: (chat: Chat) => void;
 }
 
-const ChatList = ({ groupedChats, allChatsCount, searchTerm }: ChatListProps) => (
+const ChatList = ({ groupedChats, allChatsCount, searchTerm, onDeleteRequest }: ChatListProps) => (
   <main className="flex-grow overflow-y-auto">
     {Object.entries(groupedChats).map(([groupName, chats]) =>
       chats.length > 0 ? (
@@ -83,7 +98,12 @@ const ChatList = ({ groupedChats, allChatsCount, searchTerm }: ChatListProps) =>
           </h2>
           <ul>
             {chats.map((chat) => (
-              <ChatItem key={chat.id} chat={chat} groupName={groupName} />
+              <ChatItem 
+                key={chat.id} 
+                chat={chat} 
+                groupName={groupName}
+                onDeleteRequest={onDeleteRequest} 
+              />
             ))}
           </ul>
         </section>
@@ -102,7 +122,8 @@ const ChatList = ({ groupedChats, allChatsCount, searchTerm }: ChatListProps) =>
 export function ChatHistoryPage() {
   const [allChats, setAllChats] = useState<Chat[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
-  const { getAllChats } = useDatabase();
+  const [chatToDelete, setChatToDelete] = useState<Chat | null>(null);
+  const { getAllChats, deleteChat } = useDatabase();
 
   useEffect(() => {
     const fetchChats = async () => {
@@ -112,6 +133,20 @@ export function ChatHistoryPage() {
     };
     fetchChats();
   }, [getAllChats]);
+
+  const handleConfirmDelete = async () => {
+    if (!chatToDelete) return;
+    try {
+      await deleteChat(chatToDelete.id);
+      setAllChats((currentChats) =>
+        currentChats.filter((chat) => chat.id !== chatToDelete.id)
+      );
+      setChatToDelete(null);
+    } catch (error) {
+      console.error('Failed to delete chat:', error);
+      // Optional: show an error message to the user
+    }
+  };
 
   const groupedChats = useMemo(() => {
     const filteredChats = allChats.filter((chat) =>
@@ -148,6 +183,14 @@ export function ChatHistoryPage() {
         groupedChats={groupedChats}
         allChatsCount={allChats.length}
         searchTerm={searchTerm}
+        onDeleteRequest={setChatToDelete}
+      />
+
+      <DeleteChatDialog
+        isOpen={!!chatToDelete}
+        onClose={() => setChatToDelete(null)}
+        onConfirm={handleConfirmDelete}
+        chatName={chatToDelete?.name}
       />
     </div>
   );
