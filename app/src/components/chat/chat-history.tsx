@@ -1,10 +1,11 @@
 import { useState, useMemo, useEffect, MouseEvent } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Chat } from '@/types/TChat';
-import { ArrowLeft, Search, Trash2 } from 'lucide-react';
+import { ArrowLeft, Trash2 } from 'lucide-react';
 import { useDatabase } from '@/hooks/use-database';
 import { isToday, isYesterday, isThisWeek, formatTime, formatDateTime } from '@/lib/date';
 import { DeleteChatDialog } from '../dialog/dialog-delete-chat';
+import { SearchBar } from '@/components/ui/search-bar';
 
 const ChatHistoryHeader = () => (
   <header className="flex-shrink-0 flex items-center justify-between px-4 py-1.5 border-b border-neutral-200">
@@ -18,29 +19,6 @@ const ChatHistoryHeader = () => (
       <h1 className="text-sm font-semibold">History</h1>
     </div>
   </header>
-);
-
-interface SearchBarProps {
-  searchTerm: string;
-  setSearchTerm: (value: string) => void;
-}
-
-const SearchBar = ({ searchTerm, setSearchTerm }: SearchBarProps) => (
-  <div className="flex-shrink-0 p-3">
-    <div className="relative">
-      <Search
-        size={15}
-        className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400"
-      />
-      <input
-        type="text"
-        placeholder="Search threads..."
-        value={searchTerm}
-        onChange={(e) => setSearchTerm(e.target.value)}
-        className="w-full pl-9 pr-3 py-1.5 text-sm bg-neutral-100 border border-neutral-200 rounded-md focus:outline-none focus:ring-1 focus:ring-neutral-400 transition-colors"
-      />
-    </div>
-  </div>
 );
 
 interface ChatItemProps {
@@ -178,7 +156,14 @@ export function ChatHistoryPage() {
   return (
     <div className="h-screen flex flex-col bg-white text-neutral-800">
       <ChatHistoryHeader />
-      <SearchBar searchTerm={searchTerm} setSearchTerm={setSearchTerm} />
+      <div className="p-3">
+        <SearchBar 
+          searchTerm={searchTerm} 
+          setSearchTerm={setSearchTerm} 
+          placeholder="Search threads..."
+          className="bg-white" // Adjust background for consistency
+        />
+      </div>
       <ChatList 
         groupedChats={groupedChats}
         allChatsCount={allChats.length}
