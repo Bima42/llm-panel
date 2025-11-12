@@ -11,7 +11,7 @@ import { Link } from '@tanstack/react-router';
 
 interface ChatHistoryDropdownProps {
   allChats: ChatType[];
-  onSelectChat: (chat: ChatType) => void;
+  // REMOVED: onSelectChat is no longer needed as we use <Link /> for navigation.
   children: React.ReactNode;
 }
 
@@ -23,7 +23,6 @@ const formatTime = (date: Date): string => {
 
 export const ChatHistoryDropdown = ({
   allChats,
-  onSelectChat,
   children,
 }: ChatHistoryDropdownProps) => {
   const recentChats = allChats.slice(0, 5);
@@ -46,17 +45,19 @@ export const ChatHistoryDropdown = ({
           recentChats.map((chat) => (
             <DropdownMenuItem
               key={chat.id}
-              onSelect={() => onSelectChat(chat)}
+              asChild
               className="cursor-pointer py-1 text-xs hover:bg-neutral-100 focus:bg-neutral-100 outline-none"
             >
-              <div className="flex justify-between items-center w-full">
-                <span className="truncate pr-4" title={chat.name}>
-                  {chat.name}
-                </span>
-                <span className="text-[10px] text-neutral-400 shrink-0">
-                  {chat.createdAt ? formatTime(new Date(chat.createdAt)) : ''}
-                </span>
-              </div>
+              <Link to="/chat/$id" params={{ id: chat.id }}>
+                <div className="flex justify-between items-center w-full">
+                  <span className="truncate pr-4" title={chat.name}>
+                    {chat.name}
+                  </span>
+                  <span className="text-[10px] text-neutral-400 shrink-0">
+                    {chat.createdAt ? formatTime(new Date(chat.createdAt)) : ''}
+                  </span>
+                </div>
+              </Link>
             </DropdownMenuItem>
           ))
         ) : (

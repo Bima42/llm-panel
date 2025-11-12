@@ -48,24 +48,24 @@ interface ChatItemProps {
 }
 
 const ChatItem = ({ chat, groupName }: ChatItemProps) => (
-  <li
-    key={chat.id}
-    className="group flex items-center justify-between px-4 py-1.5 hover:bg-neutral-100 cursor-pointer transition-colors"
-  >
-    <span className="text-xs truncate pr-4">{chat.name}</span>
-    <div className="flex items-center shrink-0">
-      <span className="text-xs text-neutral-400">
-        {groupName === 'Today' || groupName === 'Yesterday'
-          ? formatTime(chat.createdAt)
-          : formatDateTime(chat.createdAt)}
-      </span>
-      <button className="flex items-center justify-center w-0 group-hover:w-5 group-hover:ml-1.5 overflow-hidden transition-all duration-200 ease-in-out text-neutral-500 hover:text-neutral-800">
-        <Trash2 size={14} />
-      </button>
-    </div>
-  </li>
+  <Link to="/chat/$id" params={{ id: chat.id }}>
+    <li
+      className="group flex items-center justify-between px-4 py-1.5 hover:bg-neutral-100 cursor-pointer transition-colors"
+    >
+      <span className="text-xs truncate pr-4">{chat.name}</span>
+      <div className="flex items-center shrink-0">
+        <span className="text-xs text-neutral-400">
+          {groupName === 'Today' || groupName === 'Yesterday'
+            ? formatTime(chat.createdAt)
+            : formatDateTime(chat.createdAt)}
+        </span>
+        <button className="flex items-center justify-center w-0 group-hover:w-5 group-hover:ml-1.5 overflow-hidden transition-all duration-200 ease-in-out text-neutral-500 hover:text-neutral-800">
+          <Trash2 size={14} />
+        </button>
+      </div>
+    </li>
+  </Link>
 );
-
 
 interface ChatListProps {
   groupedChats: Record<string, Chat[]>;

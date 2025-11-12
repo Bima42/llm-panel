@@ -5,14 +5,12 @@ import { ChatHistoryDropdown } from '@/components/chat/chat-history-dropdown';
 
 interface ChatHistoryButtonProps {
   allChats: ChatType[];
-  onSelectChat: (chat: ChatType) => void;
 }
 
-export const ChatHistoryButton = ({ allChats, onSelectChat }: ChatHistoryButtonProps) => {
+export const ChatHistoryButton = ({ allChats }: ChatHistoryButtonProps) => {
   return (
     <ChatHistoryDropdown 
       allChats={allChats} 
-      onSelectChat={onSelectChat}
     >
       <SimpleButton 
         icon={List}
@@ -28,10 +26,9 @@ interface NavbarProps {
   chatName: string;
   onCreateChat: () => void;
   allChats: ChatType[];
-  onSelectChat: (chat: ChatType) => void;
 }
 
-export const Navbar = ({ chatName, onCreateChat, allChats, onSelectChat }: NavbarProps) => {
+export const Navbar = ({ chatName, onCreateChat, allChats }: NavbarProps) => {
   return (
     <div className="w-full bg-white border-b border-gray-200 px-4 py-1.5">
       <div className="flex items-center justify-between">
@@ -62,8 +59,7 @@ export const Navbar = ({ chatName, onCreateChat, allChats, onSelectChat }: Navba
           />
           
           <ChatHistoryButton 
-            allChats={allChats} 
-            onSelectChat={onSelectChat} 
+            allChats={allChats}
           />
           
           <SimpleButton 
