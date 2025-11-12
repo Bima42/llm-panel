@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { Separator } from "@/components/ui/separator";
-import { Button } from "../buttons/button";
+import { Button } from "../button";
 
 export default function Color({
   disabled,

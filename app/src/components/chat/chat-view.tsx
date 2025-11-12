@@ -6,7 +6,7 @@ import Editor from '@/components/editor';
 // import { messagesToMarkdown } from '@/lib/chat-markdown';
 
 export const ChatView = () => {
-    const { id } = useParams({ from: '/chat/$id' });
+    const { id } = useParams({ from: '/editor/$id' });
     const { getChatById, updateChat } = useDatabase();
     const [chat, setChat] = useState<Chat | null>(null);
     const [content, setContent] = useState<string>('');

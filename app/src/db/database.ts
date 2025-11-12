@@ -20,12 +20,7 @@ const SETTINGS_FILE = path.join(APP_DATA_PATH, 'settings.json');
 // ============================================================================
 
 class Database {
-  // ... (toutes les méthodes de la classe Database restent inchangées)
-  // getSettings, updateSettings, getAllChats, etc.
-  
-  /**
-   * Initialise la base de données
-   */
+
   async initialize(): Promise<void> {
     try {
       await fs.mkdir(CHATS_FOLDER, { recursive: true });

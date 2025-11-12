@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from '@tanstack/react-router';
 import { WorktreeBar } from './components/worktree';
 import { Navbar } from './components/navbar';
-import { Chat } from './components/chat';
+import { Chat } from './components/chat/chat';
 import { Footer } from './components/footer';
 import { useDatabase } from './hooks/use-database';
 import { Chat as ChatType } from './types/TChat';
@@ -12,33 +13,50 @@ export interface DirectoryResult {
   error?: string;
 }
 
-const App = () => {
+interface AppProps {
+  chatId?: string;
+}
+
+const App = ({ chatId }: AppProps) => {
+  const navigate = useNavigate();
+
   const [worktreePath, setWorktreePath] = useState<string>('');
   const [files, setFiles] = useState<string[]>([]);
   const [currentChat, setCurrentChat] = useState<ChatType | null>(null);
   const [allChats, setAllChats] = useState<ChatType[]>([]);
 
-  const { getAllChats, createChat, getSettings } = useDatabase();
+  const { getAllChats, createChat, getSettings, getChatById } = useDatabase();
 
-  // Charger tous les chats au démarrage
+  // This effect still loads all chats for the dropdown menu.
   useEffect(() => {
-    const loadChats = async () => {
+    const loadAllChats = async () => {
       try {
         const chats = await getAllChats();
-        setAllChats(chats);
-        console.log('📚 Chats loaded:', chats);
+        const sortedChats = chats.sort((a, b) => b.createdAt - a.createdAt);
+        setAllChats(sortedChats);
       } catch (error) {
-        console.error('❌ Error loading chats:', error);
+        console.error('❌ Error loading all chats:', error);
       }
     };
-
-    loadChats();
+    loadAllChats();
   }, [getAllChats]);
+
+  // The logic now depends on the `chatId` prop instead of a hook.
+  useEffect(() => {
+    const loadCurrentChat = async () => {
+      if (chatId) {
+        const chatFromDb = await getChatById(chatId);
+        setCurrentChat(chatFromDb);
+      } else {
+        setCurrentChat(null);
+      }
+    };
+    loadCurrentChat();
+  }, [chatId, getChatById]);
 
   const handleSelectDirectory = async (): Promise<void> => {
     try {
       const result: DirectoryResult = await window.electronAPI.openDirectory();
-      
       if (result.path) {
         setWorktreePath(result.path);
         setFiles(result.files);
@@ -52,7 +70,6 @@ const App = () => {
   const handleCreateNewChat = async (): Promise<void> => {
     try {
       const settings = await getSettings();
-      
       const newChat = await createChat({
         name: `New Chat ${allChats.length + 1}`,
         worktree: worktreePath || '/no/worktree/selected',
@@ -60,14 +77,7 @@ const App = () => {
         fileExclusions: settings.globalFileExclusions,
         messages: []
       });
-      
-      console.log('✅ New chat created:', newChat);
-      
-      // Mettre à jour la liste des chats
-      setAllChats([...allChats, newChat]);
-      setCurrentChat(newChat);
-      
-      alert(`Chat créé avec succès ! ID: ${newChat.id}`);
+      navigate({ to: '/chat/$id', params: { id: newChat.id } });
     } catch (error) {
       console.error('❌ Error creating chat:', error);
       alert('Erreur lors de la création du chat');
@@ -80,19 +90,16 @@ const App = () => {
         path={worktreePath} 
         onSelect={handleSelectDirectory} 
       />
-      
       <Navbar 
         chatName={currentChat?.name || ''} 
         onCreateChat={handleCreateNewChat}
+        allChats={allChats}
       />
-      
       <Chat 
         worktreePath={worktreePath} 
         files={files}
         currentChat={currentChat}
-        allChats={allChats}
       />
-      
       <Footer />
     </div>
   );
