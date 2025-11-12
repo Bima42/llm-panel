@@ -9,11 +9,17 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as PromptsRouteImport } from './routes/prompts'
 import { Route as ChatsRouteImport } from './routes/chats'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as EditorIdRouteImport } from './routes/editor/$id'
 import { Route as ChatIdRouteImport } from './routes/chat.$id'
 
+const PromptsRoute = PromptsRouteImport.update({
+  id: '/prompts',
+  path: '/prompts',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ChatsRoute = ChatsRouteImport.update({
   id: '/chats',
   path: '/chats',
@@ -38,12 +44,14 @@ const ChatIdRoute = ChatIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/chats': typeof ChatsRoute
+  '/prompts': typeof PromptsRoute
   '/chat/$id': typeof ChatIdRoute
   '/editor/$id': typeof EditorIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/chats': typeof ChatsRoute
+  '/prompts': typeof PromptsRoute
   '/chat/$id': typeof ChatIdRoute
   '/editor/$id': typeof EditorIdRoute
 }
@@ -51,26 +59,35 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/chats': typeof ChatsRoute
+  '/prompts': typeof PromptsRoute
   '/chat/$id': typeof ChatIdRoute
   '/editor/$id': typeof EditorIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/chats' | '/chat/$id' | '/editor/$id'
+  fullPaths: '/' | '/chats' | '/prompts' | '/chat/$id' | '/editor/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/chats' | '/chat/$id' | '/editor/$id'
-  id: '__root__' | '/' | '/chats' | '/chat/$id' | '/editor/$id'
+  to: '/' | '/chats' | '/prompts' | '/chat/$id' | '/editor/$id'
+  id: '__root__' | '/' | '/chats' | '/prompts' | '/chat/$id' | '/editor/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ChatsRoute: typeof ChatsRoute
+  PromptsRoute: typeof PromptsRoute
   ChatIdRoute: typeof ChatIdRoute
   EditorIdRoute: typeof EditorIdRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/prompts': {
+      id: '/prompts'
+      path: '/prompts'
+      fullPath: '/prompts'
+      preLoaderRoute: typeof PromptsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/chats': {
       id: '/chats'
       path: '/chats'
@@ -105,6 +122,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ChatsRoute: ChatsRoute,
+  PromptsRoute: PromptsRoute,
   ChatIdRoute: ChatIdRoute,
   EditorIdRoute: EditorIdRoute,
 }
