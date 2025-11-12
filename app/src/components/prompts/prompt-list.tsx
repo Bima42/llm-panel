@@ -1,22 +1,9 @@
 import { MouseEvent } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Prompt } from '@/types/TPrompt';
-import { Plus, Trash2, ArrowLeft } from 'lucide-react';
+import { Plus, Trash2, Home } from 'lucide-react';
 import { SearchBar } from '../ui/search-bar';
-
-// Header component for the prompt list panel
-const PromptListHeader = () => (
-  <header className="flex-shrink-0 flex items-center gap-2 px-4 py-1.5 border-b border-neutral-200">
-    <Link
-      to="/"
-      className="p-1 rounded-md hover:bg-neutral-100 transition-colors"
-      aria-label="Back to chat"
-    >
-      <ArrowLeft size={16} />
-    </Link>
-    <h1 className="text-sm font-semibold">Prompts</h1>
-  </header>
-);
+import { SimpleButton } from '../ui/simple-button';
 
 interface PromptListProps {
   prompts: Prompt[];
@@ -77,24 +64,30 @@ export function PromptList({
 }: PromptListProps) {
   return (
     <aside className="w-80 border-r border-neutral-200 flex flex-col bg-neutral-50/50">
-      <PromptListHeader />
-      
-      {/* Search and Create bar */}
-      <div className="flex-shrink-0 p-3 flex items-center gap-2 border-b border-neutral-200">
+      {/* Search and Controls bar */}
+      <header className="flex-shrink-0 p-3 flex items-center gap-2 border-b border-neutral-200">
+        <Link to="/">
+            <SimpleButton 
+                icon={Home} 
+                label="Back to chat" 
+                size="md" 
+                className="p-1.5"
+            />
+        </Link>
         <SearchBar 
           searchTerm={searchTerm}
           setSearchTerm={setSearchTerm}
           placeholder="Search prompts..."
           className="flex-grow"
         />
-        <button
-          onClick={onCreatePrompt}
-          className="flex-shrink-0 p-2 rounded-md hover:bg-neutral-200 transition-colors text-neutral-600"
-          aria-label="Create new prompt"
-        >
-          <Plus size={16} />
-        </button>
-      </div>
+        <SimpleButton
+            icon={Plus}
+            onClick={onCreatePrompt}
+            label="Create new prompt"
+            size="md"
+            className="p-1.5"
+        />
+      </header>
       
       <main className="flex-grow overflow-y-auto p-2">
         {prompts.length > 0 ? (

@@ -1,25 +1,12 @@
 import { useState, useMemo, useEffect, MouseEvent } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Chat } from '@/types/TChat';
-import { ArrowLeft, Trash2 } from 'lucide-react';
+import { Home, Trash2 } from 'lucide-react';
 import { useDatabase } from '@/hooks/use-database';
 import { isToday, isYesterday, isThisWeek, formatTime, formatDateTime } from '@/lib/date';
 import { DeleteChatDialog } from '../dialog/dialog-delete-chat';
 import { SearchBar } from '@/components/ui/search-bar';
-
-const ChatHistoryHeader = () => (
-  <header className="flex-shrink-0 flex items-center justify-between px-4 py-1.5 border-b border-neutral-200">
-    <div className="flex items-center gap-2">
-      <Link
-        to="/"
-        className="p-1 rounded-md hover:bg-neutral-100 transition-colors"
-      >
-        <ArrowLeft size={16} />
-      </Link>
-      <h1 className="text-sm font-semibold">History</h1>
-    </div>
-  </header>
-);
+import { SimpleButton } from '../ui/simple-button';
 
 interface ChatItemProps {
   chat: Chat;
@@ -155,15 +142,23 @@ export function ChatHistoryPage() {
 
   return (
     <div className="h-screen flex flex-col bg-white text-neutral-800">
-      <ChatHistoryHeader />
-      <div className="p-3">
+      <header className="flex-shrink-0 p-3 flex items-center gap-2">
+        <Link to="/">
+            <SimpleButton 
+                icon={Home} 
+                label="Back to main page" 
+                size="md" 
+                className="p-1.5"
+            />
+        </Link>
         <SearchBar 
           searchTerm={searchTerm} 
           setSearchTerm={setSearchTerm} 
           placeholder="Search threads..."
-          className="bg-white" // Adjust background for consistency
+          className="flex-grow"
         />
-      </div>
+      </header>
+      
       <ChatList 
         groupedChats={groupedChats}
         allChatsCount={allChats.length}

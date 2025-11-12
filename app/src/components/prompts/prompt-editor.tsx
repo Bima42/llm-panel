@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Prompt } from '@/types/TPrompt';
 import { Trash2 } from 'lucide-react';
+import { SimpleButton } from '../ui/simple-button';
 
 interface PromptEditorProps {
   prompt: Prompt | null;
@@ -65,13 +66,15 @@ export function PromptEditor({ prompt, onUpdate, onDelete }: PromptEditorProps) 
           <span className="text-xs text-neutral-500">
             458 tokens
           </span>
-          <button
+          <SimpleButton
+            icon={Trash2}
             onClick={() => onDelete(prompt)}
-            className="p-1.5 rounded-md hover:bg-red-50 text-neutral-500 hover:text-red-600 transition-colors"
-            aria-label="Delete prompt"
-          >
-            <Trash2 size={16} />
-          </button>
+            label="Delete prompt"
+            hoverClassName="hover:bg-red-50"
+            className="group"
+            iconClassName="text-neutral-500 group-hover:text-red-600"
+            size="md"
+          />
         </div>
       </header>
       
