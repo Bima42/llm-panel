@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { WorktreeBar } from './components/worktree';
-import { Navbar } from './components/navbar';
-import { Chat } from './components/chat/chat';
-import { Footer } from './components/footer';
-import { useDatabase } from './hooks/use-database';
-import { Chat as ChatType } from './types/TChat';
+import { WorktreeBar } from '../worktree';
+import { Navbar } from '../navbar';
+import { Chat } from './chat';
+import { Footer } from '../footer';
+import { useDatabase } from '@/hooks/use-database';
+import { Chat as ChatType } from '@/types/TChat';
 
 export interface DirectoryResult {
   path: string;
@@ -13,11 +13,11 @@ export interface DirectoryResult {
   error?: string;
 }
 
-interface AppProps {
+interface ChatPageProps {
   chatId?: string;
 }
 
-const App = ({ chatId }: AppProps) => {
+const ChatPage = ({ chatId }: ChatPageProps) => {
   const navigate = useNavigate();
 
   const [worktreePath, setWorktreePath] = useState<string>('');
@@ -105,4 +105,4 @@ const App = ({ chatId }: AppProps) => {
   );
 };
 
-export default App;
+export default ChatPage;
