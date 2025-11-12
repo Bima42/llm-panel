@@ -16,6 +16,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider, createRouter } from '@tanstack/react-router';
 import { routeTree } from './routeTree.gen';
+import { ThemeProvider } from '@/providers/theme-provider';
 import './styles.css';
 
 const router = createRouter({ routeTree });
@@ -31,6 +32,8 @@ if (!rootElement) throw new Error('Root element not found');
 
 createRoot(rootElement).render(
     <React.StrictMode>
-        <RouterProvider router={router} />
+        <ThemeProvider>
+            <RouterProvider router={router} />
+        </ThemeProvider>
     </React.StrictMode>
 );

@@ -16,6 +16,8 @@ interface DirectoryResult {
 interface ElectronAPI {
   openDirectory: () => Promise<DirectoryResult>;
   database: DatabaseAPI;
+  getInitialSystemTheme: () => Promise<boolean>; // Returns true if dark mode is on
+  onSystemThemeChange: (callback: (isDarkMode: boolean) => void) => () => void; // Returns a cleanup function
 }
 
 // ============================================================================
@@ -37,6 +39,12 @@ const createDatabasePreloadAPI = (): DatabaseAPI => {
 contextBridge.exposeInMainWorld('electronAPI', {
   openDirectory: () => ipcRenderer.invoke('dialog:openDirectory'),
   database: createDatabasePreloadAPI(),
+  getInitialSystemTheme: () => ipcRenderer.invoke('theme:system:get'),
+  onSystemThemeChange: (callback: (isDarkMode: boolean) => void) => {
+    const handler = (_event: unknown, isDarkMode: boolean) => callback(isDarkMode);
+    ipcRenderer.on('theme:system:updated', handler);
+    return () => ipcRenderer.removeListener('theme:system:updated', handler);
+  }
 });
 
 

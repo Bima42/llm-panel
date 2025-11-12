@@ -1,5 +1,5 @@
 import { SimpleButton } from '@/components/ui/simple-button';
-import { Ban, Plus, List, Code, MoreHorizontal } from 'lucide-react';
+import { Ban, Plus, List, Code, Settings } from 'lucide-react';
 import { Chat as ChatType } from '@/types/TChat';
 import { ChatHistoryDropdown } from '@/components/chat/chat-history-dropdown';
 import { Link } from '@tanstack/react-router';
@@ -72,13 +72,13 @@ export const Navbar = ({ chatName, onCreateChat, allChats }: NavbarProps) => {
             />
           </Link>
           
-          <SimpleButton 
-            icon={MoreHorizontal}
-            label="Settings"
-            size="md"
-            disabled
-            onClick={() => console.log('Settings')}
-          />
+          <Link to="/settings">
+            <SimpleButton 
+              icon={Settings}
+              label="Settings"
+              size="md"
+            />
+          </Link>
         </div>
       </div>
     </div>

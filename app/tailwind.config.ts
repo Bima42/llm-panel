@@ -9,17 +9,17 @@ export default {
     extend: {
       colors: {
         neutral: {
-          '0': 'rgb(255, 255, 255)',
-          '50': 'rgb(250, 250, 250)',
-          '100': 'rgb(245, 245, 245)',
-          '200': 'rgb(229, 229, 229)',
-          '300': 'rgb(212, 212, 212)',
-          '400': 'rgb(163, 163, 163)',
-          '500': 'rgb(115, 115, 115)',
-          '600': 'rgb(82, 82, 82)',
-          '700': 'rgb(64, 64, 64)',
-          '800': 'rgb(38, 38, 38)',
-          '900': 'rgb(23, 23, 23)',
+          '0': 'rgb(var(--neutral-0))',
+          '50': 'rgb(var(--neutral-50))',
+          '100': 'rgb(var(--neutral-100))',
+          '200': 'rgb(var(--neutral-200))',
+          '300': 'rgb(var(--neutral-300))',
+          '400': 'rgb(var(--neutral-400))',
+          '500': 'rgb(var(--neutral-500))',
+          '600': 'rgb(var(--neutral-600))',
+          '700': 'rgb(var(--neutral-700))',
+          '800': 'rgb(var(--neutral-800))',
+          '900': 'rgb(var(--neutral-900))',
         }
       },
       fontSize: {
