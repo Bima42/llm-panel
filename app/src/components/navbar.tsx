@@ -1,4 +1,3 @@
-import { Link } from '@tanstack/react-router';
 import { SimpleButton } from './ui/simple-button';
 import { Ban, Plus, List, Code, MoreHorizontal } from 'lucide-react';
 import {
@@ -11,17 +10,13 @@ import {
 } from './ui/dropdown-menu';
 import { Chat as ChatType } from '../types/TChat';
 
-interface ChatHistoryButtonProps {
+interface ChatHistoryDropdownProps {
   allChats: ChatType[];
+  onSelectChat: (chat: ChatType) => void;
+  children: React.ReactNode;
 }
 
-const ChatHistoryDropdown = ({
-  allChats,
-  children,
-}: {
-  allChats: ChatType[];
-  children: React.ReactNode;
-}) => {
+const ChatHistoryDropdown = ({ allChats, onSelectChat, children }: ChatHistoryDropdownProps) => {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -33,10 +28,8 @@ const ChatHistoryDropdown = ({
         <DropdownMenuSeparator />
         {allChats.length > 0 ? (
           allChats.map((chat) => (
-            <DropdownMenuItem key={chat.id} className="p-0">
-              <Link to="/chat/$id" params={{ id: chat.id }} className="w-full px-2 py-1.5">
-                {chat.name}
-              </Link>
+            <DropdownMenuItem key={chat.id} onSelect={() => onSelectChat(chat)}>
+              {chat.name}
             </DropdownMenuItem>
           ))
         ) : (
@@ -48,9 +41,14 @@ const ChatHistoryDropdown = ({
 };
 
 
-export const ChatHistoryButton = ({ allChats }: ChatHistoryButtonProps) => {
+interface ChatHistoryButtonProps {
+  allChats: ChatType[];
+  onSelectChat: (chat: ChatType) => void;
+}
+
+export const ChatHistoryButton = ({ allChats, onSelectChat }: ChatHistoryButtonProps) => {
   return (
-    <ChatHistoryDropdown allChats={allChats}>
+    <ChatHistoryDropdown allChats={allChats} onSelectChat={onSelectChat}>
       <SimpleButton 
         icon={List}
         size="md"
@@ -65,10 +63,10 @@ interface NavbarProps {
   chatName: string;
   onCreateChat: () => void;
   allChats: ChatType[];
-  currentChat: ChatType | null;
+  onSelectChat: (chat: ChatType) => void;
 }
 
-export const Navbar = ({ chatName, onCreateChat, allChats, currentChat }: NavbarProps) => {
+export const Navbar = ({ chatName, onCreateChat, allChats, onSelectChat }: NavbarProps) => {
   return (
     <div className="w-full bg-white border-b border-gray-200 px-4 py-1.5">
       <div className="flex items-center justify-between">
@@ -98,7 +96,7 @@ export const Navbar = ({ chatName, onCreateChat, allChats, currentChat }: Navbar
             onClick={onCreateChat}
           />
           
-          <ChatHistoryButton allChats={allChats} />
+          <ChatHistoryButton allChats={allChats} onSelectChat={onSelectChat} />
           
           <SimpleButton 
             icon={Code}

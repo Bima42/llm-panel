@@ -20,13 +20,15 @@ const App = () => {
 
   const { getAllChats, createChat, getSettings } = useDatabase();
 
-  // Charger tous les chats au démarrage
   useEffect(() => {
     const loadChats = async () => {
       try {
         const chats = await getAllChats();
         setAllChats(chats);
         console.log('📚 Chats loaded:', chats);
+        if (chats.length > 0 && !currentChat) {
+          setCurrentChat(chats[0]);
+        }
       } catch (error) {
         console.error('❌ Error loading chats:', error);
       }
@@ -63,15 +65,20 @@ const App = () => {
       
       console.log('✅ New chat created:', newChat);
       
-      // Mettre à jour la liste des chats
-      setAllChats([...allChats, newChat]);
+      // Update chats list and set new chat as current
+      const updatedChats = [...allChats, newChat];
+      setAllChats(updatedChats);
       setCurrentChat(newChat);
       
-      alert(`Chat créé avec succès ! ID: ${newChat.id}`);
     } catch (error) {
       console.error('❌ Error creating chat:', error);
       alert('Erreur lors de la création du chat');
     }
+  };
+
+  const handleSelectChat = (chat: ChatType) => {
+    setCurrentChat(chat);
+    console.log(`⚡️ Switched to chat: ${chat.name}`);
   };
 
   return (
@@ -85,7 +92,7 @@ const App = () => {
         chatName={currentChat?.name || ''} 
         onCreateChat={handleCreateNewChat}
         allChats={allChats}
-        currentChat={currentChat}
+        onSelectChat={handleSelectChat}
       />
       
       <Chat 
@@ -93,6 +100,7 @@ const App = () => {
         files={files}
         currentChat={currentChat}
         allChats={allChats}
+        onSelectChat={handleSelectChat}
       />
       
       <Footer />
