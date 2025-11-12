@@ -10,7 +10,7 @@ import { databaseApiContract, DatabaseAPI } from './database-contract';
 // CONSTANTS - Path de base de données
 // ============================================================================
 
-const APP_DATA_PATH = path.join(__dirname, '../../../db');
+const APP_DATA_PATH = path.join(__dirname, '../../../database');
 const CHATS_FOLDER = path.join(APP_DATA_PATH, 'chats');
 const PROMPTS_FOLDER = path.join(APP_DATA_PATH, 'prompts');
 const SETTINGS_FILE = path.join(APP_DATA_PATH, 'settings.json');
