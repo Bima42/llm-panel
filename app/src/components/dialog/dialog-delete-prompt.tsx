@@ -22,7 +22,7 @@ export function DeletePromptDialog({
             description={
                 <>
                     Are you sure you want to delete the prompt{' '}
-                    <strong className="font-medium text-neutral-900">
+                    <strong className="font-medium text-foreground">
                         "{promptName || 'this prompt'}"
                     </strong>
                     ? <br></br> This action cannot be undone.

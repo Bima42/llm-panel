@@ -1,4 +1,5 @@
 import type { Config } from 'tailwindcss'
+import { fontFamily } from 'tailwindcss/defaultTheme'
 
 export default {
   darkMode: ["class"],
@@ -8,6 +9,32 @@ export default {
   theme: {
     extend: {
       colors: {
+        border: 'rgb(var(--border))',
+        background: 'rgb(var(--background))',
+        foreground: 'rgb(var(--foreground))',
+        ring: 'rgb(var(--ring))',
+        card: {
+          DEFAULT: 'rgb(var(--card))',
+          foreground: 'rgb(var(--card-foreground))',
+        },
+        secondary: {
+          DEFAULT: 'rgb(var(--secondary))',
+          hover: 'rgb(var(--secondary-hover))',
+          foreground: 'rgb(var(--secondary-foreground))',
+        },
+        destructive: {
+          DEFAULT: 'rgb(var(--destructive))',
+          hover: 'rgb(var(--destructive-hover))',
+          foreground: 'rgb(var(--destructive-foreground))',
+        },
+        muted: {
+          DEFAULT: 'rgb(var(--muted))',
+          foreground: 'rgb(var(--muted-foreground))',
+        },
+        accent: {
+          DEFAULT: 'rgb(var(--accent))',
+          foreground: 'rgb(var(--accent-foreground))',
+        },
         neutral: {
           '0': 'rgb(var(--neutral-0))',
           '50': 'rgb(var(--neutral-50))',

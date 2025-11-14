@@ -30,10 +30,10 @@ export function ConfirmationDialog({
 }: ConfirmationDialogProps) {
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="text-neutral-800">
+            <DialogContent className="border border-border bg-card text-foreground">
                 <DialogHeader>
-                    <DialogTitle className="text-neutral-900">{title}</DialogTitle>
-                    <DialogDescription className="text-neutral-500">
+                    <DialogTitle className="font-semibold text-foreground">{title}</DialogTitle>
+                    <DialogDescription className="text-muted-foreground">
                         <div className="pt-2">{description}</div>
                     </DialogDescription>
                 </DialogHeader>
@@ -41,13 +41,13 @@ export function ConfirmationDialog({
                     <SimpleButton
                         text={cancelButtonText}
                         onClick={onClose}
-                        className="px-4 py-2 text-sm bg-neutral-200 text-neutral-800 hover:bg-neutral-300 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
+                        className="px-4 py-2 text-sm bg-secondary text-secondary-foreground hover:bg-secondary-hover"
                         rounded="md"
                     />
                     <SimpleButton
                         text={confirmButtonText}
                         onClick={onConfirm}
-                        className="px-4 py-2 text-sm bg-red-300 text-white hover:bg-red-400 dark:bg-red-600 dark:hover:bg-red-700"
+                        className="px-4 py-2 text-sm bg-destructive text-destructive-foreground hover:bg-destructive-hover"
                         rounded="md"
                     />
                 </DialogFooter>

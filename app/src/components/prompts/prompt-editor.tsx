@@ -40,17 +40,17 @@ export function PromptEditor({ prompt, onUpdate, onDelete }: PromptEditorProps) 
 
   if (!prompt) {
     return (
-      <main className="flex-1 flex items-center justify-center bg-neutral-0">
+      <main className="flex-1 flex items-center justify-center bg-background">
         <div className="text-center">
-          <p className="text-sm text-neutral-500">Select a prompt to start editing</p>
-          <p className="text-xs text-neutral-400">or create a new one from the sidebar.</p>
+          <p className="text-sm text-muted-foreground">Select a prompt to start editing</p>
+          <p className="text-xs text-muted-foreground">or create a new one from the sidebar.</p>
         </div>
       </main>
     );
   }
 
   return (
-    <main className="flex-1 flex flex-col p-4 bg-neutral-0">
+    <main className="flex-1 flex flex-col p-4 bg-background">
       {/* Header with Title and Controls */}
       <header className="flex items-center justify-between mb-4">
         {/* Editable Name */}
@@ -59,11 +59,11 @@ export function PromptEditor({ prompt, onUpdate, onDelete }: PromptEditorProps) 
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Untitled Prompt"
-          className="flex-grow text-lg font-semibold text-neutral-500 bg-transparent border-none outline-none placeholder:text-neutral-500 hover:bg-neutral-100 px-2 py-1 rounded transition-colors"
+          className="flex-grow text-lg font-semibold text-foreground bg-transparent border-none outline-none placeholder:text-muted-foreground hover:bg-accent px-2 py-1 rounded transition-colors"
         />
         {/* Top right controls: Tokens and Delete button */}
         <div className="flex-shrink-0 flex items-center gap-4 ml-4">
-          <span className="text-xs text-neutral-500">
+          <span className="text-xs text-muted-foreground">
             458 tokens
           </span>
           <SimpleButton
@@ -72,7 +72,7 @@ export function PromptEditor({ prompt, onUpdate, onDelete }: PromptEditorProps) 
             label="Delete prompt"
             hoverClassName="hover:bg-red-50"
             className="group"
-            iconClassName="text-neutral-500 group-hover:text-red-600"
+            iconClassName="text-muted-foreground group-hover:text-destructive"
             size="md"
           />
         </div>

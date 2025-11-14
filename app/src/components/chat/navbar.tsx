@@ -31,7 +31,7 @@ interface NavbarProps {
 
 export const Navbar = ({ chatName, onCreateChat, allChats }: NavbarProps) => {
   return (
-    <div className="w-full bg-neutral-0 border-b border-neutral-200 px-4 py-1.5">
+    <div className="w-full bg-background border-b border-border px-4 py-1.5">
       <div className="flex items-center justify-between">
         {/* Left: Chat title */}
         <input
@@ -39,7 +39,7 @@ export const Navbar = ({ chatName, onCreateChat, allChats }: NavbarProps) => {
           value={chatName}
           placeholder="Untitled chat"
           readOnly
-          className="text-sm font-medium text-neutral-800 bg-transparent border-none outline-none placeholder:text-neutral-400 hover:bg-neutral-50 px-1 py-0.5 rounded transition-colors cursor-text"
+          className="text-sm font-medium text-foreground bg-transparent border-none outline-none placeholder:text-muted-foreground hover:bg-accent px-1 py-0.5 rounded transition-colors cursor-text"
         />
         
         {/* Right: Action buttons */}
@@ -47,6 +47,7 @@ export const Navbar = ({ chatName, onCreateChat, allChats }: NavbarProps) => {
           <SimpleButton 
             icon={Ban}
             label="File exclusions"
+            className="text-secondary-foreground hover:bg-secondary-hover"
             size="md"
             disabled
             onClick={() => console.log('File exclusions')}
@@ -55,6 +56,7 @@ export const Navbar = ({ chatName, onCreateChat, allChats }: NavbarProps) => {
           <SimpleButton 
             icon={Plus}
             label="New chat"
+            className="text-secondary-foreground hover:bg-secondary-hover"
             size="md"
             onClick={onCreateChat}
           />
@@ -67,6 +69,7 @@ export const Navbar = ({ chatName, onCreateChat, allChats }: NavbarProps) => {
             <SimpleButton 
               icon={Code}
               label="Prompts library"
+              className="text-secondary-foreground hover:bg-secondary-hover"
               size="md"
               onClick={() => console.log('Prompts library')}
             />
@@ -76,6 +79,7 @@ export const Navbar = ({ chatName, onCreateChat, allChats }: NavbarProps) => {
             <SimpleButton 
               icon={Settings}
               label="Settings"
+              className="text-secondary-foreground hover:bg-secondary-hover"
               size="md"
             />
           </Link>

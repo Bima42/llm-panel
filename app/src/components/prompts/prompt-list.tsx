@@ -37,14 +37,14 @@ const PromptItem = ({
       onClick={onSelect}
       className={`group flex items-center justify-between px-3 py-1.5 text-sm truncate cursor-pointer rounded-md transition-colors ${
         isSelected
-          ? 'bg-neutral-200/60 font-medium text-neutral-800'
-          : 'text-neutral-600 hover:bg-neutral-100'
+          ? 'bg-accent font-medium text-accent-foreground'
+          : 'text-muted-foreground hover:bg-accent'
       }`}
     >
       <span className="truncate pr-2">{prompt.name}</span>
       <button 
         onClick={handleDeleteClick}
-        className="flex-shrink-0 flex items-center justify-center w-0 group-hover:w-6 opacity-0 group-hover:opacity-100 overflow-hidden transition-all duration-200 ease-in-out text-neutral-500 hover:text-red-500"
+        className="flex-shrink-0 flex items-center justify-center w-0 group-hover:w-6 opacity-0 group-hover:opacity-100 overflow-hidden transition-all duration-200 ease-in-out text-muted-foreground hover:text-destructive"
         aria-label={`Delete prompt ${prompt.name}`}
       >
         <Trash2 size={14} />
@@ -63,9 +63,9 @@ export function PromptList({
   setSearchTerm,
 }: PromptListProps) {
   return (
-    <aside className="w-80 border-r border-neutral-200 flex flex-col bg-neutral-50/50">
+    <aside className="w-80 border-r border-border flex flex-col bg-muted">
       {/* Search and Controls bar */}
-      <header className="flex-shrink-0 p-3 flex items-center gap-2 border-b border-neutral-200">
+      <header className="flex-shrink-0 p-3 flex items-center gap-2 border-b border-border">
         <Link to="/">
             <SimpleButton 
                 icon={Home} 
@@ -104,7 +104,7 @@ export function PromptList({
           </ul>
         ) : (
           <div className="text-center py-10">
-            <p className="text-sm text-neutral-500">
+            <p className="text-sm text-muted-foreground">
               {searchTerm ? `No results for "${searchTerm}"` : "No prompts found."}
             </p>
           </div>

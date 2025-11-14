@@ -34,9 +34,9 @@ export const ChatHistoryDropdown = ({
 
       <DropdownMenuContent
         align="end"
-        className="w-64 bg-neutral-0 border border-neutral-200 shadow-md"
+        className="w-64 bg-card border border-border shadow-md"
       >
-        <DropdownMenuLabel className="px-2 py-1 text-xs font-normal text-neutral-500">
+        <DropdownMenuLabel className="px-2 py-1 text-xs text-muted-foreground">
           Recent Chats
         </DropdownMenuLabel>
         <DropdownMenuSeparator className="my-0.5" />
@@ -45,14 +45,14 @@ export const ChatHistoryDropdown = ({
             <DropdownMenuItem
               key={chat.id}
               asChild
-              className="cursor-pointer py-1 text-xs text-neutral-800 hover:bg-neutral-100 focus:bg-neutral-100 outline-none"
+              className="cursor-pointer py-1 text-xs text-card-foreground hover:bg-accent focus:bg-accent outline-none"
             >
               <Link to="/chat/$id" params={{ id: chat.id }}>
                 <div className="flex justify-between items-center w-full">
                   <span className="truncate pr-4" title={chat.name}>
                     {chat.name}
                   </span>
-                  <span className="text-[10px] text-neutral-400 shrink-0">
+                  <span className="text-[10px] text-muted-foreground shrink-0">
                     {chat.createdAt ? formatTime(new Date(chat.createdAt)) : ''}
                   </span>
                 </div>
@@ -60,14 +60,14 @@ export const ChatHistoryDropdown = ({
             </DropdownMenuItem>
           ))
         ) : (
-          <DropdownMenuItem disabled className="py-1 text-xs outline-none text-neutral-500">
+          <DropdownMenuItem disabled className="py-1 text-xs outline-none text-muted-foreground">
             No recent chats
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator className="my-0.5" />
         <DropdownMenuItem
           asChild
-          className="cursor-pointer py-1 text-xs italic text-neutral-500 hover:bg-neutral-50 hover:text-neutral-700 focus:bg-neutral-50 focus:text-neutral-700 outline-none"
+          className="cursor-pointer py-1 text-xs italic text-muted-foreground hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground outline-none"
         >
           <Link to="/chats">
             View all chats...

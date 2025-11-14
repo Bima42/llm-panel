@@ -24,18 +24,18 @@ const ChatItem = ({ chat, groupName, onDeleteRequest }: ChatItemProps) => {
   return (
     <Link to="/chat/$id" params={{ id: chat.id }}>
       <li
-        className="group flex items-center justify-between px-4 py-1.5 hover:bg-neutral-100 cursor-pointer transition-colors"
+        className="group flex items-center justify-between px-4 py-1.5 hover:bg-accent cursor-pointer transition-colors"
       >
         <span className="text-xs truncate pr-4">{chat.name}</span>
         <div className="flex items-center shrink-0">
-          <span className="text-xs text-neutral-400">
+          <span className="text-xs text-muted-foreground">
             {groupName === 'Today' || groupName === 'Yesterday'
               ? formatTime(chat.createdAt)
               : formatDateTime(chat.createdAt)}
           </span>
           <button 
             onClick={handleDeleteClick}
-            className="flex items-center justify-center w-0 group-hover:w-5 group-hover:ml-1.5 overflow-hidden transition-all duration-200 ease-in-out text-neutral-500 hover:text-red-500"
+            className="flex items-center justify-center w-0 group-hover:w-5 group-hover:ml-1.5 overflow-hidden transition-all duration-200 ease-in-out text-muted-foreground hover:text-destructive"
             aria-label={`Delete chat ${chat.name}`}
           >
             <Trash2 size={14} />
@@ -58,7 +58,7 @@ const ChatList = ({ groupedChats, allChatsCount, searchTerm, onDeleteRequest }: 
     {Object.entries(groupedChats).map(([groupName, chats]) =>
       chats.length > 0 ? (
         <section key={groupName} className="pt-2">
-          <h2 className="px-4 pb-1 pt-2 text-xs font-semibold text-neutral-500 uppercase tracking-wider">
+          <h2 className="px-4 pb-1 pt-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
             {groupName}
           </h2>
           <ul>
@@ -76,7 +76,7 @@ const ChatList = ({ groupedChats, allChatsCount, searchTerm, onDeleteRequest }: 
     )}
     {allChatsCount > 0 && Object.values(groupedChats).every((g) => g.length === 0) && (
         <div className="text-center py-10">
-          <p className="text-sm text-neutral-500">
+          <p className="text-sm text-muted-foreground">
             No results found for "{searchTerm}"
           </p>
         </div>
@@ -141,7 +141,7 @@ export function ChatHistoryPage() {
   }, [allChats, searchTerm]);
 
   return (
-    <div className="h-screen flex flex-col bg-neutral-0 text-neutral-800">
+    <div className="h-screen flex flex-col bg-background text-foreground">
       <header className="flex-shrink-0 p-3 flex items-center gap-2">
         <Link to="/">
             <SimpleButton 

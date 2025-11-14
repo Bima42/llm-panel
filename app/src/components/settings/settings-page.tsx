@@ -16,23 +16,23 @@ type AppearanceSwitcherProps = {
 function AppearanceSwitcher({ theme, onAppearanceChange }: AppearanceSwitcherProps) {
   return (
     <section>
-      <h2 className="text-base font-semibold text-neutral-700 mb-1">Appearance</h2>
-      <p className="text-sm text-neutral-500 mb-3">Choose how the application looks.</p>
+      <h2 className="text-base font-semibold text-foreground mb-1">Appearance</h2>
+      <p className="text-sm text-muted-foreground mb-3">Choose how the application looks.</p>
       <Tabs 
         value={theme} 
         onValueChange={(value) => onAppearanceChange(value as Settings['appearance'])} 
         className="w-fit"
       >
-        <TabsList className="bg-neutral-200 p-1 rounded-lg">
-          <TabsTrigger value="system" className="data-[state=active]:bg-neutral-0 data-[state=active]:shadow-md rounded-md">
+        <TabsList className="bg-secondary p-1 rounded-lg">
+          <TabsTrigger value="system" className="data-[state=active]:bg-background data-[state=active]:shadow-md rounded-md">
             <Monitor className="mr-2 h-4 w-4" />
             System
           </TabsTrigger>
-          <TabsTrigger value="light" className="data-[state=active]:bg-neutral-0 data-[state=active]:shadow-md rounded-md">
+          <TabsTrigger value="light" className="data-[state=active]:bg-background data-[state=active]:shadow-md rounded-md">
             <Sun className="mr-2 h-4 w-4" />
             Light
           </TabsTrigger>
-          <TabsTrigger value="dark" className="data-[state=active]:bg-neutral-0 data-[state=active]:shadow-md rounded-md">
+          <TabsTrigger value="dark" className="data-[state=active]:bg-background data-[state=active]:shadow-md rounded-md">
             <Moon className="mr-2 h-4 w-4" />
             Dark
           </TabsTrigger>
@@ -78,20 +78,20 @@ function FileExclusionsSet() {
   }, [exclusionsText, settings, updateSettings]);
 
   if (!settings) {
-    return <div className="text-neutral-500">Loading file exclusions...</div>;
+    return <div className="text-muted-foreground">Loading file exclusions...</div>;
   }
 
   return (
     <section>
-      <h2 className="text-base font-semibold text-neutral-700 mb-1">Global File Exclusions</h2>
-      <p className="text-sm text-neutral-500 mb-3">
+      <h2 className="text-base font-semibold text-foreground mb-1">Global File Exclusions</h2>
+      <p className="text-sm text-muted-foreground mb-3">
         Paths to exclude from the context. Separate each entry with a comma.
       </p>
       <Textarea
         value={exclusionsText}
         onChange={(e) => setExclusionsText(e.target.value)}
         placeholder="e.g., node_modules/, .git/, dist/, *.log"
-        className="min-h-[120px] text-sm font-mono"
+        className="min-h-[120px] text-sm"
         rows={5}
       />
     </section>
@@ -103,8 +103,8 @@ export function SettingsPage() {
   const { theme, setTheme } = useTheme();
 
   return (
-    <div className="h-screen flex flex-col bg-neutral-50 text-neutral-800">
-      <header className="flex-shrink-0 p-3 flex items-center gap-4 border-b border-neutral-200 bg-neutral-0">
+    <div className="h-screen flex flex-col bg-muted text-foreground">
+      <header className="flex-shrink-0 p-3 flex items-center gap-4 border-b border-border bg-background">
         <Link to="/">
           <SimpleButton 
             icon={Home} 
@@ -112,7 +112,7 @@ export function SettingsPage() {
             size="md" 
           />
         </Link>
-        <h1 className="text-lg font-semibold text-neutral-700">
+        <h1 className="text-lg font-semibold text-foreground">
           Settings
         </h1>
       </header>

@@ -2,6 +2,7 @@ import * as React from 'react';
 import { LucideIcon } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './tooltip';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
+import { cn } from '@/lib/utils';
 
 interface SimpleButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
     icon?: LucideIcon;
@@ -43,7 +44,7 @@ const buttonSizes = {
 
 const roundedSizes = {
     sm: 'rounded-sm',
-    md: 'rounded',
+    md: 'rounded-md',
     lg: 'rounded-lg',
     full: 'rounded-full'
 } as const;
@@ -77,18 +78,17 @@ export const SimpleButton = React.forwardRef<HTMLButtonElement, SimpleButtonProp
     isLoading,
     ...props
 }, ref) => {
-    const buttonClassName = `
-        ${buttonSizes[size]} 
-        ${roundedSizes[rounded]} 
-        ${!noHover && (hoverClassName || 'hover:bg-gray-50')}
-        transition-colors
-        ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}
-        ${active ? 'bg-gray-100' : ''}
-        flex items-center gap-1.5
-        ${className || ''}
-    `.trim().replace(/\s+/g, ' ');
+    const buttonClassName = cn(
+        'flex items-center gap-1.5 transition-colors',
+        buttonSizes[size],
+        roundedSizes[rounded],
+        !noHover && 'hover:bg-accent',
+        disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer',
+        active && 'bg-accent',
+        className
+    );
 
-    const textClassName = textSize ? textSizes[textSize] : 'text-xs';
+    const textClassName = textSize ? textSizes[textSize] : 'text-sm';
 
     if (isLoading) {
         return (
@@ -104,12 +104,16 @@ export const SimpleButton = React.forwardRef<HTMLButtonElement, SimpleButtonProp
         <>
             {Icon && (
                 <Icon
-                    className={`${iconSizes[size]} ${iconClassName || 'text-gray-600'}`}
+                    className={cn(
+                        iconSizes[size],
+                        'text-muted-foreground',
+                        iconClassName
+                    )}
                     strokeWidth={strokeWidth}
                 />
             )}
             {text && (
-                <span className={`${textClassName} text-gray-700 font-medium`}>
+                <span className={cn(textClassName, 'font-medium')}>
                     {text}
                 </span>
             )}
@@ -123,7 +127,7 @@ export const SimpleButton = React.forwardRef<HTMLButtonElement, SimpleButtonProp
         type,
         className: buttonClassName,
         ref,
-        ...props, // Spread the rest of the props here
+        ...props,
     };
 
     if (!label) {

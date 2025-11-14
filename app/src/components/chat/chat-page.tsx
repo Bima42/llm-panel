@@ -118,7 +118,7 @@ const ChatPage = ({ chatId }: ChatPageProps) => {
     };
 
     return (
-        <div className="h-screen flex flex-col bg-neutral-0">
+        <div className="h-screen flex flex-col bg-background">
             <WorktreeBar path={worktreePath} onSelect={handleSelectDirectory} />
             <Navbar chatName={currentChat?.name || ''} onCreateChat={handleCreateNewChat} allChats={allChats} />
             <Chat worktreePath={worktreePath} files={files} currentChat={currentChat} onChatUpdate={handleChatUpdate} />
