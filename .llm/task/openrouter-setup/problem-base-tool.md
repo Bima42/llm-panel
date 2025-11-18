@@ -1,0 +1,5 @@
+#### 5. Dépendances et Alternatives (`base-tool.ts`)
+
+-   **Problème :** Le code utilise `@langchain/core/tools` principalement pour la fonction `tool()` qui transforme une fonction standard en un `StructuredTool`.
+-   **Analyse :** Cette approche est parfaitement fidèle au boilerplate Python et fonctionne bien. Cependant, elle introduit une dépendance à LangChain dans un projet qui, par ailleurs, n'utilise pas le reste de l'écosystème LangChain.
+-   **Point de réflexion (non-critique) :** Pour un contrôle total et une réduction des dépendances, il serait possible de recréer une version simplifiée de la classe `BaseTool` qui s'appuie **uniquement sur `zod` et `zod-to-json-schema`**, sans passer par l'abstraction de LangChain. Cela dit, la solution actuelle est pragmatique et fonctionnelle. C'est une optimisation à considérer pour le futur.

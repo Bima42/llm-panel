@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -6,25 +7,30 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Chat as ChatType } from '@/types/TChat';
 import { Link } from '@tanstack/react-router';
+import { useChatStore } from '@/providers/store-provider';
 
 interface ChatHistoryDropdownProps {
-  allChats: ChatType[];
   children: React.ReactNode;
 }
 
-const formatTime = (date: Date): string => {
+const formatTime = (timestamp: number): string => {
+  const date = new Date(timestamp);
   const hours = date.getHours().toString().padStart(2, '0');
   const minutes = date.getMinutes().toString().padStart(2, '0');
   return `${hours}:${minutes}`;
 };
 
-export const ChatHistoryDropdown = ({
-  allChats,
-  children,
-}: ChatHistoryDropdownProps) => {
-  const recentChats = allChats.slice(0, 5);
+export const ChatHistoryDropdown = ({ children }: ChatHistoryDropdownProps) => {
+  const { chats, fetchAllChats } = useChatStore((state) => state);
+
+  useEffect(() => {
+    if (chats.length === 0) {
+      fetchAllChats();
+    }
+  }, [chats.length, fetchAllChats]);
+
+  const recentChats = chats.slice(0, 5);
 
   return (
     <DropdownMenu>
@@ -53,7 +59,7 @@ export const ChatHistoryDropdown = ({
                     {chat.name}
                   </span>
                   <span className="text-[10px] text-muted-foreground shrink-0">
-                    {chat.createdAt ? formatTime(new Date(chat.createdAt)) : ''}
+                    {formatTime(chat.createdAt)}
                   </span>
                 </div>
               </Link>
@@ -69,9 +75,7 @@ export const ChatHistoryDropdown = ({
           asChild
           className="cursor-pointer py-1 text-xs italic text-muted-foreground hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground outline-none"
         >
-          <Link to="/chats">
-            View all chats...
-          </Link>
+          <Link to="/chats">View all chats...</Link>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

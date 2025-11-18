@@ -1,12 +1,12 @@
 import { useState, useMemo, useEffect, MouseEvent } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Chat } from '@/types/TChat';
-import { Home, Trash2 } from 'lucide-react';
-import { useDatabase } from '@/hooks/use-database';
+import { Home, Loader2, Trash2 } from 'lucide-react';
 import { isToday, isYesterday, isThisWeek, formatTime, formatDateTime } from '@/lib/date';
 import { DeleteChatDialog } from '../dialog/dialog-delete-chat';
 import { SearchBar } from '@/components/ui/search-bar';
 import { SimpleButton } from '../ui/simple-button';
+import { useChatStore } from '@/providers/store-provider';
 
 interface ChatItemProps {
   chat: Chat;
@@ -85,36 +85,23 @@ const ChatList = ({ groupedChats, allChatsCount, searchTerm, onDeleteRequest }: 
 );
 
 export function ChatHistoryPage() {
-  const [allChats, setAllChats] = useState<Chat[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [chatToDelete, setChatToDelete] = useState<Chat | null>(null);
-  const { getAllChats, deleteChat } = useDatabase();
+  
+  const { chats, isLoading, error, fetchAllChats, deleteChat } = useChatStore((state) => state);
 
   useEffect(() => {
-    const fetchChats = async () => {
-      const chatsFromDb = await getAllChats();
-      const sortedChats = chatsFromDb.sort((a, b) => b.createdAt - a.createdAt);
-      setAllChats(sortedChats);
-    };
-    fetchChats();
-  }, [getAllChats]);
+    fetchAllChats();
+  }, [fetchAllChats]);
 
   const handleConfirmDelete = async () => {
     if (!chatToDelete) return;
-    try {
-      await deleteChat(chatToDelete.id);
-      setAllChats((currentChats) =>
-        currentChats.filter((chat) => chat.id !== chatToDelete.id)
-      );
-      setChatToDelete(null);
-    } catch (error) {
-      console.error('Failed to delete chat:', error);
-      // Optional: show an error message to the user
-    }
+    await deleteChat(chatToDelete.id);
+    setChatToDelete(null);
   };
 
   const groupedChats = useMemo(() => {
-    const filteredChats = allChats.filter((chat) =>
+    const filteredChats = chats.filter((chat) =>
       chat.name.toLowerCase().includes(searchTerm.toLowerCase())
     );
 
@@ -124,8 +111,10 @@ export function ChatHistoryPage() {
       'This Week': [],
       All: [],
     };
+    
+    const sortedChats = [...filteredChats].sort((a, b) => b.createdAt - a.createdAt);
 
-    for (const chat of filteredChats) {
+    for (const chat of sortedChats) {
       const chatDate = new Date(chat.createdAt);
       if (isToday(chatDate)) {
         groups['Today'].push(chat);
@@ -138,7 +127,7 @@ export function ChatHistoryPage() {
       }
     }
     return groups;
-  }, [allChats, searchTerm]);
+  }, [chats, searchTerm]);
 
   return (
     <div className="h-screen flex flex-col bg-background text-foreground">
@@ -159,12 +148,22 @@ export function ChatHistoryPage() {
         />
       </header>
       
-      <ChatList 
-        groupedChats={groupedChats}
-        allChatsCount={allChats.length}
-        searchTerm={searchTerm}
-        onDeleteRequest={setChatToDelete}
-      />
+      {isLoading ? (
+        <div className="flex-grow flex items-center justify-center">
+            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </div>
+      ) : error ? (
+        <div className="flex-grow flex items-center justify-center">
+            <p className="text-sm text-destructive">{error}</p>
+        </div>
+      ) : (
+        <ChatList 
+          groupedChats={groupedChats}
+          allChatsCount={chats.length}
+          searchTerm={searchTerm}
+          onDeleteRequest={setChatToDelete}
+        />
+      )}
 
       <DeleteChatDialog
         isOpen={!!chatToDelete}

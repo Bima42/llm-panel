@@ -4,3 +4,5 @@ app/package-lock.json
 app/.webpack/
 app/.vite/
 database/
+app/src/secrets.ts
+.env

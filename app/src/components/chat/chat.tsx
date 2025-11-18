@@ -3,6 +3,7 @@ import { Chat as ChatType } from '@/types/TChat';
 import Editor from '@/components/editor';
 import { parseMessages } from '@/lib/chat-helpers';
 import { useState, useCallback, useRef, useEffect } from 'react';
+import { ChatInteraction } from './chat-interaction';
 
 interface ChatProps {
     worktreePath: string;
@@ -52,115 +53,98 @@ export const Chat = ({ worktreePath, files, currentChat, onChatUpdate }: ChatPro
 
     return (
         <div className="flex-1 bg-background overflow-y-auto">
-            <div className="p-6 space-y-8">
-                {/* Chat Details Section */}
-                <div>
-                    <h2 className="text-xs font-semibold text-muted-foreground mb-3 uppercase tracking-wide">
-                        ⚙️ Chat Configuration
-                    </h2>
-                    <div className="border border-border bg-muted rounded-lg p-4 space-y-2 text-xs text-foreground">
-                        <p>
-                            <span className="font-semibold text-foreground">ID:</span> {currentChat.id}
-                        </p>
-                        <p>
-                            <span className="font-semibold text-foreground">Title:</span> {currentChat.name}
-                        </p>
-                        <p>
-                            <span className="font-semibold text-foreground">Worktree:</span> {currentChat.worktree}
-                        </p>
-                        <p>
-                            <span className="font-semibold text-foreground">Model:</span> {currentChat.model}
-                        </p>
-                        <p>
-                            <span className="font-semibold text-foreground">Created:</span>{' '}
-                            {new Date(currentChat.createdAt).toLocaleString()}
-                        </p>
-                        <div>
-                            <p className="font-semibold text-foreground mb-1">File Exclusions:</p>
-                            {currentChat.fileExclusions.length > 0 ? (
-                                <ul className="list-disc list-inside pl-2 text-muted-foreground">
-                                    {currentChat.fileExclusions.map((exclusion, index) => (
-                                        <li key={index}>{exclusion}</li>
-                                    ))}
-                                </ul>
-                            ) : (
-                                <p className="italic text-muted-foreground">No file exclusions for this chat.</p>
-                            )}
-                        </div>
-                    </div>
-                </div>
-
-                {/* Editor Section */}
-                <div>
-                    <div className="flex items-center justify-between mb-3">
-                        <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                            📝 Conversation
-                        </h2>
-                        {isEditorDirty && <span className="text-xs text-amber-600">Saving...</span>}
-                    </div>
-                    <div className="border border-border rounded-lg overflow-hidden">
-                        <Editor
-                            key={currentChat.id}
-                            content={currentChat.text}
-                            messages={currentChat.messages}
-                            onChange={handleEditorChange}
-                        />
-                    </div>
-                </div>
-
-                {/* Messages Metadata (for debugging/visualization) */}
-                <div>
-                    <h2 className="text-xs font-semibold text-muted-foreground mb-3 uppercase tracking-wide">
-                        🔍 Message Structure ({currentChat.messages.length} messages)
-                    </h2>
-                    <div className="space-y-2">
-                        {messageSegments.map((segment) => (
-                            <div
-                                key={segment.metadata.id.value}
-                                className={`border rounded-lg p-3 ${
-                                    segment.role === 'user'
-                                        ? 'bg-blue-50 border-blue-200'
-                                        : 'bg-green-50 border-green-200'
-                                }`}
-                            >
-                                <div className="flex items-center justify-between mb-2">
-                                    <span className="text-xs font-semibold uppercase">
-                                        {segment.role === 'user' ? '👤 User' : '🤖 Assistant'}
-                                    </span>
-                                    <span className="text-xs text-muted-foreground">{segment.metadata.metadata.status}</span>
-                                </div>
-                                <div className="text-xs bg-white/50 rounded p-2 whitespace-pre-wrap">
-                                    {segment.content || '(empty)'}
-                                </div>
-                                <div className="mt-2 text-xs text-muted-foreground">
-                                    Offset: {segment.metadata.start} • ID: {segment.metadata.id.value} • Time:{' '}
-                                    {new Date(segment.metadata.metadata.timestamp.value).toLocaleTimeString()}
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Worktree contents section */}
-                {worktreePath && (
+            <div className="p-6">
+                <div className="space-y-8">
+                    {/* Chat Details Section */}
                     <div>
                         <h2 className="text-xs font-semibold text-muted-foreground mb-3 uppercase tracking-wide">
-                            📁 Worktree Contents ({files.length} items)
+                            ⚙️ Chat Configuration
                         </h2>
-                        <div className="border rounded-lg max-h-60 overflow-y-auto p-2">
-                            <ul className="space-y-0.5">
-                                {files.map((file, index) => (
-                                    <li
-                                        key={index}
-                                        className="px-2 py-1.5 text-xs text-foreground hover:bg-accent rounded transition-colors"
-                                    >
-                                        {file}
-                                    </li>
-                                ))}
-                            </ul>
+                        <div className="border border-border bg-muted rounded-lg p-4 space-y-2 text-xs text-foreground">
+                            <p>
+                                <span className="font-semibold text-foreground">ID:</span> {currentChat.id}
+                            </p>
+                            <p>
+                                <span className="font-semibold text-foreground">Title:</span> {currentChat.name}
+                            </p>
+                            <p>
+                                <span className="font-semibold text-foreground">Worktree:</span> {currentChat.worktree}
+                            </p>
+                            <p>
+                                <span className="font-semibold text-foreground">Model:</span> {currentChat.model || <span className="italic text-muted-foreground">Not set</span>}
+                            </p>
+                            <p>
+                                <span className="font-semibold text-foreground">Created:</span>{' '}
+                                {new Date(currentChat.createdAt).toLocaleString()}
+                            </p>
+                            <div>
+                                <p className="font-semibold text-foreground mb-1">File Exclusions:</p>
+                                {currentChat.fileExclusions.length > 0 ? (
+                                    <ul className="list-disc list-inside pl-2 text-muted-foreground">
+                                        {currentChat.fileExclusions.map((exclusion, index) => (
+                                            <li key={index}>{exclusion}</li>
+                                        ))}
+                                    </ul>
+                                ) : (
+                                    <p className="italic text-muted-foreground">No file exclusions for this chat.</p>
+                                )}
+                            </div>
                         </div>
                     </div>
-                )}
+
+                    {/* Editor Section */}
+                    <div>
+                        <div className="flex items-center justify-between mb-3">
+                            <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                                📝 Conversation
+                            </h2>
+                            {isEditorDirty && <span className="text-xs text-amber-600">Saving...</span>}
+                        </div>
+                        <div className="border border-border rounded-lg overflow-hidden">
+                            <Editor
+                                key={currentChat.id}
+                                content={currentChat.text}
+                                messages={currentChat.messages}
+                                onChange={handleEditorChange}
+                            />
+                        </div>
+                    </div>
+
+                    {/* Messages Metadata (for debugging/visualization) */}
+                    <div>
+                        <h2 className="text-xs font-semibold text-muted-foreground mb-3 uppercase tracking-wide">
+                            🔍 Message Structure ({currentChat.messages.length} messages)
+                        </h2>
+                        <div className="space-y-2">
+                            {messageSegments.map((segment) => (
+                                <div
+                                    key={segment.metadata.id.value}
+                                    className={`border rounded-lg p-3 ${
+                                        segment.role === 'user'
+                                            ? 'bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-500/30'
+                                            : 'bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-500/30'
+                                    }`}
+                                >
+                                    <div className="flex items-center justify-between mb-2">
+                                        <span className="text-xs font-semibold uppercase">
+                                            {segment.role === 'user' ? '👤 User' : '🤖 Assistant'}
+                                        </span>
+                                        <span className="text-xs text-muted-foreground">{segment.metadata.metadata.status}</span>
+                                    </div>
+                                    <div className="text-xs bg-white/50 dark:bg-black/20 rounded p-2 whitespace-pre-wrap">
+                                        {segment.content || '(empty)'}
+                                    </div>
+                                    <div className="mt-2 text-xs text-muted-foreground">
+                                        Offset: {segment.metadata.start} • ID: {segment.metadata.id.value} • Time:{' '}
+                                        {new Date(segment.metadata.metadata.timestamp.value).toLocaleTimeString()}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+
+                <ChatInteraction currentChat={currentChat} />
             </div>
         </div>
     );

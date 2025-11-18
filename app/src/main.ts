@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain, dialog, nativeTheme } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
 import { database } from './db/database';
+import { agent } from './agent/agent-ipc';
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (require('electron-squirrel-startup')) {
@@ -66,6 +67,7 @@ const createWindow = (): void => {
 app.whenReady().then(async () => {
   await database.initialize();
   database.registerIPC();
+  agent.registerIPC(database);
   
   ipcMain.handle('dialog:openDirectory', handleOpenDirectory);
   ipcMain.handle('theme:system:get', () => nativeTheme.shouldUseDarkColors);
