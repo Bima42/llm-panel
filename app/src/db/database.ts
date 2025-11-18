@@ -134,7 +134,7 @@ class Database {
         }
     }
 
-    async updateChat(id: string, updates: UpdateChatInput): Promise<void> {
+    async updateChat(id: string, updates: UpdateChatInput): Promise<Chat> {
         try {
             const chat = await this.getChatById(id);
             if (!chat) {
@@ -151,6 +151,7 @@ class Database {
             await fs.writeFile(filePath, JSON.stringify(updatedChat, null, 2), 'utf-8');
 
             console.log(`✅ Chat updated: ${id}`);
+            return updatedChat;
         } catch (error) {
             console.error(`❌ Error updating chat ${id}:`, error);
             throw error;

@@ -17,12 +17,13 @@ export const Footer = () => {
         </div>
         
         {/* Model selector */}
-        <ModelSelectorDropdown>
+        <ModelSelectorDropdown disabled={!currentChat}>
           <SimpleButton 
             icon={ChevronDown}
             text={selectedModelName}
             label="Select model"
-            size="md"
+            size="sm"
+            textSize="xs"
             rounded="md"
             className="text-muted-foreground hover:bg-secondary-hover"
             onClick={() => {}}
@@ -34,7 +35,8 @@ export const Footer = () => {
           icon={ArrowUp}
           text="Send"
           label="Send message"
-          size="md"
+          size="sm"
+          textSize="xs"
           rounded="md"
           className="text-secondary-foreground hover:bg-secondary-hover"
           disabled

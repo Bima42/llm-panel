@@ -64,8 +64,10 @@ export const chatStore = createStore<ChatStoreState>()((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const newChat = await window.electronAPI.database.createChat(input);
-      set({ currentChat: newChat });
-      await get().fetchAllChats(); // Refresh the list
+      set(state => ({
+        currentChat: newChat,
+        chats: [newChat, ...state.chats],
+      }));
       return newChat;
     } catch (e: any) {
       console.error('Failed to create chat:', e);
@@ -82,8 +84,13 @@ export const chatStore = createStore<ChatStoreState>()((set, get) => ({
 
     set({ isLoading: true, error: null });
     try {
-      await window.electronAPI.database.updateChat(currentChat.id, updates);
-      await get().loadChat(currentChat.id); 
+      const updatedChat = await window.electronAPI.database.updateChat(currentChat.id, updates);
+      set(state => ({
+        currentChat: updatedChat,
+        chats: state.chats.map(chat => 
+          chat.id === updatedChat.id ? updatedChat : chat
+        ),
+      }));
     } catch (e: any) {
       console.error(`Failed to update chat ${currentChat.id}:`, e);
       set({ error: e.message || 'An unknown error occurred' });
@@ -96,14 +103,20 @@ export const chatStore = createStore<ChatStoreState>()((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       await window.electronAPI.database.deleteChat(id);
+      
       if (get().currentChat?.id === id) {
         set({ currentChat: null });
       }
-      await get().fetchAllChats(); 
+
+      set(state => ({
+        chats: state.chats.filter(chat => chat.id !== id),
+      }));
     } catch (e: any)
     {
       console.error(`Failed to delete chat ${id}:`, e);
-      set({ error: e.message || 'An unknown error occurred', isLoading: false });
+      set({ error: e.message || 'An unknown error occurred' });
+    } finally {
+      set({ isLoading: false });
     }
   },
 

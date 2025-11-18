@@ -39,7 +39,7 @@ export type DatabaseAPI = {
   getAllChats: () => Promise<Chat[]>;
   getChatById: (id: string) => Promise<Chat | null>;
   createChat: (input: CreateChatInput) => Promise<Chat>;
-  updateChat: (id: string, updates: UpdateChatInput) => Promise<void>;
+  updateChat: (id: string, updates: UpdateChatInput) => Promise<Chat>;
   deleteChat: (id: string) => Promise<void>;
   
   getAllPrompts: () => Promise<Prompt[]>;

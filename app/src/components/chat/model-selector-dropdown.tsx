@@ -25,7 +25,7 @@ const ModelSearchInput = ({ searchTerm, setSearchTerm, onKeyDown }: ModelSearchI
         value={searchTerm}
         onChange={(e) => setSearchTerm(e.target.value)}
         onKeyDown={onKeyDown}
-        className="pl-8 w-full h-9 rounded-md bg-transparent border border-input text-sm text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+        className="pl-8 w-full h-9 rounded-md bg-transparent border border-input text-xs text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
         autoFocus
       />
     </div>
@@ -44,7 +44,7 @@ const ModelListItem = ({ model, isSelected, onSelect }: ModelListItemProps) => (
     onClick={onSelect}
     className="cursor-pointer px-3 py-2 text-sm hover:bg-accent focus:bg-accent outline-none flex items-center justify-between"
   >
-    <div className="text-sm truncate text-foreground/70">{model.name}</div>
+    <div className="text-xs truncate text-foreground/70">{model.name}</div>
     {isSelected && <Check className="h-4 w-4 text-primary flex-shrink-0 ml-2" />}
   </DropdownMenuItem>
 );
@@ -100,9 +100,10 @@ const ModelList = ({ isLoading, error, models, selectedModelId, onSelectModel }:
 
 interface ModelSelectorDropdownProps {
   children: React.ReactNode;
+  disabled?: boolean;
 }
 
-export const ModelSelectorDropdown = ({ children }: ModelSelectorDropdownProps) => {
+export const ModelSelectorDropdown = ({ children, disabled }: ModelSelectorDropdownProps) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -137,8 +138,8 @@ export const ModelSelectorDropdown = ({ children }: ModelSelectorDropdownProps) 
 
   return (
     <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
-      <DropdownMenuTrigger asChild>
-        <div className="outline-none">{children}</div>
+      <DropdownMenuTrigger asChild disabled={disabled}>
+        <div>{children}</div>
       </DropdownMenuTrigger>
 
       <DropdownMenuContent

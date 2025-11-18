@@ -69,7 +69,23 @@ const ChatPage = ({ chatId }: ChatPageProps) => {
                 model: DEFAULT_MODEL_ID,
                 fileExclusions: [], 
                 text: '',
-                messages: [],
+                messages: [
+                    {
+                        id: {
+                            replica_id: 0,
+                            value: 0
+                        },
+                        start: 0,
+                        metadata: {
+                            role: 'user',
+                            status: 'Done',
+                            timestamp: {
+                                replica_id: 0,
+                                value: 0
+                            }
+                        }
+                    }
+                ],
                 slash_command_output_sections: []
             });
             if (newChat) {

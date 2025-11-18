@@ -103,3 +103,18 @@ Cette phase a consisté en une refactorisation architecturale majeure pour lier 
 -   **Migration de l'UI de Test :** Les composants de la page `/test` (zone de saisie, panneaux d'affichage) ont été encapsulés dans un nouveau composant réutilisable, `ChatInteraction`.
 -   **Intégration Directe :** Ce composant a été intégré dans la vue `Chat.tsx`, permettant d'envoyer des requêtes à l'agent en utilisant le modèle spécifique au chat courant et de visualiser la réponse en streaming.
 -   **Suppression du Code Obsolète :** La route et la page `/test` ont été supprimées, finalisant la migration.
+
+
+### ✅ **Phase 9 : Correction de la Revue de Code et Optimisation du Store**
+
+Cette phase finale a consisté à adresser les retours d'une revue de code, à corriger un bug d'initialisation de chat, et à optimiser en profondeur la gestion de l'état des conversations pour améliorer la réactivité de l'application.
+
+-   **Correction du Bug d'Initialisation de Chat :** Rétablissement de la structure de message par défaut lors de la création d'un nouveau chat (`chat-page.tsx`), assurant l'affichage correct des éléments d'interface (comme le badge `USER`) dès le départ.
+
+-   **Amélioration de la Communication Backend-Frontend :** Modification du backend (`database.ts` et son contrat `database-contract.ts`) pour que la fonction `updateChat` retourne désormais l'objet `Chat` mis à jour. Ce changement a été un prérequis essentiel pour l'optimisation côté client.
+
+-   **Optimisation Complète des Opérations CRUD du `chat-store` :**
+    -   Suppression des rechargements de données inefficaces (`fetchAllChats`, `loadChat`) après les opérations de création, mise à jour, et suppression.
+    -   Remplacement par des manipulations directes et performantes de l'état Zustand en mémoire (en utilisant `push`, `map`, et `filter`), ce qui réduit drastiquement les appels IPC et augmente la réactivité de l'interface.
+
+- **`ModelSelectorDropdown`**: Correction d'un bug où le menu déroulant pouvait être ouvert même lorsque le bouton était désactivé. L'état `disabled` est maintenant correctement propagé au `DropdownMenuTrigger` pour empêcher toute interaction.
