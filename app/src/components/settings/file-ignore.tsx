@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useSettingsStore } from '@/providers/store-provider';
-import { Textarea } from '@/components/ui/textarea';
+import { FileIgnoreDialog } from '@/components/dialog/dialog-file-ignore';
+import { TooltipWrapper } from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
 
 export function FileExclusionsSet() {
   const { settings, updateSettings, loadSettings } = useSettingsStore((state) => state);
-  
-  const [exclusionsText, setExclusionsText] = useState('');
-  const [isInitialized, setIsInitialized] = useState(false);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
 
   useEffect(() => {
     if (!settings) {
@@ -14,46 +14,58 @@ export function FileExclusionsSet() {
     }
   }, [settings, loadSettings]);
 
-  useEffect(() => {
-    if (settings && !isInitialized) {
-      setExclusionsText(settings.globalFileExclusions.join(', '));
-      setIsInitialized(true);
-    }
-  }, [settings, isInitialized]);
-
-  useEffect(() => {
-    if (!settings || !isInitialized) return;
-    
-    if (exclusionsText === settings.globalFileExclusions.join(', ')) return;
-
-    const handler = setTimeout(() => {
-      const updatedExclusions = exclusionsText
-        .split(',')
-        .map(item => item.trim())
-        .filter(Boolean);
-
-      updateSettings({ globalFileExclusions: updatedExclusions });
-    }, 500);
-
-    return () => clearTimeout(handler);
-  }, [exclusionsText, settings, updateSettings, isInitialized]);
+  const handleUpdate = async (newPatterns: string[]) => {
+    await updateSettings({ globalFileExclusions: newPatterns });
+  };
 
   if (!settings) {
-    return <div className="text-muted-foreground">Loading file exclusions...</div>;
+    return <div className="h-10 w-full animate-pulse bg-muted rounded" />;
   }
+
+  const patterns = settings.globalFileExclusions;
 
   return (
     <section>
       <h2 className="text-base font-semibold text-foreground mb-1">Global File Exclusions</h2>
       <p className="text-sm text-muted-foreground mb-3">
-        Paths to exclude from the context. Separate each entry with a comma.
+        Define default paths to exclude from the context. Click to edit.
       </p>
-      <Textarea
-        value={exclusionsText}
-        onChange={(e) => setExclusionsText(e.target.value)}
-        placeholder="e.g., node_modules/, .git/, dist/, *.log"
-        className="min-h-[120px] text-sm"
-        rows={5}
+      
+      <TooltipWrapper text="Click to manage file exclusions">
+        <div 
+          onClick={() => setIsDialogOpen(true)}
+          className={cn(
+            "flex items-center w-full rounded-md border border-border bg-muted/40 px-3 py-2 text-sm",
+            "hover:bg-muted/60 cursor-pointer transition-colors min-h-[40px]"
+          )}
+        >
+          {patterns.length === 0 ? (
+             <span className="text-muted-foreground italic">No global exclusions set</span>
+          ) : (
+            <div className="flex flex-wrap gap-1.5 overflow-hidden h-6">
+              {patterns.slice(0, 5).map((pattern, idx) => (
+                <span 
+                  key={idx} 
+                  className="inline-flex items-center px-1.5 rounded text-xs bg-background border border-border text-foreground whitespace-nowrap"
+                >
+                  {pattern}
+                </span>
+              ))}
+              {patterns.length > 5 && (
+                <span className="text-xs text-muted-foreground self-center pl-1">
+                  +{patterns.length - 5} more
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      </TooltipWrapper>
+
+      <FileIgnoreDialog
+        isOpen={isDialogOpen}
+        onClose={() => setIsDialogOpen(false)}
+        patterns={settings.globalFileExclusions}
+        onUpdate={handleUpdate}
       />
     </section>
   );

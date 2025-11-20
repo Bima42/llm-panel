@@ -1,7 +1,10 @@
+import { useState } from 'react';
 import { SimpleButton } from '@/components/ui/simple-button';
 import { Ban, Plus, List, Code, Settings, FlaskConical } from 'lucide-react';
 import { ChatHistoryDropdown } from '@/components/chat/chat-history-dropdown';
 import { Link } from '@tanstack/react-router';
+import { useChatStore } from '@/providers/store-provider';
+import { FileIgnoreDialog } from '@/components/dialog/dialog-file-ignore';
 
 export const ChatHistoryButton = () => {
   return (
@@ -17,6 +20,15 @@ interface NavbarProps {
 }
 
 export const Navbar = ({ chatName, onCreateChat }: NavbarProps) => {
+  const { currentChat, updateCurrentChat } = useChatStore((state) => state);
+  const [isIgnoreDialogOpen, setIsIgnoreDialogOpen] = useState(false);
+
+  const handleUpdateIgnorePatterns = async (newPatterns: string[]) => {
+    if (currentChat) {
+      await updateCurrentChat({ fileExclusions: newPatterns });
+    }
+  };
+
   return (
     <div className="w-full bg-background border-b border-border px-4 py-1.5">
       <div className="flex items-center justify-between">
@@ -33,11 +45,10 @@ export const Navbar = ({ chatName, onCreateChat }: NavbarProps) => {
         <div className="flex items-center gap-1">
           <SimpleButton
             icon={Ban}
-            label="File exclusions"
+            label="File ignore"
             className="text-secondary-foreground hover:bg-secondary-hover"
             size="md"
-            disabled
-            onClick={() => console.log('File exclusions')}
+            onClick={() => setIsIgnoreDialogOpen(true)}
           />
 
           <SimpleButton
@@ -79,6 +90,16 @@ export const Navbar = ({ chatName, onCreateChat }: NavbarProps) => {
           </Link>
         </div>
       </div>
+
+      {/* File Ignore Dialog */}
+      {currentChat && (
+        <FileIgnoreDialog
+          isOpen={isIgnoreDialogOpen}
+          onClose={() => setIsIgnoreDialogOpen(false)}
+          patterns={currentChat.fileExclusions || []}
+          onUpdate={handleUpdateIgnorePatterns}
+        />
+      )}
     </div>
   );
 };
