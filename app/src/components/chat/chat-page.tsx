@@ -21,17 +21,11 @@ const DEFAULT_MODEL_ID = 'anthropic/claude-3.5-sonnet';
 
 const ChatPage = ({ chatId }: ChatPageProps) => {
     const navigate = useNavigate();
-    const { 
-        currentChat, 
-        loadChat, 
-        createChat, 
-        updateCurrentChat,
-        setCurrentChat,
-    } = useChatStore((state) => state);
+    const { currentChat, loadChat, createChat, updateCurrentChat, setCurrentChat } = useChatStore((state) => state);
 
     const [worktreePath, setWorktreePath] = useState<string>('');
     const [files, setFiles] = useState<string[]>([]);
-    
+
     useEffect(() => {
         if (chatId) {
             loadChat(chatId);
@@ -41,16 +35,16 @@ const ChatPage = ({ chatId }: ChatPageProps) => {
     }, [chatId, loadChat, setCurrentChat]);
 
     useEffect(() => {
-        if(currentChat?.worktree) {
+        if (currentChat?.worktree) {
             setWorktreePath(currentChat.worktree);
         } else {
             setWorktreePath('');
         }
-    }, [currentChat])
+    }, [currentChat]);
 
     const handleSelectDirectory = async (): Promise<void> => {
         try {
-            const result: DirectoryResult = await window.electronAPI.openDirectory();
+            const result: DirectoryResult = await window.electronAPI.system.openDirectory();
             if (result.path) {
                 setWorktreePath(result.path);
                 setFiles(result.files);
@@ -67,7 +61,7 @@ const ChatPage = ({ chatId }: ChatPageProps) => {
                 name: `New Chat`,
                 worktree: worktreePath || '/no/worktree/selected',
                 model: DEFAULT_MODEL_ID,
-                fileExclusions: [], 
+                fileExclusions: [],
                 text: '',
                 messages: [
                     {
@@ -98,22 +92,14 @@ const ChatPage = ({ chatId }: ChatPageProps) => {
     };
 
     const handleChatUpdate = async (updates: UpdateChatInput) => {
-       await updateCurrentChat(updates);
+        await updateCurrentChat(updates);
     };
 
     return (
         <div className="h-screen flex flex-col bg-background">
             <WorktreeBar path={worktreePath} onSelect={handleSelectDirectory} />
-            <Navbar 
-                chatName={currentChat?.name || ''} 
-                onCreateChat={handleCreateNewChat} 
-            />
-            <Chat 
-                worktreePath={worktreePath} 
-                files={files} 
-                currentChat={currentChat} 
-                onChatUpdate={handleChatUpdate} 
-            />
+            <Navbar chatName={currentChat?.name || ''} onCreateChat={handleCreateNewChat} />
+            <Chat worktreePath={worktreePath} files={files} currentChat={currentChat} onChatUpdate={handleChatUpdate} />
             <Footer />
         </div>
     );

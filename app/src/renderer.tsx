@@ -34,10 +34,10 @@ if (!rootElement) throw new Error('Root element not found');
 
 createRoot(rootElement).render(
   <React.StrictMode>
-    <ThemeProvider>
       <StoreProvider>
-        <RouterProvider router={router} />
+        <ThemeProvider>
+          <RouterProvider router={router} />
+        </ThemeProvider>
       </StoreProvider>
-    </ThemeProvider>
   </React.StrictMode>
 );

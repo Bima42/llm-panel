@@ -1,26 +1,30 @@
 import { useState, useEffect } from 'react';
-import { useDatabase } from '@/hooks/use-database';
-import { Settings } from '@/types/TSettings';
+import { useSettingsStore } from '@/providers/store-provider';
 import { Textarea } from '@/components/ui/textarea';
 
 export function FileExclusionsSet() {
-  const { getSettings, updateSettings } = useDatabase();
-  const [settings, setSettings] = useState<Settings | null>(null);
+  const { settings, updateSettings, loadSettings } = useSettingsStore((state) => state);
+  
   const [exclusionsText, setExclusionsText] = useState('');
+  const [isInitialized, setIsInitialized] = useState(false);
 
   useEffect(() => {
-    const fetchSettings = async () => {
-      const currentSettings = await getSettings();
-      setSettings(currentSettings);
-      setExclusionsText(currentSettings.globalFileExclusions.join(', '));
-    };
-    fetchSettings();
-  }, [getSettings]);
-
-  useEffect(() => {
-    if (!settings || exclusionsText === settings.globalFileExclusions.join(', ')) {
-      return;
+    if (!settings) {
+      loadSettings();
     }
+  }, [settings, loadSettings]);
+
+  useEffect(() => {
+    if (settings && !isInitialized) {
+      setExclusionsText(settings.globalFileExclusions.join(', '));
+      setIsInitialized(true);
+    }
+  }, [settings, isInitialized]);
+
+  useEffect(() => {
+    if (!settings || !isInitialized) return;
+    
+    if (exclusionsText === settings.globalFileExclusions.join(', ')) return;
 
     const handler = setTimeout(() => {
       const updatedExclusions = exclusionsText
@@ -28,15 +32,11 @@ export function FileExclusionsSet() {
         .map(item => item.trim())
         .filter(Boolean);
 
-      const newSettings = { ...settings, globalFileExclusions: updatedExclusions };
-      setSettings(newSettings);
-      updateSettings(newSettings);
+      updateSettings({ globalFileExclusions: updatedExclusions });
     }, 500);
 
-    return () => {
-      clearTimeout(handler);
-    };
-  }, [exclusionsText, settings, updateSettings]);
+    return () => clearTimeout(handler);
+  }, [exclusionsText, settings, updateSettings, isInitialized]);
 
   if (!settings) {
     return <div className="text-muted-foreground">Loading file exclusions...</div>;

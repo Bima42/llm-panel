@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback, PropsWithChildren } from 'react';
-import { useDatabase } from '@/hooks/use-database';
+import { useSettingsStore } from '@/providers/store-provider';
 import { Settings } from '@/types/TSettings';
 
 type Theme = Settings['appearance'];
@@ -12,45 +12,47 @@ interface ThemeProviderState {
 const ThemeContext = createContext<ThemeProviderState | undefined>(undefined);
 
 export function ThemeProvider({ children }: PropsWithChildren) {
-  const { getSettings, updateSettings } = useDatabase();
+  const { settings, loadSettings, updateSettings } = useSettingsStore((state) => state);
+  
   const [theme, setThemeState] = useState<Theme>('system');
   const [isInitialized, setIsInitialized] = useState(false);
 
+  // Load settings on mount
   useEffect(() => {
-    let isMounted = true;
+    if (!settings) {
+      loadSettings();
+    }
+  }, [settings, loadSettings]);
+
+  useEffect(() => {
     let removeSystemThemeListener: (() => void) | undefined;
 
     const initializeTheme = async () => {
-      try {
-        const settings = await getSettings();
-        if (!isMounted) return;
+      if (!settings) return;
 
-        const savedTheme = settings.appearance;
-        setThemeState(savedTheme);
+      const savedTheme = settings.appearance;
+      setThemeState(savedTheme);
 
-        applyTheme(savedTheme, await window.electronAPI.getInitialSystemTheme());
+      const isSystemDark = await window.electronAPI.system.getInitialSystemTheme();
+      applyTheme(savedTheme, isSystemDark);
 
-        removeSystemThemeListener = window.electronAPI.onSystemThemeChange((isDarkMode) => {
-          if (document.documentElement.getAttribute('data-theme') === 'system') {
-            document.documentElement.classList.toggle('dark', isDarkMode);
-          }
-        });
-        
-        setIsInitialized(true);
-      } catch (error) {
-        console.error("Failed to initialize theme:", error);
-      }
+      removeSystemThemeListener = window.electronAPI.system.onSystemThemeChange((isDarkMode) => {
+        if (document.documentElement.getAttribute('data-theme') === 'system') {
+          document.documentElement.classList.toggle('dark', isDarkMode);
+        }
+      });
+      
+      setIsInitialized(true);
     };
 
     initializeTheme();
 
     return () => {
-      isMounted = false;
       if (removeSystemThemeListener) {
         removeSystemThemeListener();
       }
     };
-  }, [getSettings]);
+  }, [settings]);
 
   const applyTheme = (themeToApply: Theme, isSystemDark: boolean) => {
     const root = document.documentElement;
@@ -65,17 +67,15 @@ export function ThemeProvider({ children }: PropsWithChildren) {
   
   const setTheme = useCallback(async (newTheme: Theme) => {
     setThemeState(newTheme);
-    applyTheme(newTheme, await window.electronAPI.getInitialSystemTheme());
+    const isSystemDark = await window.electronAPI.system.getInitialSystemTheme();
+    applyTheme(newTheme, isSystemDark);
     
-    try {
-      const currentSettings = await getSettings();
-      await updateSettings({ ...currentSettings, appearance: newTheme });
-    } catch (error) {
-      console.error("Failed to update theme settings:", error);
-    }
-  }, [getSettings, updateSettings]);
+    // Update store
+    await updateSettings({ appearance: newTheme });
+  }, [updateSettings]);
 
-  if (!isInitialized) {
+  // Render nothing until we have settings to avoid flash of wrong theme
+  if (!isInitialized && !settings) {
     return null;
   }
 

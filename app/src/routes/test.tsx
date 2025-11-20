@@ -6,8 +6,7 @@ import { SimpleButton } from '@/components/ui/simple-button';
 
 function TestAgentPageComponent() {
   const [prompt, setPrompt] = useState('');
-  const { rawChunks, assistantResponse, isStreaming, sendMessage } =
-    useAgentStore((state) => state);
+  const { rawChunks, assistantResponse, isStreaming, sendMessage } = useAgentStore((state) => state);
 
   const handleSend = () => {
     if (prompt.trim() && !isStreaming) {

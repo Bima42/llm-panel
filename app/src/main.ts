@@ -1,83 +1,24 @@
-import { app, BrowserWindow, ipcMain, dialog, nativeTheme } from 'electron';
-import path from 'node:path';
-import fs from 'node:fs';
-import { database } from './db/database';
-import { agent } from './agent/agent-ipc';
+import { app } from 'electron';
+import { registerIPC } from './ipc/server';
+import { initialize } from './ipc/handlers/database';
+import { createMainWindow } from './ipc/handlers/system';
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (require('electron-squirrel-startup')) {
   app.quit();
 }
 
-// Interface for the directory reading result
-interface DirectoryResult {
-  path: string;
-  files: string[];
-  error?: string;
-}
-
-// Handler to open a directory and read its content
-async function handleOpenDirectory(): Promise<DirectoryResult> {
-  const { canceled, filePaths } = await dialog.showOpenDialog({
-    properties: ['openDirectory']
-  });
-  
-  if (!canceled && filePaths.length > 0) {
-    try {
-      const files = await fs.promises.readdir(filePaths[0]);
-      return { path: filePaths[0], files };
-    } catch (error) {
-      console.error('Error reading directory:', error);
-      return { 
-        path: '', 
-        files: [], 
-        error: error instanceof Error ? error.message : 'Unknown error' 
-      };
-    }
-  }
-  
-  return { path: '', files: [] };
-}
-
-const createWindow = (): void => {
-  const mainWindow = new BrowserWindow({
-    width: 800,
-    height: 600,
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-    },
-  });
-
-  nativeTheme.on('updated', () => {
-    mainWindow.webContents.send(
-      'theme:system:updated', 
-      nativeTheme.shouldUseDarkColors
-    );
-  });
-
-  if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
-    mainWindow.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
-  } else {
-    mainWindow.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`));
-  }
-
-  mainWindow.webContents.openDevTools();
-};
-
 app.whenReady().then(async () => {
-  await database.initialize();
-  database.registerIPC();
-  agent.registerIPC(database);
+  await initialize();
   
-  ipcMain.handle('dialog:openDirectory', handleOpenDirectory);
-  ipcMain.handle('theme:system:get', () => nativeTheme.shouldUseDarkColors);
+  registerIPC();
 
-  createWindow();
+  await createMainWindow();
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow();
-    }
+    // On OS X it's common to re-create a window in the app when the
+    // dock icon is clicked and there are no other windows open.
+    createMainWindow();
   });
 });
 
@@ -86,6 +27,3 @@ app.on('window-all-closed', () => {
     app.quit();
   }
 });
-
-declare const MAIN_WINDOW_VITE_DEV_SERVER_URL: string;
-declare const MAIN_WINDOW_VITE_NAME: string;

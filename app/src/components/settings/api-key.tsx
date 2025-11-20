@@ -1,23 +1,24 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Check, Loader2, AlertTriangle } from 'lucide-react';
-import { useDatabase } from '@/hooks/use-database';
-import { useAgentStore } from '@/providers/store-provider';
-import { Settings } from '@/types/TSettings';
+import { useSettingsStore } from '@/providers/store-provider';
 import { Input } from '@/components/ui/input';
 import { TooltipWrapper } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
 export function OpenRouterApiKeyManager() {
-  const { getSettings, updateSettings } = useDatabase();
-  const { validateApiKey } = useAgentStore((state) => state);
+  const { 
+    settings, 
+    updateSettings, 
+    validateApiKey, 
+    loadSettings 
+  } = useSettingsStore((state) => state);
 
-  // State
-  const [settings, setSettings] = useState<Settings | null>(null);
-  const [apiKey, setApiKey] = useState('');
   const [inputValue, setInputValue] = useState('');
   const [isFocused, setIsFocused] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [validationError, setValidationError] = useState<string | null>(null);
+  const [isValidating, setIsValidating] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
+
+  const apiKey = settings?.openRouterApiKey || '';
 
   const maskApiKey = useCallback((key: string) => {
     if (!key) return '';
@@ -25,46 +26,45 @@ export function OpenRouterApiKeyManager() {
   }, []);
 
   useEffect(() => {
-    const fetchSettings = async () => {
-      const currentSettings = await getSettings();
-      setSettings(currentSettings);
-      const currentApiKey = currentSettings.openRouterApiKey || '';
-      setApiKey(currentApiKey);
-      setInputValue(currentApiKey ? maskApiKey(currentApiKey) : '');
-    };
-    fetchSettings();
-  }, [getSettings, maskApiKey]);
+    if (!settings) {
+      loadSettings();
+    }
+  }, [settings, loadSettings]);
+
+  useEffect(() => {
+    if (settings && !isFocused) {
+      setInputValue(apiKey ? maskApiKey(apiKey) : '');
+    }
+  }, [settings, apiKey, isFocused, maskApiKey]);
 
   const handleSave = async () => {
     if (!inputValue || inputValue === apiKey || inputValue === maskApiKey(apiKey)) {
       if (!inputValue && apiKey) {
         setInputValue(maskApiKey(apiKey));
       }
-      setValidationError(null);
+      setLocalError(null);
       return;
     }
 
-    setIsLoading(true);
-    setValidationError(null);
+    setIsValidating(true);
+    setLocalError(null);
 
+    // Direct usage of the returned object
     const result = await validateApiKey(inputValue);
 
-    if (result.success && settings) {
-      const newSettings = { ...settings, openRouterApiKey: inputValue };
-      await updateSettings(newSettings);
-      setApiKey(inputValue);
-      setInputValue(maskApiKey(inputValue));
+    if (result.success) {
+      await updateSettings({ openRouterApiKey: inputValue });
     } else {
-      setValidationError(result.error || 'An unknown validation error occurred.');
+      setLocalError(result.error || 'Invalid API Key');
     }
     
-    setIsLoading(false);
+    setIsValidating(false);
   };
 
   const handleFocus = () => {
     setIsFocused(true);
-    setInputValue(apiKey ? '' : '');
-    setValidationError(null);
+    setInputValue('');
+    setLocalError(null);
   };
 
   const handleBlur = () => {
@@ -78,12 +78,14 @@ export function OpenRouterApiKeyManager() {
     }
     if (e.key === 'Escape') {
       setInputValue(apiKey ? maskApiKey(apiKey) : '');
-      setValidationError(null);
+      setLocalError(null);
       e.currentTarget.blur();
     }
   };
 
-  const hasValidKey = !!apiKey && !isFocused && !isLoading && !validationError;
+  const hasValidKey = !!apiKey && !isFocused && !isValidating && !localError;
+
+  if (!settings) return <div className="h-10 w-full animate-pulse bg-muted rounded" />;
 
   return (
     <section>
@@ -104,23 +106,23 @@ export function OpenRouterApiKeyManager() {
               placeholder="sk-xxxxxxxxxx..."
               className={cn(
                 'pr-10 bg-muted/40',
-                { 'border-destructive focus-visible:ring-destructive/50': !!validationError },
+                { 'border-destructive focus-visible:ring-destructive/50': !!localError },
                 { 'border-green-500/50 dark:border-green-500/30': hasValidKey },
-                { 'hover:bg-muted/60 cursor-pointer': !isFocused && !isLoading }
+                { 'hover:bg-muted/60 cursor-pointer': !isFocused && !isValidating }
               )}
-              disabled={isLoading}
+              disabled={isValidating}
             />
             <div className="absolute right-3 flex items-center justify-center pointer-events-none">
-              {isLoading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+              {isValidating && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
               {hasValidKey && <Check className="h-5 w-5 text-green-500" />}
             </div>
           </div>
         </TooltipWrapper>
 
-        {validationError && (
+        {localError && (
           <div className="flex items-center gap-2 text-sm text-destructive px-2 pt-1">
             <AlertTriangle className="h-4 w-4" />
-            <span>{validationError}</span>
+            <span>{localError}</span>
           </div>
         )}
       </div>

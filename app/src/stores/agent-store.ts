@@ -15,13 +15,9 @@ export interface AgentStoreState {
   _processStreamError: (error: string) => void;
   _endStream: () => void;
   resetConversation: () => void;
-  validateApiKey: (
-    apiKey: string
-  ) => Promise<{ success: boolean; error?: string }>;
 }
 
 export const agentStore = createStore<AgentStoreState>()((set, get) => ({
-  // State initial simplifié
   messages: [],
   rawChunks: [],
   assistantResponse: '',
@@ -85,9 +81,5 @@ export const agentStore = createStore<AgentStoreState>()((set, get) => ({
       assistantResponse: '',
       isStreaming: false,
     });
-  },
-
-  validateApiKey: async (apiKey: string) => {
-    return await window.electronAPI.agent.validateApiKey(apiKey);
   },
 }));
