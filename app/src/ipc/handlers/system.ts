@@ -25,6 +25,13 @@ export async function createMainWindow(): Promise<BrowserWindow> {
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
+    titleBarStyle: 'hidden',
+    titleBarOverlay: {
+      color: '#00000000',
+      symbolColor: '#ffffff',
+      height: 30
+    },
+    // ---------------------------------
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
     },

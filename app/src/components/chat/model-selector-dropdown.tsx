@@ -6,7 +6,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { useChatStore } from '@/providers/store-provider'; // Changement de hook
+import { useChatStore } from '@/providers/store-provider';
 import { Model as OpenRouterModel } from '@openrouter/sdk/models';
 
 interface ModelSearchInputProps {
@@ -108,7 +108,13 @@ export const ModelSelectorDropdown = ({ children, disabled }: ModelSelectorDropd
   const [isOpen, setIsOpen] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
 
-  const { models, isLoadingModels, modelsError, currentChat, setModelForCurrentChat } = useChatStore((state) => state);
+  const { 
+      models, 
+      isLoadingModels, 
+      modelsError, 
+      setLLMModel,
+      getModel
+  } = useChatStore((state) => state);
 
   useEffect(() => {
     if (!isOpen) {
@@ -121,7 +127,7 @@ export const ModelSelectorDropdown = ({ children, disabled }: ModelSelectorDropd
   );
 
   const handleSelectModel = (modelId: string) => {
-    setModelForCurrentChat(modelId);
+    setLLMModel(modelId);
     setIsOpen(false);
   };
 
@@ -135,6 +141,8 @@ export const ModelSelectorDropdown = ({ children, disabled }: ModelSelectorDropd
       }
     }
   };
+
+  const activeModel = getModel();
 
   return (
     <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
@@ -157,7 +165,7 @@ export const ModelSelectorDropdown = ({ children, disabled }: ModelSelectorDropd
             isLoading={isLoadingModels}
             error={modelsError}
             models={filteredModels}
-            selectedModelId={currentChat?.model}
+            selectedModelId={activeModel?.id}
             onSelectModel={handleSelectModel}
           />
         </div>

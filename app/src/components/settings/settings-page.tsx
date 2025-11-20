@@ -11,7 +11,7 @@ export function SettingsPage() {
   const { theme, setTheme } = useTheme();
 
   return (
-    <div className="h-screen flex flex-col bg-background text-foreground">
+    <div className="h-full flex flex-col bg-background text-foreground">
       <header className="flex-shrink-0 p-3 flex items-center gap-4 border-b border-border bg-background">
         <Link to="/">
           <SimpleButton

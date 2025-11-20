@@ -130,7 +130,7 @@ export function ChatHistoryPage() {
   }, [chats, searchTerm]);
 
   return (
-    <div className="h-screen flex flex-col bg-background text-foreground">
+    <div className="h-full flex flex-col bg-background text-foreground">
       <header className="flex-shrink-0 p-3 flex items-center gap-2">
         <Link to="/">
             <SimpleButton 

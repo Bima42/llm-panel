@@ -68,7 +68,7 @@ export function PromptsPage() {
     }, [sortedPrompts, searchTerm]);
 
     return (
-        <div className="h-screen flex bg-background text-foreground">
+        <div className="h-full flex bg-background text-foreground">
             <PromptList
                 prompts={filteredPrompts}
                 selectedPrompt={selectedPrompt}

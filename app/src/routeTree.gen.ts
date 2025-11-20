@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as TestRouteImport } from './routes/test'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as PromptsRouteImport } from './routes/prompts'
+import { Route as DraftRouteImport } from './routes/draft'
 import { Route as ChatsRouteImport } from './routes/chats'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ChatIdRouteImport } from './routes/chat.$id'
@@ -29,6 +30,11 @@ const SettingsRoute = SettingsRouteImport.update({
 const PromptsRoute = PromptsRouteImport.update({
   id: '/prompts',
   path: '/prompts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DraftRoute = DraftRouteImport.update({
+  id: '/draft',
+  path: '/draft',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ChatsRoute = ChatsRouteImport.update({
@@ -50,6 +56,7 @@ const ChatIdRoute = ChatIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/chats': typeof ChatsRoute
+  '/draft': typeof DraftRoute
   '/prompts': typeof PromptsRoute
   '/settings': typeof SettingsRoute
   '/test': typeof TestRoute
@@ -58,6 +65,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/chats': typeof ChatsRoute
+  '/draft': typeof DraftRoute
   '/prompts': typeof PromptsRoute
   '/settings': typeof SettingsRoute
   '/test': typeof TestRoute
@@ -67,6 +75,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/chats': typeof ChatsRoute
+  '/draft': typeof DraftRoute
   '/prompts': typeof PromptsRoute
   '/settings': typeof SettingsRoute
   '/test': typeof TestRoute
@@ -74,13 +83,28 @@ export interface FileRoutesById {
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/chats' | '/prompts' | '/settings' | '/test' | '/chat/$id'
+  fullPaths:
+    | '/'
+    | '/chats'
+    | '/draft'
+    | '/prompts'
+    | '/settings'
+    | '/test'
+    | '/chat/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/chats' | '/prompts' | '/settings' | '/test' | '/chat/$id'
+  to:
+    | '/'
+    | '/chats'
+    | '/draft'
+    | '/prompts'
+    | '/settings'
+    | '/test'
+    | '/chat/$id'
   id:
     | '__root__'
     | '/'
     | '/chats'
+    | '/draft'
     | '/prompts'
     | '/settings'
     | '/test'
@@ -90,6 +114,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ChatsRoute: typeof ChatsRoute
+  DraftRoute: typeof DraftRoute
   PromptsRoute: typeof PromptsRoute
   SettingsRoute: typeof SettingsRoute
   TestRoute: typeof TestRoute
@@ -119,6 +144,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PromptsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/draft': {
+      id: '/draft'
+      path: '/draft'
+      fullPath: '/draft'
+      preLoaderRoute: typeof DraftRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/chats': {
       id: '/chats'
       path: '/chats'
@@ -146,6 +178,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ChatsRoute: ChatsRoute,
+  DraftRoute: DraftRoute,
   PromptsRoute: PromptsRoute,
   SettingsRoute: SettingsRoute,
   TestRoute: TestRoute,

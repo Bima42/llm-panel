@@ -1,11 +1,15 @@
 import { createStore } from 'zustand/vanilla';
-import { Chat, CreateChatInput, UpdateChatInput } from '@/types/TChat';
+import { Chat, DraftChat, CreateChatInput, UpdateChatInput } from '@/types/TChat';
 import { Model as OpenRouterModel } from '@openrouter/sdk/models';
 
+const DEFAULT_MODEL_ID = 'anthropic/claude-3.5-sonnet';
+
 export interface ChatStoreState {
-  // State de gestion des chats
+  // State
   chats: Chat[];
   currentChat: Chat | null;
+  currentDraft: DraftChat | null;
+
   isLoading: boolean;
   error: string | null;
 
@@ -15,12 +19,23 @@ export interface ChatStoreState {
 
   // Actions
   fetchAllChats: () => Promise<void>;
+  
+  // Draft Actions
+  initDraft: () => Promise<void>;
+  updateDraft: (updates: Partial<DraftChat>) => void;
+  promoteDraft: () => Promise<string | null>;
+
+  // Chat Actions
   loadChat: (id: string) => Promise<void>;
   createChat: (input: CreateChatInput) => Promise<Chat | null>;
   updateCurrentChat: (updates: UpdateChatInput) => Promise<void>;
   deleteChat: (id: string) => Promise<void>;
+  
+  // Shared Actions
   setCurrentChat: (chat: Chat | null) => void;
-  setModelForCurrentChat: (modelId: string) => Promise<void>;
+  setLLMModel: (modelId: string) => Promise<void>;
+  getModel: () => OpenRouterModel | undefined;
+  getText: () => string;
   fetchModels: () => Promise<void>;
   reset: () => void;
 }
@@ -28,6 +43,7 @@ export interface ChatStoreState {
 const initialState = {
   chats: [],
   currentChat: null,
+  currentDraft: null,
   isLoading: false,
   error: null,
   models: [],
@@ -49,11 +65,80 @@ export const chatStore = createStore<ChatStoreState>()((set, get) => ({
     }
   },
 
+  initDraft: async () => {
+    let defaultExclusions: string[] = [];
+    try {
+        const settings = await window.electronAPI.database.getSettings();
+        if (settings && settings.globalFileExclusions) {
+            defaultExclusions = settings.globalFileExclusions;
+        }
+    } catch (e) {
+        console.warn('Failed to load settings for draft initialization', e);
+    }
+
+    const draft: DraftChat = {
+      name: 'New Chat',
+      worktree: '/no/worktree/selected',
+      model: DEFAULT_MODEL_ID,
+      fileExclusions: defaultExclusions,
+      text: '',
+      messages: [
+        {
+            id: { replica_id: 0, value: 0 },
+            start: 0,
+            metadata: {
+                role: 'user',
+                status: 'Done',
+                timestamp: { replica_id: 0, value: 0 }
+            }
+        }
+      ],
+      slash_command_output_sections: []
+    };
+    
+    set({ currentDraft: draft, currentChat: null, error: null });
+  },
+
+  updateDraft: (updates: Partial<DraftChat>) => {
+      const currentDraft = get().currentDraft;
+      if (!currentDraft) return;
+
+      set({
+          currentDraft: { ...currentDraft, ...updates }
+      });
+  },
+
+  promoteDraft: async () => {
+      const draft = get().currentDraft;
+      if (!draft) {
+          console.error("Cannot promote draft: No draft active");
+          return null;
+      }
+
+      set({ isLoading: true });
+      try {
+          const newChat = await window.electronAPI.database.createChat(draft);
+          
+          set(state => ({
+              currentChat: newChat,
+              currentDraft: null,
+              chats: [newChat, ...state.chats],
+              isLoading: false
+          }));
+
+          return newChat.id;
+      } catch (e: any) {
+          console.error('Failed to promote draft:', e);
+          set({ error: e.message, isLoading: false });
+          return null;
+      }
+  },
+
   loadChat: async (id: string) => {
     set({ isLoading: true, error: null });
     try {
       const chat = await window.electronAPI.database.getChatById(id);
-      set({ currentChat: chat, isLoading: false });
+      set({ currentChat: chat, currentDraft: null, isLoading: false });
     } catch (e: any) {
       console.error(`Failed to load chat ${id}:`, e);
       set({ error: e.message || 'An unknown error occurred', isLoading: false });
@@ -65,7 +150,6 @@ export const chatStore = createStore<ChatStoreState>()((set, get) => ({
     try {
       const newChat = await window.electronAPI.database.createChat(input);
       set(state => ({
-        currentChat: newChat,
         chats: [newChat, ...state.chats],
       }));
       return newChat;
@@ -82,20 +166,17 @@ export const chatStore = createStore<ChatStoreState>()((set, get) => ({
     const currentChat = get().currentChat;
     if (!currentChat) return;
 
-    set({ isLoading: true, error: null });
+    const updatedLocal = { ...currentChat, ...updates, updatedAt: Date.now() };
+    set(state => ({
+        currentChat: updatedLocal,
+        chats: state.chats.map(chat => chat.id === updatedLocal.id ? updatedLocal : chat)
+    }));
+
     try {
-      const updatedChat = await window.electronAPI.database.updateChat(currentChat.id, updates);
-      set(state => ({
-        currentChat: updatedChat,
-        chats: state.chats.map(chat => 
-          chat.id === updatedChat.id ? updatedChat : chat
-        ),
-      }));
+      await window.electronAPI.database.updateChat(currentChat.id, updates);
     } catch (e: any) {
       console.error(`Failed to update chat ${currentChat.id}:`, e);
       set({ error: e.message || 'An unknown error occurred' });
-    } finally {
-      set({ isLoading: false });
     }
   },
   
@@ -104,15 +185,17 @@ export const chatStore = createStore<ChatStoreState>()((set, get) => ({
     try {
       await window.electronAPI.database.deleteChat(id);
       
-      if (get().currentChat?.id === id) {
-        set({ currentChat: null });
-      }
+      set(state => {
+          const newState: Partial<ChatStoreState> = {
+              chats: state.chats.filter(chat => chat.id !== id),
+          };
+          if (state.currentChat?.id === id) {
+              newState.currentChat = null;
+          }
+          return newState;
+      });
 
-      set(state => ({
-        chats: state.chats.filter(chat => chat.id !== id),
-      }));
-    } catch (e: any)
-    {
+    } catch (e: any) {
       console.error(`Failed to delete chat ${id}:`, e);
       set({ error: e.message || 'An unknown error occurred' });
     } finally {
@@ -121,16 +204,30 @@ export const chatStore = createStore<ChatStoreState>()((set, get) => ({
   },
 
   setCurrentChat: (chat: Chat | null) => {
-    set({ currentChat: chat });
+    set({ currentChat: chat, currentDraft: null });
   },
 
-  setModelForCurrentChat: async (modelId: string) => {
-    const currentChat = get().currentChat;
-    if (!currentChat || currentChat.model === modelId) return;
-    
-    console.log(`Updating chat ${currentChat.id} with model ${modelId}...`);
-    await get().updateCurrentChat({ model: modelId });
-    console.log(`Chat ${currentChat.id} model updated successfully.`);
+  setLLMModel: async (modelId: string) => {
+      const { currentDraft, currentChat, updateDraft, updateCurrentChat } = get();
+
+      if (currentDraft) {
+          updateDraft({ model: modelId });
+      } else if (currentChat) {
+          await updateCurrentChat({ model: modelId });
+      }
+  },
+
+  getModel: () => {
+      const { currentDraft, currentChat, models } = get();
+      const activeContext = currentDraft || currentChat;
+      if (!activeContext) return undefined;
+      
+      return models.find(m => m.id === activeContext.model);
+  },
+
+  getText: () => {
+      const { currentDraft, currentChat } = get();
+      return currentDraft?.text || currentChat?.text || '';
   },
 
   fetchModels: async () => {
@@ -144,11 +241,9 @@ export const chatStore = createStore<ChatStoreState>()((set, get) => ({
         isLoadingModels: false,
         modelsError: null,
       });
-      console.log(`✅ Loaded ${models.length} models into chatStore`);
     } catch (error: any) {
       const errorMessage = error.message || 'Failed to fetch models';
       set({ isLoadingModels: false, modelsError: errorMessage });
-      console.error('❌ Error fetching models into chatStore:', error);
     }
   },
 

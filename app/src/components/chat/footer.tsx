@@ -1,46 +1,71 @@
 import { SimpleButton } from '@/components/ui/simple-button';
-import { ArrowUp, ChevronDown } from 'lucide-react';
+import { ArrowUp, ChevronDown, Square } from 'lucide-react';
 import { ModelSelectorDropdown } from './model-selector-dropdown';
-import { useChatStore } from '@/providers/store-provider';
+import { useChatStore, useAgentStore } from '@/providers/store-provider';
+
+const TokenCounter = () => {
+  return (
+    <div className="text-xs text-muted-foreground">
+      2.8k / 200k
+    </div>
+  );
+};
 
 export const Footer = () => {
-  const { currentChat, models } = useChatStore((state) => state);
+  const { currentChat, currentDraft, promoteDraft, getModel, getText } = useChatStore((state) => state);
+  const { sendMessage, isStreaming } = useAgentStore((state) => state);
 
-  const selectedModelName = models.find((m) => m.id === currentChat?.model)?.name || 'Select model';
+  const activeModel = getModel();
+  const hasText = !!(currentDraft?.text || currentChat?.text);
+
+  const handleSend = async () => {
+    if (isStreaming) return;
+
+    if (currentDraft) {
+        await promoteDraft();
+    }
+    const model = getModel();
+    const text = getText();
+
+    if (model && text) {
+        sendMessage(text, model);
+    }
+  };
 
   return (
     <div className="w-full bg-background border-t border-border px-4 py-1.5">
       <div className="flex items-center justify-end gap-3">
-        {/* Token counter */}
-        <div className="text-xs text-muted-foreground">
-          2.8k / 200k
-        </div>
         
-        {/* Model selector */}
-        <ModelSelectorDropdown disabled={!currentChat}>
+        <TokenCounter />
+        
+        <ModelSelectorDropdown>
           <SimpleButton 
             icon={ChevronDown}
-            text={selectedModelName}
+            text={activeModel?.name || 'Select model'}
             label="Select model"
             size="sm"
             textSize="xs"
             rounded="md"
             className="text-muted-foreground hover:bg-secondary-hover"
             onClick={() => {}}
-            disabled={!currentChat}
+            disabled={isStreaming}
           />
         </ModelSelectorDropdown>
         
         <SimpleButton 
-          icon={ArrowUp}
-          text="Send"
-          label="Send message"
+          icon={isStreaming ? Square : ArrowUp}
+          text={isStreaming ? "Stop" : "Send"}
+          label={isStreaming ? "Stop generation" : "Send message"}
           size="sm"
           textSize="xs"
           rounded="md"
-          className="text-secondary-foreground hover:bg-secondary-hover"
-          disabled
-          onClick={() => console.log('Send message')}
+          className={`${
+            isStreaming 
+              ? "text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20" 
+              : "text-secondary-foreground hover:bg-secondary-hover"
+          }`}
+          disabled={(!hasText && !isStreaming)}
+          onClick={handleSend}
         />
       </div>
     </div>
