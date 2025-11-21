@@ -1,9 +1,11 @@
-import { BaseChat } from '@/types/TChat';
+import { BaseChat, Chat as TChat } from '@/types/TChat';
 import Editor from '@/components/editor';
 import { useCallback, useRef, useEffect } from 'react';
+import { SlashCommandOutputSection } from '@/types/TSlashCommand';
+import { MessageMetadata } from '@/types/TMessage';
 
 interface ChatProps {
-    chat: BaseChat | null;
+    chat: BaseChat | TChat | null;
     onChatUpdate: (updates: Partial<BaseChat>) => void;
 }
 
@@ -28,7 +30,7 @@ export const Chat = ({ chat, onChatUpdate }: ChatProps) => {
         (newText: string) => {
             const current = chatRef.current;
             if (!current) return;
-            
+
             if (current.text === newText) return;
 
             if (debounceTimerRef.current) {
@@ -38,7 +40,37 @@ export const Chat = ({ chat, onChatUpdate }: ChatProps) => {
             // Debounce 500ms
             debounceTimerRef.current = setTimeout(() => {
                 onChatUpdate({ text: newText });
-            }, 500);
+            }, 100);
+        },
+        [onChatUpdate]
+    );
+
+    const handleSlashCommandSectionsChange = useCallback(
+        (sections: SlashCommandOutputSection[]) => {
+            const chat = chatRef.current;
+            if (!chat) return;
+
+            // Simple equality check to prevent infinite loops
+            if (JSON.stringify(chat.slash_command_output_sections) === JSON.stringify(sections)) {
+                return;
+            }
+
+            onChatUpdate({ slash_command_output_sections: sections });
+        },
+        [onChatUpdate]
+    );
+
+    const handleMessagesChange = useCallback(
+        (messages: MessageMetadata[]) => {
+            const chat = chatRef.current;
+            if (!chat) return;
+
+            // Simple equality check to prevent infinite loops
+            if (JSON.stringify(chat.messages) === JSON.stringify(messages)) {
+                return;
+            }
+
+            onChatUpdate({ messages });
         },
         [onChatUpdate]
     );
@@ -51,11 +83,11 @@ export const Chat = ({ chat, onChatUpdate }: ChatProps) => {
         <div className="flex-1 bg-background overflow-hidden flex flex-col pl-3.5 pt-2">
             <div className="flex-1 relative">
                 <Editor
-                    // We use a key to force remount if we switch between completely different contexts
-                    key="main-editor" 
-                    content={chat.text}
-                    messages={chat.messages}
+                    key={`${'id' in chat ? chat.id : 'draft'}`}
+                    chat={chat}
                     onChange={handleEditorChange}
+                    onSlashCommandSectionsChange={handleSlashCommandSectionsChange}
+                    onMessagesChange={handleMessagesChange}
                 />
             </div>
         </div>

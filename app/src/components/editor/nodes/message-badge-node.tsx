@@ -5,24 +5,27 @@ import { Badge } from '@/components/ui/badge';
 export type SerializedMessageBadgeNode = Spread<
     {
         role: 'user' | 'assistant';
+        messageId: string;
     },
     SerializedLexicalNode
 >;
 
 export class MessageBadgeNode extends DecoratorNode<ReactNode> {
     __role: 'user' | 'assistant';
+    __messageId: string;
 
     static getType(): string {
         return 'message-badge';
     }
 
     static clone(node: MessageBadgeNode): MessageBadgeNode {
-        return new MessageBadgeNode(node.__role, node.__key);
+        return new MessageBadgeNode(node.__role, node.__messageId, node.__key);
     }
 
-    constructor(role: 'user' | 'assistant', key?: NodeKey) {
+    constructor(role: 'user' | 'assistant', messageId: string, key?: NodeKey) {
         super(key);
         this.__role = role;
+        this.__messageId = messageId;
     }
 
     createDOM(): HTMLElement {
@@ -36,12 +39,13 @@ export class MessageBadgeNode extends DecoratorNode<ReactNode> {
     }
 
     static importJSON(serializedNode: SerializedMessageBadgeNode): MessageBadgeNode {
-        return $createMessageBadgeNode(serializedNode.role);
+        return $createMessageBadgeNode(serializedNode.role, serializedNode.messageId);
     }
 
     exportJSON(): SerializedMessageBadgeNode {
         return {
             role: this.__role,
+            messageId: this.__messageId,
             type: 'message-badge',
             version: 1
         };
@@ -50,19 +54,24 @@ export class MessageBadgeNode extends DecoratorNode<ReactNode> {
     decorate(): ReactNode {
         const className =
             this.__role === 'user'
-                ? 'rounded-sm text-xs bg-neutral-50 font-mono text-neutral-500 border-none'
-                : 'rounded-sm text-xs bg-neutral-50 font-mono text-blue-600 dark:text-blue-400 border-none';
+                ? 'rounded-sm text-xs bg-neutral-50 px-1 font-mono text-neutral-500 border-none'
+                : 'rounded-sm text-xs bg-neutral-50 px-1 font-mono text-blue-600 dark:text-blue-400 border-none';
 
+        const roleLabel = this.__role === 'user' ? 'You' : 'Agent';
         return (
             <Badge variant="outline" className={className}>
-                {this.__role.toUpperCase()}
+                {roleLabel}
             </Badge>
         );
     }
+
+    getTextContent(): string {
+        return '';
+    }
 }
 
-export function $createMessageBadgeNode(role: 'user' | 'assistant'): MessageBadgeNode {
-    return new MessageBadgeNode(role);
+export function $createMessageBadgeNode(role: 'user' | 'assistant', messageId: string): MessageBadgeNode {
+    return new MessageBadgeNode(role, messageId);
 }
 
 export function $isMessageBadgeNode(node: LexicalNode | null | undefined): node is MessageBadgeNode {

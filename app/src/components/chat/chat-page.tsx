@@ -37,9 +37,10 @@ const ChatPage = ({ chatId }: ChatPageProps) => {
     };
 
     const handleChatUpdate = async (updates: UpdateChatInput) => {
+        console.log(`UPDATES:`, updates);
         await updateCurrentChat(updates);
     };
-    
+
     const handleTitleChange = async (newName: string) => {
         await updateCurrentChat({ name: newName });
     };

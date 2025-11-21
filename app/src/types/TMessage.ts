@@ -1,3 +1,4 @@
+export type MessageRole = 'user' | 'assistant';
 export interface MessageMetadata {
     id: {
         replica_id: number;
@@ -5,7 +6,7 @@ export interface MessageMetadata {
     };
     start: number; // byte offset into chat.text where this message begins
     metadata: {
-        role: 'user' | 'assistant';
+        role: MessageRole;
         status: 'Pending' | 'Done' | 'Error';
         timestamp: {
             replica_id: number;

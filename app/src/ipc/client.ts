@@ -2,65 +2,67 @@ import { contextBridge, ipcRenderer } from 'electron';
 import { ElectronAPI } from './types';
 
 export function exposeIPC(): void {
-  const api: ElectronAPI = {
-    // --- SYSTEM ---
-    system: {
-      openDirectory: () => ipcRenderer.invoke('sys:openDirectory'),
-      getInitialSystemTheme: () => ipcRenderer.invoke('sys:theme:get'),
-      onSystemThemeChange: (callback) => {
-        const handler = (_: any, isDark: boolean) => callback(isDark);
-        ipcRenderer.on('sys:theme:updated', handler);
-        return () => ipcRenderer.removeListener('sys:theme:updated', handler);
-      }
-    },
+    const api: ElectronAPI = {
+        // --- SYSTEM ---
+        system: {
+            openDirectory: () => ipcRenderer.invoke('sys:openDirectory'),
+            getInitialSystemTheme: () => ipcRenderer.invoke('sys:theme:get'),
+            onSystemThemeChange: (callback) => {
+                const handler = (_: any, isDark: boolean) => callback(isDark);
+                ipcRenderer.on('sys:theme:updated', handler);
+                return () => ipcRenderer.removeListener('sys:theme:updated', handler);
+            },
+            readFileContent: (filePath: string) => ipcRenderer.invoke('file:read', filePath),
+            readFileTree: (folderPath: string) => ipcRenderer.invoke('file:readTree', folderPath)
+        },
 
-    // --- DATABASE ---
-    database: {
-      // Settings
-      getSettings: () => ipcRenderer.invoke('db:getSettings'),
-      updateSettings: (s) => ipcRenderer.invoke('db:updateSettings', s),
-      
-      // Chats
-      getAllChats: () => ipcRenderer.invoke('db:getAllChats'),
-      getChatById: (id) => ipcRenderer.invoke('db:getChatById', id),
-      createChat: (input) => ipcRenderer.invoke('db:createChat', input),
-      updateChat: (id, up) => ipcRenderer.invoke('db:updateChat', id, up),
-      deleteChat: (id) => ipcRenderer.invoke('db:deleteChat', id),
-      
-      // Prompts
-      getAllPrompts: () => ipcRenderer.invoke('db:getAllPrompts'),
-      getPromptById: (id) => ipcRenderer.invoke('db:getPromptById', id),
-      createPrompt: (input) => ipcRenderer.invoke('db:createPrompt', input),
-      updatePrompt: (id, up) => ipcRenderer.invoke('db:updatePrompt', id, up),
-      deletePrompt: (id) => ipcRenderer.invoke('db:deletePrompt', id),
-    },
+        // --- DATABASE ---
+        database: {
+            // Settings
+            getSettings: () => ipcRenderer.invoke('db:getSettings'),
+            updateSettings: (s) => ipcRenderer.invoke('db:updateSettings', s),
 
-    // --- AGENT ---
-    agent: {
-      // Methods
-      stream: (msgs, model) => ipcRenderer.invoke('agent:stream', msgs, model),
-      validateApiKey: (key) => ipcRenderer.invoke('agent:validateApiKey', key),
-      getModels: () => ipcRenderer.invoke('agent:getModels'),
+            // Chats
+            getAllChats: () => ipcRenderer.invoke('db:getAllChats'),
+            getChatById: (id) => ipcRenderer.invoke('db:getChatById', id),
+            createChat: (input) => ipcRenderer.invoke('db:createChat', input),
+            updateChat: (id, up) => ipcRenderer.invoke('db:updateChat', id, up),
+            deleteChat: (id) => ipcRenderer.invoke('db:deleteChat', id),
 
-      // Events
-      onStreamChunk: (callback) => {
-        const handler = (_: any, chunk: string) => callback(chunk);
-        ipcRenderer.on('agent:stream:chunk', handler);
-        return () => ipcRenderer.removeListener('agent:stream:chunk', handler);
-      },
-      onStreamError: (callback) => {
-        const handler = (_: any, error: string) => callback(error);
-        ipcRenderer.on('agent:stream:error', handler);
-        return () => ipcRenderer.removeListener('agent:stream:error', handler);
-      },
-      onStreamEnd: (callback) => {
-        const handler = () => callback();
-        ipcRenderer.on('agent:stream:end', handler);
-        return () => ipcRenderer.removeListener('agent:stream:end', handler);
-      }
-    }
-  };
+            // Prompts
+            getAllPrompts: () => ipcRenderer.invoke('db:getAllPrompts'),
+            getPromptById: (id) => ipcRenderer.invoke('db:getPromptById', id),
+            createPrompt: (input) => ipcRenderer.invoke('db:createPrompt', input),
+            updatePrompt: (id, up) => ipcRenderer.invoke('db:updatePrompt', id, up),
+            deletePrompt: (id) => ipcRenderer.invoke('db:deletePrompt', id)
+        },
 
-  // Expose the API to the renderer process
-  contextBridge.exposeInMainWorld('electronAPI', api);
+        // --- AGENT ---
+        agent: {
+            // Methods
+            stream: (msgs, model) => ipcRenderer.invoke('agent:stream', msgs, model),
+            validateApiKey: (key) => ipcRenderer.invoke('agent:validateApiKey', key),
+            getModels: () => ipcRenderer.invoke('agent:getModels'),
+
+            // Events
+            onStreamChunk: (callback) => {
+                const handler = (_: any, chunk: string) => callback(chunk);
+                ipcRenderer.on('agent:stream:chunk', handler);
+                return () => ipcRenderer.removeListener('agent:stream:chunk', handler);
+            },
+            onStreamError: (callback) => {
+                const handler = (_: any, error: string) => callback(error);
+                ipcRenderer.on('agent:stream:error', handler);
+                return () => ipcRenderer.removeListener('agent:stream:error', handler);
+            },
+            onStreamEnd: (callback) => {
+                const handler = () => callback();
+                ipcRenderer.on('agent:stream:end', handler);
+                return () => ipcRenderer.removeListener('agent:stream:end', handler);
+            }
+        }
+    };
+
+    // Expose the API to the renderer process
+    contextBridge.exposeInMainWorld('electronAPI', api);
 }

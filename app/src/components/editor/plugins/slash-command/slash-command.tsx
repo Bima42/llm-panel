@@ -4,126 +4,64 @@ import {
     MenuOption,
     useBasicTypeaheadTriggerMatch
 } from '@lexical/react/LexicalTypeaheadMenuPlugin';
-import { $setBlocksType } from '@lexical/selection';
-import { INSERT_TABLE_COMMAND } from '@lexical/table';
-import { $createParagraphNode, $getSelection, $isRangeSelection, LexicalEditor, TextNode } from 'lexical';
+import { TextNode } from 'lexical';
 import { useCallback, useMemo, useState } from 'react';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
-import { Pilcrow } from 'lucide-react';
-
 import { cn } from '@/lib/utils';
+import { useChatEditor } from '@/components/editor/providers/chat-editor-context';
 import {
-    Command,
-    CommandItem,
-    CommandList,
-    CommandInput,
-    CommandEmpty,
-    CommandShortcut
-} from '@/components/ui/command';
-import useModal from '../../hooks/use-model';
+    FilePickerModal,
+    FileTreeItem,
+    slashFilePickerOption
+} from '@/components/editor/plugins/slash-command/options/file-command';
 
-class ComponentPickerOption extends MenuOption {
-    // What shows up in the editor
+export class ComponentPickerOption extends MenuOption {
     title: string;
-    // Icon for display
-    icon?: React.JSX.Element;
-    // For extra searching.
     keywords: Array<string>;
-    // TBD
     keyboardShortcut?: string;
-    // What happens when you select this option?
-    onSelect: (queryString: string) => void;
+    onSelect: (queryString: string) => void | Promise<void>;
     desc?: string;
+
     constructor(
         title: string,
         options: {
-            icon?: React.JSX.Element;
             keywords?: Array<string>;
             keyboardShortcut?: string;
-            onSelect: (queryString: string) => void;
+            onSelect: (queryString: string) => void | Promise<void>;
             desc?: string;
         }
     ) {
         super(title);
         this.title = title;
         this.keywords = options.keywords || [];
-        this.icon = options.icon;
         this.keyboardShortcut = options.keyboardShortcut;
         this.onSelect = options.onSelect.bind(this);
-        this.desc = options.desc; // Add this line
+        this.desc = options.desc;
     }
 }
 
-function getDynamicOptions(editor: LexicalEditor, queryString: string) {
-    const options: Array<ComponentPickerOption> = [];
-
-    if (queryString == null) {
-        return options;
-    }
-
-    const tableMatch = queryString.match(/^([1-9]\d?)(?:x([1-9]\d?)?)?$/);
-
-    if (tableMatch !== null) {
-        const rows = tableMatch[1];
-        const colOptions = tableMatch[2] ? [tableMatch[2]] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(String);
-
-        options.push(
-            ...colOptions.map(
-                (columns) =>
-                    new ComponentPickerOption(`${rows}x${columns} Table`, {
-                        icon: <i className="icon table" />,
-                        keywords: ['table'],
-                        onSelect: () => editor.dispatchCommand(INSERT_TABLE_COMMAND, { columns, rows })
-                    })
-            )
-        );
-    }
-
-    return options;
-}
-
-function getBaseOptions(editor: LexicalEditor) {
-    return [
-        new ComponentPickerOption('Paragraph', {
-            icon: <Pilcrow className="w-9 h-9 max-sm:h-5 max-sm:w-5" />,
-            keywords: ['normal', 'paragraph', 'p', 'text'],
-            onSelect: () =>
-                editor.update(() => {
-                    const selection = $getSelection();
-                    if ($isRangeSelection(selection)) {
-                        $setBlocksType(selection, () => $createParagraphNode());
-                    }
-                }),
-            desc: 'Just start writing with plain text'
-        })
-    ];
+function getBaseOptions() {
+    return [slashFilePickerOption()];
 }
 
 export default function SlashCommand(): React.JSX.Element {
+    const { worktree } = useChatEditor();
     const [editor] = useLexicalComposerContext();
-    const [Modal, showModal] = useModal();
     const [queryString, setQueryString] = useState<string | null>(null);
+    const [showFilePicker, setShowFilePicker] = useState(false);
+    const [fileTree, setFileTree] = useState<FileTreeItem[]>([]);
 
-    const checkForTriggerMatch = useBasicTypeaheadTriggerMatch('/', {
-        minLength: 0
-    });
+    const checkForTriggerMatch = useBasicTypeaheadTriggerMatch('/', { minLength: 0 });
 
     const options = useMemo(() => {
-        const baseOptions = getBaseOptions(editor);
-
-        if (!queryString) {
-            return baseOptions;
-        }
+        const baseOptions = getBaseOptions();
+        if (!queryString) return baseOptions;
 
         const regex = new RegExp(queryString, 'i');
-
-        return [
-            ...getDynamicOptions(editor, queryString),
-            ...baseOptions.filter(
-                (option) => regex.test(option.title) || option.keywords.some((keyword) => regex.test(keyword))
-            )
-        ];
+        return baseOptions.filter(
+            (option) => regex.test(option.title) || option.keywords.some((keyword) => regex.test(keyword))
+        );
     }, [editor, queryString]);
 
     const onSelectOption = useCallback(
@@ -133,15 +71,29 @@ export default function SlashCommand(): React.JSX.Element {
             closeMenu: () => void,
             matchingString: string
         ) => {
-            editor.update(() => {
-                nodeToRemove?.remove();
-                selectedOption.onSelect(matchingString);
-                closeMenu();
-            });
-        },
-        [editor, showModal]
-    );
+            if (selectedOption.title === 'file') {
+                if (!worktree) {
+                    console.error('No worktree defined');
+                    closeMenu();
+                    return;
+                }
 
+                nodeToRemove?.remove();
+                window.electronAPI.system.readFileTree(worktree).then((tree) => {
+                    setFileTree(tree);
+                    setShowFilePicker(true);
+                });
+                closeMenu();
+            } else {
+                editor.update(() => {
+                    nodeToRemove?.remove();
+                    selectedOption.onSelect(matchingString);
+                    closeMenu();
+                });
+            }
+        },
+        [editor, worktree]
+    );
     return (
         <>
             <LexicalTypeaheadMenuPlugin<ComponentPickerOption>
@@ -153,60 +105,66 @@ export default function SlashCommand(): React.JSX.Element {
                     anchorElementRef.current && options.length
                         ? ReactDOM.createPortal(
                               <div
-                                  id={'toolbar'}
-                                  className={`
-                   overflow-x-hidden  z-[100]  relative  max-w-[300px] max-sm:w-[200px] w-[300px] max-h-[300px] h-fit   border rounded-sm  bg-background shadow-sm shadow-muted-foreground/20
-                   
-                   `}
+                                  role="listbox"
+                                  className={cn(
+                                      'z-[100] w-[480px] max-h-[320px] overflow-y-auto p-1',
+                                      'bg-neutral-50 rounded-sm font-mono text-neutral-700'
+                                  )}
                               >
-                                  <Command>
-                                      <CommandInput placeholder="Type a command" />
-                                      <CommandList>
-                                          <CommandEmpty>No results found.</CommandEmpty>
+                                  {options.map((option, i: number) => {
+                                      const isSelected = selectedIndex === i;
 
-                                          {options.map((option, i: number) => (
-                                              <CommandItem
-                                                  ref={option.ref as React.Ref<HTMLDivElement>}
+                                      return (
+                                          <div
+                                              key={option.key}
+                                              ref={option.ref as React.Ref<HTMLDivElement>}
+                                              role="option"
+                                              aria-selected={isSelected}
+                                              className={cn(
+                                                  'flex items-center justify-between gap-4 px-1 rounded-sm',
+                                                  'cursor-pointer transition-colors',
+                                                  'text-foreground',
+                                                  !isSelected && 'hover:bg-accent dark:hover:bg-neutral-800',
+                                                  isSelected && 'bg-blue-600/80 text-white hover:bg-blue-600'
+                                              )}
+                                              onClick={() => {
+                                                  setHighlightedIndex(i);
+                                                  selectOptionAndCleanUp(option);
+                                              }}
+                                              onMouseEnter={() => setHighlightedIndex(i)}
+                                          >
+                                              <span
                                                   className={cn(
-                                                      selectedIndex == i && 'dark:bg-gray-300/10 bg-gray-400/60',
-                                                      'gap-x-2 h-full items-start hover:bg-transparent border-0 bg-transparent  transition-colors  cursor-pointer rounded-sm relative'
+                                                      'font-medium text-sm whitespace-nowrap text-foreground'
                                                   )}
-                                                  onSelect={() => {
-                                                      setHighlightedIndex(i);
-                                                      selectOptionAndCleanUp(option);
-                                                  }}
-                                                  onMouseEnter={() => {
-                                                      setHighlightedIndex(i);
-                                                  }}
-                                                  key={option.key}
                                               >
-                                                  <div className="p-4 h-full  bg-gray-400/60  dark:bg-gray-300/10 rounded-sm">
-                                                      {option.icon}
-                                                  </div>
-                                                  <div className="flex flex-row justify-between items-center">
-                                                      <div className="flex justify-center items-start flex-col">
-                                                          <div>{option.title}</div>
-                                                          <span className="text-sm text-muted-foreground break-words">
-                                                              {option.desc}
-                                                          </span>
-                                                      </div>
-                                                      {option.keyboardShortcut && (
-                                                          <CommandShortcut className=" absolute top-1 right-2">
-                                                              {option.keyboardShortcut}
-                                                          </CommandShortcut>
+                                                  {option.title.toLowerCase()}
+                                              </span>
+                                              {option.desc && (
+                                                  <span
+                                                      className={cn(
+                                                          'text-xs truncate text-right ml-auto',
+                                                          isSelected
+                                                              ? 'text-blue-100'
+                                                              : 'text-muted-foreground dark:text-neutral-400'
                                                       )}
-                                                  </div>
-                                              </CommandItem>
-                                          ))}
-                                      </CommandList>
-                                  </Command>
+                                                  >
+                                                      {option.desc.toLowerCase()}
+                                                  </span>
+                                              )}
+                                          </div>
+                                      );
+                                  })}
                               </div>,
                               anchorElementRef.current
                           )
                         : null
                 }
             />
-            {Modal}
+
+            {showFilePicker && (
+                <FilePickerModal editor={editor} fileTree={fileTree} onClose={() => setShowFilePicker(false)} />
+            )}
         </>
     );
 }

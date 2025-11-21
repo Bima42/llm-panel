@@ -1,50 +1,42 @@
-import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { ContentEditable } from '@lexical/react/LexicalContentEditable';
 import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
-import { HorizontalRulePlugin } from '@lexical/react/LexicalHorizontalRulePlugin';
 import { HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin';
 import { AutoFocusPlugin } from '@lexical/react/LexicalAutoFocusPlugin';
 import { ClearEditorPlugin } from '@lexical/react/LexicalClearEditorPlugin';
-import TabFocusPlugin from './tab-focus-plugin/tab-focus-plugin';
 import { TabIndentationPlugin } from '@lexical/react/LexicalTabIndentationPlugin';
-import { ClickableLinkPlugin } from '@lexical/react/LexicalClickableLinkPlugin';
 import { useSharedHistoryContext } from '@/components/editor/providers/shared-history-content';
 import SlashCommand from '@/components/editor/plugins/slash-command/slash-command';
-import { PlainTextPlugin } from '@lexical/react/LexicalPlainTextPlugin';
-import { OnChangePlugin } from '@/components/editor/plugins/on-change-plugin/on-change-plugin';
-import { MessageBadgePlugin } from '@/components/editor/plugins/message-badge-plugin/message-badge-plugin';
+import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
+import SyncSlashSectionsPlugin from '@/components/editor/plugins/sync-slash-sections-plugin/sync-slash-commands-plugin';
 
-export default function EditorPlugins({ onChange }: { onChange?: (text: string) => void }) {
+function Placeholder() {
+    return <div className="pointer-events-none absolute top-1 left-1 text-muted-foreground opacity-50"></div>;
+}
+
+export default function EditorPlugins() {
     const { historyState } = useSharedHistoryContext();
-    const [editor] = useLexicalComposerContext();
-    const isEditable = editor.isEditable();
 
     return (
         <>
-            <PlainTextPlugin
+            <RichTextPlugin
                 contentEditable={
                     <div className="relative">
                         <ContentEditable
                             id="lexical-editor"
                             autoFocus
-                            className="-z-1 h-screen p-1 outline-none border-0"
+                            className="-z-1 h-screen text-xs font-mono p-1 outline-none border-0"
                         />
                     </div>
                 }
+                placeholder={<Placeholder />}
                 ErrorBoundary={LexicalErrorBoundary}
             />
-
-            {onChange && <OnChangePlugin onChange={onChange} />}
-            <MessageBadgePlugin />
             <AutoFocusPlugin defaultSelection={'rootStart'} />
+            <SyncSlashSectionsPlugin />
             <ClearEditorPlugin />
-            <ClickableLinkPlugin disabled={isEditable} />
             <HistoryPlugin externalHistoryState={historyState} />
-            <HorizontalRulePlugin />
-            <TabFocusPlugin />
-            <TabIndentationPlugin maxIndent={7} />
-
-            {isEditable && <SlashCommand />}
+            <TabIndentationPlugin />
+            <SlashCommand />
         </>
     );
 }

@@ -5,5 +5,6 @@ export interface SlashCommandOutputSection {
     };
     icon: string;
     label: string;
+    type: string;
     metadata: Record<string, unknown> | null;
 }

@@ -2,6 +2,7 @@ import { BrowserWindow, dialog, nativeTheme } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { DirectoryResult } from '../types';
+import { FileContent, FileTreeItem } from '@/components/editor/plugins/slash-command/options/file-command';
 
 // Declarations for Vite-injected variables
 declare const MAIN_WINDOW_VITE_DEV_SERVER_URL: string;
@@ -10,79 +11,164 @@ declare const MAIN_WINDOW_VITE_NAME: string;
 let mainWindow: BrowserWindow | null = null;
 
 export interface SystemEvents {
-  onSystemThemeChange: (callback: (isDark: boolean) => void) => () => void;
+    onSystemThemeChange: (callback: (isDark: boolean) => void) => () => void;
 }
 
 /**
  * Creates or restores the main application window.
  */
 export async function createMainWindow(): Promise<BrowserWindow> {
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.focus();
-    return mainWindow;
-  }
-
-  mainWindow = new BrowserWindow({
-    width: 1200,
-    height: 800,
-    titleBarStyle: 'hidden',
-    titleBarOverlay: {
-      color: '#00000000',
-      symbolColor: '#ffffff',
-      height: 30
-    },
-    // ---------------------------------
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-    },
-  });
-
-  // Theme handling
-  nativeTheme.on('updated', () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('sys:theme:updated', nativeTheme.shouldUseDarkColors);
+        mainWindow.focus();
+        return mainWindow;
     }
-  });
 
-  // Load content
-  if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
-    mainWindow.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
-  } else {
-    mainWindow.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`));
-  }
+    mainWindow = new BrowserWindow({
+        width: 1200,
+        height: 800,
+        titleBarStyle: 'hidden',
+        titleBarOverlay: {
+            color: '#00000000',
+            symbolColor: '#ffffff',
+            height: 30
+        },
+        // ---------------------------------
+        webPreferences: {
+            preload: path.join(__dirname, 'preload.js')
+        }
+    });
 
-  // DevTools
-  mainWindow.webContents.openDevTools();
+    // Theme handling
+    nativeTheme.on('updated', () => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('sys:theme:updated', nativeTheme.shouldUseDarkColors);
+        }
+    });
 
-  return mainWindow;
+    // Load content
+    if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
+        mainWindow.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
+    } else {
+        mainWindow.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`));
+    }
+
+    // DevTools
+    mainWindow.webContents.openDevTools();
+
+    return mainWindow;
 }
 
 /**
  * Opens a directory selection dialog and returns the file list.
  */
 export async function openDirectory(): Promise<DirectoryResult> {
-  const { canceled, filePaths } = await dialog.showOpenDialog({
-    properties: ['openDirectory']
-  });
-  
-  if (!canceled && filePaths.length > 0) {
-    try {
-      const files = await fs.readdir(filePaths[0]);
-      return { path: filePaths[0], files };
-    } catch (error) {
-      return { 
-        path: '', 
-        files: [], 
-        error: error instanceof Error ? error.message : 'Unknown error' 
-      };
+    const { canceled, filePaths } = await dialog.showOpenDialog({
+        properties: ['openDirectory']
+    });
+
+    if (!canceled && filePaths.length > 0) {
+        try {
+            const files = await fs.readdir(filePaths[0]);
+            return { path: filePaths[0], files };
+        } catch (error) {
+            return {
+                path: '',
+                files: [],
+                error: error instanceof Error ? error.message : 'Unknown error'
+            };
+        }
     }
-  }
-  return { path: '', files: [] };
+    return { path: '', files: [] };
 }
 
 /**
  * Returns the current system theme state.
  */
 export async function getInitialSystemTheme(): Promise<boolean> {
-  return nativeTheme.shouldUseDarkColors;
+    return nativeTheme.shouldUseDarkColors;
+}
+
+/**
+ * Reads the content of a specific file and returns metadata.
+ * @param filePath - The absolute path to the file.
+ */
+export async function readFileContent(filePath: string): Promise<FileContent> {
+    try {
+        const content = await fs.readFile(filePath, 'utf-8');
+
+        const name = path.basename(filePath);
+        const extension = path.extname(filePath);
+
+        return {
+            path: filePath,
+            name,
+            extension,
+            content
+        };
+    } catch (error) {
+        console.error(`Error reading file at ${filePath}:`, error);
+        throw error;
+    }
+}
+
+/**
+ * Recursively reads a directory and returns a tree structure.
+ * @param folderPath - The absolute path to the directory to read.
+ */
+export async function readFileTree(folderPath: string, fileExclusions: string[] = []): Promise<FileTreeItem[]> {
+    try {
+        const dirents = await fs.readdir(folderPath, { withFileTypes: true });
+
+        // Filter without external libraries
+        const filteredDirents = dirents.filter((dirent) => {
+            const name = dirent.name;
+
+            // 1. Check for Exact Match (e.g., "node_modules", ".git")
+            if (fileExclusions.includes(name)) {
+                return false;
+            }
+
+            // 2. Check for Extensions (e.g., ".log", ".tmp")
+            // We check if any exclusion starts with '.' and if the file ends with it
+            const isExtensionExcluded = fileExclusions.some(
+                (exclusion) => exclusion.startsWith('.') && name.endsWith(exclusion)
+            );
+
+            if (isExtensionExcluded) {
+                return false;
+            }
+
+            return true;
+        });
+
+        const items: FileTreeItem[] = await Promise.all(
+            filteredDirents.map(async (dirent) => {
+                const fullPath = path.join(folderPath, dirent.name);
+                const isDirectory = dirent.isDirectory();
+
+                const item: FileTreeItem = {
+                    name: dirent.name,
+                    path: fullPath,
+                    type: isDirectory ? 'folder' : 'file',
+                    displayPath: fullPath
+                };
+
+                if (isDirectory) {
+                    item.children = await readFileTree(fullPath, fileExclusions);
+                }
+
+                return item;
+            })
+        );
+
+        return items.sort((a, b) => {
+            if (a.type === b.type) {
+                return a.name.localeCompare(b.name);
+            }
+            return a.type === 'folder' ? -1 : 1;
+        });
+    } catch (error) {
+        console.error(`Error reading directory tree at ${folderPath}:`, error);
+        return [];
+    }
 }

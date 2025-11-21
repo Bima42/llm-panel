@@ -10,7 +10,7 @@ if (require('electron-squirrel-startup')) {
 
 app.whenReady().then(async () => {
   await initialize();
-  
+
   registerIPC();
 
   await createMainWindow();
