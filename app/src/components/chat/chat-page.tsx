@@ -29,7 +29,6 @@ const ChatPage = ({ chatId }: ChatPageProps) => {
 
     return (
         <div className="h-full flex flex-col bg-background">
-            {/* WorktreeBar removed - moved to TitleBar */}
             <Navbar chat={currentChat} onTitleChange={handleTitleChange}/>
             <Chat chat={currentChat} onChatUpdate={handleChatUpdate} />
             <Footer />
