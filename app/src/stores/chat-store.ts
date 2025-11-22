@@ -37,6 +37,7 @@ export interface ChatStoreState {
     getModel: () => OpenRouterModel | undefined;
     getText: () => string;
     fetchModels: () => Promise<void>;
+    selectWorktree: () => Promise<void>;
     reset: () => void;
 }
 
@@ -243,6 +244,23 @@ export const chatStore = createStore<ChatStoreState>()((set, get) => ({
         } catch (error: any) {
             const errorMessage = error.message || 'Failed to fetch models';
             set({ isLoadingModels: false, modelsError: errorMessage });
+        }
+    },
+
+    selectWorktree: async () => {
+        try {
+            const result = await window.electronAPI.system.openDirectory();
+            if (!result.path) return;
+
+            const { currentDraft, currentChat, updateDraft, updateCurrentChat } = get();
+
+            if (currentDraft) {
+                updateDraft({ worktree: result.path });
+            } else if (currentChat) {
+                await updateCurrentChat({ worktree: result.path });
+            }
+        } catch (error) {
+            console.error('Error selecting directory:', error);
         }
     },
 

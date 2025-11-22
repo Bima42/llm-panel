@@ -43,6 +43,9 @@
     --destructive: 239 68 68;                 /* Couleur pour actions de suppression (red-500) */
     --destructive-hover: 220 38 38;           /* État hover des actions destructives (red-600) */
     --destructive-foreground: var(--neutral-0); /* Texte sur la couleur destructive */
+
+    /* --- SPECIAL: Chat Background (Light fallback) --- */
+    --chat-background: var(--neutral-100);
   }
 
   .dark {
@@ -82,5 +85,8 @@
     --destructive: 220 38 38;                 /* red-600 */
     --destructive-hover: 185 28 28;           /* red-700 */
     --destructive-foreground: var(--neutral-900);
+
+    /* --- SPECIAL: Chat Background (Dark Specific #272728) --- */
+    --chat-background: 39 39 40;
   }
 }

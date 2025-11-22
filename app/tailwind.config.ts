@@ -9,6 +9,10 @@ export default {
   theme: {
     extend: {
       colors: {
+        /* --- Custom Chat Color --- */
+        'chat-background': 'rgb(var(--chat-background))',
+
+        /* --- Original Colors --- */
         border: 'rgb(var(--border))',
         background: 'rgb(var(--background))',
         foreground: 'rgb(var(--foreground))',

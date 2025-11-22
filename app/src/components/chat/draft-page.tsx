@@ -1,17 +1,10 @@
 import { useEffect } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { WorktreeBar } from './worktree';
 import { Navbar } from './navbar';
 import { Chat } from './chat';
 import { Footer } from './footer';
 import { UpdateChatInput } from '@/types/TChat';
 import { useChatStore } from '@/providers/store-provider';
-
-export interface DirectoryResult {
-    path: string;
-    files: string[];
-    error?: string;
-}
 
 export const DraftPage = () => {
     const navigate = useNavigate();
@@ -44,20 +37,9 @@ export const DraftPage = () => {
         }
     };
 
-    const handleSelectDirectory = async (): Promise<void> => {
-        try {
-            const result: DirectoryResult = await window.electronAPI.system.openDirectory();
-            if (result.path) {
-                updateDraft({ worktree: result.path });
-            }
-        } catch (error) {
-            console.error('Error selecting directory:', error);
-        }
-    };
-
     return (
         <div className="h-full flex flex-col bg-background">
-            <WorktreeBar path={currentDraft?.worktree || ''} onSelect={handleSelectDirectory} />
+            {/* WorktreeBar removed - moved to TitleBar */}
             <Navbar chat={currentDraft} onTitleChange={handleTitleChange} />
             <Chat chat={currentDraft} onChatUpdate={handleChatUpdate} />
             <Footer />
