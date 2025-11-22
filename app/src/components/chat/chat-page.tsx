@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { WorktreeBar } from './worktree';
 import { Navbar } from './navbar';
 import { Chat } from './chat';
 import { Footer } from './footer';
@@ -10,12 +9,6 @@ interface ChatPageProps {
     chatId: string;
 }
 
-export interface DirectoryResult {
-    path: string;
-    files: string[];
-    error?: string;
-}
-
 const ChatPage = ({ chatId }: ChatPageProps) => {
     const { currentChat, loadChat, updateCurrentChat } = useChatStore((state) => state);
 
@@ -24,17 +17,6 @@ const ChatPage = ({ chatId }: ChatPageProps) => {
             loadChat(chatId);
         }
     }, [chatId, loadChat]);
-
-    const handleSelectDirectory = async (): Promise<void> => {
-        try {
-            const result: DirectoryResult = await window.electronAPI.system.openDirectory();
-            if (result.path && currentChat) {
-                await updateCurrentChat({ worktree: result.path });
-            }
-        } catch (error) {
-            console.error('Error selecting directory:', error);
-        }
-    };
 
     const handleChatUpdate = async (updates: UpdateChatInput) => {
         console.log(`UPDATES:`, updates);
@@ -47,7 +29,7 @@ const ChatPage = ({ chatId }: ChatPageProps) => {
 
     return (
         <div className="h-full flex flex-col bg-background">
-            <WorktreeBar path={currentChat?.worktree || ''} onSelect={handleSelectDirectory} />
+            {/* WorktreeBar removed - moved to TitleBar */}
             <Navbar chat={currentChat} onTitleChange={handleTitleChange}/>
             <Chat chat={currentChat} onChatUpdate={handleChatUpdate} />
             <Footer />
