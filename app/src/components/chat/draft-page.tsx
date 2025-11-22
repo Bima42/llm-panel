@@ -39,7 +39,6 @@ export const DraftPage = () => {
 
     return (
         <div className="h-full flex flex-col bg-background">
-            {/* WorktreeBar removed - moved to TitleBar */}
             <Navbar chat={currentDraft} onTitleChange={handleTitleChange} />
             <Chat chat={currentDraft} onChatUpdate={handleChatUpdate} />
             <Footer />
