@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { SimpleButton } from '@/components/ui/simple-button';
 import { Ban, Plus, List, Code, Settings, FlaskConical } from 'lucide-react';
-import { ChatHistoryDropdown } from '@/components/chat/chat-history-dropdown';
+import { ChatHistoryDropdown } from '@/components/history/chat-history-dropdown';
 import { Link } from '@tanstack/react-router';
 import { useChatStore } from '@/providers/store-provider';
 import { FileIgnoreDialog } from '@/components/dialog/dialog-file-ignore';
