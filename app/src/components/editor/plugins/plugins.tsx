@@ -8,6 +8,7 @@ import { useSharedHistoryContext } from '@/components/editor/providers/shared-hi
 import SlashCommand from '@/components/editor/plugins/slash-command/slash-command';
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
 import SyncSlashSectionsPlugin from '@/components/editor/plugins/sync-slash-sections-plugin/sync-slash-commands-plugin';
+import MessageBadgePlugin from '@/components/editor/plugins/message-badge-plugin/message-badge-plugin';
 
 function Placeholder() {
     return <div className="pointer-events-none absolute top-1 left-1 text-muted-foreground opacity-50"></div>;
@@ -31,7 +32,8 @@ export default function EditorPlugins() {
                 placeholder={<Placeholder />}
                 ErrorBoundary={LexicalErrorBoundary}
             />
-            <AutoFocusPlugin defaultSelection={'rootStart'} />
+            <AutoFocusPlugin defaultSelection={'rootEnd'} />
+            <MessageBadgePlugin />
             <SyncSlashSectionsPlugin />
             <ClearEditorPlugin />
             <HistoryPlugin externalHistoryState={historyState} />

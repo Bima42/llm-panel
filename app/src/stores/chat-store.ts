@@ -1,6 +1,7 @@
 import { createStore } from 'zustand/vanilla';
 import { Chat, DraftChat, CreateChatInput, UpdateChatInput } from '@/types/TChat';
 import { Model as OpenRouterModel } from '@openrouter/sdk/models';
+import { MessageMetadata } from '@/types/TMessage';
 
 const DEFAULT_MODEL_ID = 'anthropic/claude-3.5-sonnet';
 
@@ -52,6 +53,24 @@ const initialState = {
     modelsError: null
 };
 
+function generateFirstChatMessage(): MessageMetadata {
+    return {
+        id: {
+            replica_id: 0,
+            value: 0
+        },
+        start: 0,
+        metadata: {
+            role: 'user',
+            status: 'Done',
+            timestamp: {
+                replica_id: 0,
+                value: 0
+            }
+        }
+    };
+}
+
 export const chatStore = createStore<ChatStoreState>()((set, get) => ({
     ...initialState,
 
@@ -83,17 +102,7 @@ export const chatStore = createStore<ChatStoreState>()((set, get) => ({
             model: DEFAULT_MODEL_ID,
             fileExclusions: defaultExclusions,
             text: '',
-            messages: [
-                {
-                    id: { replica_id: 0, value: 0 },
-                    start: 0,
-                    metadata: {
-                        role: 'user',
-                        status: 'Done',
-                        timestamp: { replica_id: 0, value: 0 }
-                    }
-                }
-            ],
+            messages: [generateFirstChatMessage()],
             slash_command_output_sections: []
         };
 
@@ -166,6 +175,11 @@ export const chatStore = createStore<ChatStoreState>()((set, get) => ({
     updateCurrentChat: async (updates: UpdateChatInput) => {
         const currentChat = get().currentChat;
         if (!currentChat) return;
+
+        // Check if the updates erase the first item in messages array. If so, prevent it.
+        if (updates.messages && updates.messages.length === 0) {
+            updates.messages.push(generateFirstChatMessage());
+        }
 
         const updatedLocal = { ...currentChat, ...updates, updatedAt: Date.now() };
         set((state) => ({
