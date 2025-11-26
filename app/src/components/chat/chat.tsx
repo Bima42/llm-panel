@@ -80,7 +80,7 @@ export const Chat = ({ chat, onChatUpdate }: ChatProps) => {
     }
 
     return (
-        <div className="flex-1 bg-chat-background overflow-hidden flex flex-col pl-3.5 pt-2">
+        <div className="flex-1 bg-chat-background overflow-y-auto overflow-w-hidden flex flex-col pl-3.5 pt-2">
             <div className="flex-1 relative">
                 <Editor
                     key={`${'id' in chat ? chat.id : 'draft'}`}
