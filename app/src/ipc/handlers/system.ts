@@ -114,28 +114,35 @@ export async function readFileContent(filePath: string): Promise<FileContent> {
 /**
  * Recursively reads a directory and returns a tree structure.
  * @param folderPath - The absolute path to the directory to read.
+ * @param fileExclusions - An array of file or folder names to exclude.
  */
 export async function readFileTree(folderPath: string, fileExclusions: string[] = []): Promise<FileTreeItem[]> {
     try {
         const dirents = await fs.readdir(folderPath, { withFileTypes: true });
 
-        // Filter without external libraries
         const filteredDirents = dirents.filter((dirent) => {
             const name = dirent.name;
+            const isDirectory = dirent.isDirectory();
 
-            // 1. Check for Exact Match (e.g., "node_modules", ".git")
-            if (fileExclusions.includes(name)) {
-                return false;
-            }
-
-            // 2. Check for Extensions (e.g., ".log", ".tmp")
-            // We check if any exclusion starts with '.' and if the file ends with it
-            const isExtensionExcluded = fileExclusions.some(
-                (exclusion) => exclusion.startsWith('.') && name.endsWith(exclusion)
-            );
-
-            if (isExtensionExcluded) {
-                return false;
+            for (const exclusion of fileExclusions) {
+                // 1. Folder exclusion with trailing slash (e.g., "node_modules/", ".git/")
+                if (exclusion.endsWith('/')) {
+                    const folderName = exclusion.slice(0, -1);
+                    if (isDirectory && name === folderName) {
+                        return false;
+                    }
+                }
+                // 2. Glob extension pattern (e.g., "*.log", "*.sql")
+                else if (exclusion.startsWith('*.')) {
+                    const ext = exclusion.slice(1); // ".log"
+                    if (name.endsWith(ext)) {
+                        return false;
+                    }
+                }
+                // 3. Exact match (e.g., ".gitignore", "Thumbs.db")
+                else if (name === exclusion) {
+                    return false;
+                }
             }
 
             return true;
@@ -162,9 +169,7 @@ export async function readFileTree(folderPath: string, fileExclusions: string[] 
         );
 
         return items.sort((a, b) => {
-            if (a.type === b.type) {
-                return a.name.localeCompare(b.name);
-            }
+            if (a.type === b.type) return a.name.localeCompare(b.name);
             return a.type === 'folder' ? -1 : 1;
         });
     } catch (error) {

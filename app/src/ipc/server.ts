@@ -22,8 +22,7 @@ export function registerIPC(): void {
     ipcMain.handle('sys:openDirectory', () => system.openDirectory());
     ipcMain.handle('sys:theme:get', () => system.getInitialSystemTheme());
     ipcMain.handle('file:read', (_, filePath) => readFileContent(filePath));
-    ipcMain.handle('file:readTree', (_, folderPath) => readFileTree(folderPath));
-
+    ipcMain.handle('file:readTree', (_, folderPath, fileExclusions) => readFileTree(folderPath, fileExclusions));
     // ==========================================================================
     // DATABASE HANDLERS
     // ==========================================================================

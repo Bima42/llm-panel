@@ -46,7 +46,7 @@ function getBaseOptions() {
 }
 
 export default function SlashCommand(): React.JSX.Element {
-    const { worktree } = useChatEditor();
+    const { chat, worktree } = useChatEditor();
     const [editor] = useLexicalComposerContext();
     const [queryString, setQueryString] = useState<string | null>(null);
     const [showFilePicker, setShowFilePicker] = useState(false);
@@ -79,7 +79,7 @@ export default function SlashCommand(): React.JSX.Element {
                 }
 
                 nodeToRemove?.remove();
-                window.electronAPI.system.readFileTree(worktree).then((tree) => {
+                window.electronAPI.system.readFileTree(worktree, chat.fileExclusions).then((tree) => {
                     setFileTree(tree);
                     setShowFilePicker(true);
                 });

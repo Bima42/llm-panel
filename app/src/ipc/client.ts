@@ -13,7 +13,8 @@ export function exposeIPC(): void {
                 return () => ipcRenderer.removeListener('sys:theme:updated', handler);
             },
             readFileContent: (filePath: string) => ipcRenderer.invoke('file:read', filePath),
-            readFileTree: (folderPath: string) => ipcRenderer.invoke('file:readTree', folderPath)
+            readFileTree: (folderPath: string, fileExclusions?: string[]) =>
+                ipcRenderer.invoke('file:readTree', folderPath, fileExclusions)
         },
 
         // --- DATABASE ---
