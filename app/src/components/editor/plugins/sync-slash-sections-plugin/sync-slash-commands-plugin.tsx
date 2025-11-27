@@ -8,6 +8,15 @@ import { $isMessageBadgeNode } from '@/components/editor/nodes/message-badge-nod
 import { SlashCommandOutputSection } from '@/types/TSlashCommand';
 import { MessageMetadata } from '@/types/TMessage';
 
+// Parse "0-1" -> { replica_id: 0, value: 1 }
+function parseMessageId(msgId: string): { replica_id: number; value: number } {
+    const parts = msgId.split('-');
+    return {
+        replica_id: parseInt(parts[0], 10) || 0,
+        value: parseInt(parts[1], 10) || 0
+    };
+}
+
 // Helper to process a FileContentNode and return its text + section metadata
 function processFileNode(
     node: LexicalNode,
@@ -19,7 +28,6 @@ function processFileNode(
     const start = runningOffset;
     const end = runningOffset + nodeText.length;
 
-    // Parse metadata from text - first line: ```extension filePath
     const firstLine = nodeText.split('\n')[0];
     const match = firstLine.match(/^```(\S+)\s+(.+)$/);
 
@@ -51,7 +59,13 @@ export default function SyncSlashSectionsPlugin() {
     const lastSyncedText = useRef<string | null>(null);
 
     useEffect(() => {
-        return editor.registerUpdateListener(({ editorState }) => {
+        return editor.registerUpdateListener(({ editorState, tags }) => {
+            // Skip sync during streaming for better performance
+            // The final state will sync after streaming ends
+            if (tags.has('streaming')) {
+                return;
+            }
+
             editorState.read(() => {
                 const root = $getRoot();
                 const children = root.getChildren();
@@ -68,12 +82,10 @@ export default function SyncSlashSectionsPlugin() {
 
                 for (const node of children) {
                     if ($isFolderContentNode(node)) {
-                        // Process FolderContentNode
                         const folderStart = runningOffset;
                         const folderChildren = node.getChildren();
                         let folderText = '';
 
-                        // Process each file inside the folder
                         for (const childNode of folderChildren) {
                             if ($isFileContentNode(childNode)) {
                                 const fileResult = processFileNode(childNode, runningOffset);
@@ -82,7 +94,6 @@ export default function SyncSlashSectionsPlugin() {
                                     newSections.push(fileResult.section);
                                     runningOffset = fileResult.newOffset;
 
-                                    // Add newline between files in folder
                                     if (childNode !== folderChildren[folderChildren.length - 1]) {
                                         folderText += '\n';
                                         runningOffset += 1;
@@ -93,7 +104,6 @@ export default function SyncSlashSectionsPlugin() {
 
                         const folderEnd = runningOffset;
 
-                        // Add the folder section (wrapping all files)
                         newSections.unshift({
                             range: { start: folderStart, end: folderEnd },
                             icon: 'folder',
@@ -111,7 +121,6 @@ export default function SyncSlashSectionsPlugin() {
                             runningOffset += 1;
                         }
                     } else if ($isFileContentNode(node)) {
-                        // Standalone FileContentNode (not in folder)
                         const fileResult = processFileNode(node, runningOffset);
                         if (fileResult) {
                             newText += fileResult.text;
@@ -128,10 +137,26 @@ export default function SyncSlashSectionsPlugin() {
                         const originalMsg = messageMap.get(msgId);
 
                         if (originalMsg) {
+                            // Existing message: update position
                             updatedMessages.push({
                                 ...originalMsg,
                                 start: runningOffset,
                                 end: runningOffset
+                            });
+                        } else {
+                            // NEW: Badge not in messages array - create metadata
+                            const parsedId = parseMessageId(msgId);
+                            updatedMessages.push({
+                                id: parsedId,
+                                start: runningOffset,
+                                metadata: {
+                                    role: node.__role,
+                                    status: 'Done',
+                                    timestamp: {
+                                        replica_id: 0,
+                                        value: Date.now()
+                                    }
+                                }
                             });
                         }
                     } else {
@@ -146,16 +171,16 @@ export default function SyncSlashSectionsPlugin() {
                     }
                 }
 
-                // Sort sections by start position for consistent ordering
                 newSections.sort((a, b) => a.range.start - b.range.start);
 
-                // 1. Update Text
+                // Sort messages by their position to maintain order
+                updatedMessages.sort((a, b) => a.start - b.start);
+
                 if (newText !== lastSyncedText.current) {
                     lastSyncedText.current = newText;
                     onChatUpdate(newText);
                 }
 
-                // 2. Update Sections
                 if (
                     newSections.length !== slashCommandSections.length ||
                     JSON.stringify(newSections) !== JSON.stringify(slashCommandSections)
@@ -163,10 +188,12 @@ export default function SyncSlashSectionsPlugin() {
                     onSlashCommandSectionsChange(newSections);
                 }
 
-                // 3. Update Messages
                 const messagesChanged =
                     updatedMessages.length !== messages.length ||
-                    updatedMessages.some((m, i) => m.start !== messages[i].start);
+                    updatedMessages.some((m, i) => {
+                        const orig = messages[i];
+                        return !orig || m.start !== orig.start || m.id.value !== orig.id.value;
+                    });
 
                 if (messagesChanged) {
                     onMessagesChange(updatedMessages);

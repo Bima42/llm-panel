@@ -30,7 +30,7 @@ export class MessageBadgeNode extends DecoratorNode<ReactNode> {
 
     createDOM(): HTMLElement {
         const div = document.createElement('div');
-        div.className = 'message-badge-container mb-2';
+        div.className = 'message-badge-container mb-2 mt-2';
         return div;
     }
 
@@ -54,8 +54,8 @@ export class MessageBadgeNode extends DecoratorNode<ReactNode> {
     decorate(): ReactNode {
         const className =
             this.__role === 'user'
-                ? 'rounded-sm text-xs bg-neutral-50 px-1 font-mono text-neutral-500 border-none'
-                : 'rounded-sm text-xs bg-neutral-50 px-1 font-mono text-blue-600 dark:text-blue-400 border-none';
+                ? 'rounded-sm text-xs bg-neutral-100 px-1 font-mono text-neutral-500 border-none'
+                : 'rounded-sm text-xs bg-neutral-100 px-1 font-mono text-blue-600 dark:text-blue-400 border-none';
 
         const roleLabel = this.__role === 'user' ? 'You' : 'Agent';
         return (

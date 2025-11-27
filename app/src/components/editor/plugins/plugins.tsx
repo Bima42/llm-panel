@@ -9,6 +9,8 @@ import SlashCommand from '@/components/editor/plugins/slash-command/slash-comman
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
 import SyncSlashSectionsPlugin from '@/components/editor/plugins/sync-slash-sections-plugin/sync-slash-commands-plugin';
 import MessageBadgePlugin from '@/components/editor/plugins/message-badge-plugin/message-badge-plugin';
+import SendCommandPlugin from '@/components/editor/plugins/send-command-plugin/send-command-plugin';
+import StreamingPlugin from '@/components/editor/plugins/streaming-plugin/streaming-plugin';
 
 function Placeholder() {
     return <div className="pointer-events-none absolute top-1 left-1 text-muted-foreground opacity-50"></div>;
@@ -35,6 +37,8 @@ export default function EditorPlugins() {
             <AutoFocusPlugin defaultSelection={'rootEnd'} />
             <MessageBadgePlugin />
             <SyncSlashSectionsPlugin />
+            <SendCommandPlugin />
+            <StreamingPlugin />
             <ClearEditorPlugin />
             <HistoryPlugin externalHistoryState={historyState} />
             <TabIndentationPlugin />

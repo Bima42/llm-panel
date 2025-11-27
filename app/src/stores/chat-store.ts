@@ -2,6 +2,7 @@ import { createStore } from 'zustand/vanilla';
 import { Chat, DraftChat, CreateChatInput, UpdateChatInput } from '@/types/TChat';
 import { Model as OpenRouterModel } from '@openrouter/sdk/models';
 import { MessageMetadata } from '@/types/TMessage';
+import { exportChatToString } from '@/lib/chat-helpers';
 
 const DEFAULT_MODEL_ID = 'anthropic/claude-3.5-sonnet';
 
@@ -241,7 +242,9 @@ export const chatStore = createStore<ChatStoreState>()((set, get) => ({
 
     getText: () => {
         const { currentDraft, currentChat } = get();
-        return currentDraft?.text || currentChat?.text || '';
+        const text = currentDraft?.text || currentChat?.text || '';
+        const messages = currentDraft?.messages || currentChat?.messages || [];
+        return exportChatToString(text, messages);
     },
 
     fetchModels: async () => {

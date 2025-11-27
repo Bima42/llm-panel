@@ -1,7 +1,7 @@
 import type { EditorThemeClasses } from 'lexical';
 
 const editorTheme: EditorThemeClasses = {
-    paragraph: 'text-zinc-700 dark:text-zinc-100',
+    paragraph: 'text-zinc-700 dark:text-zinc-100 mb-1',
     link: `font-medium text-primary underline underline-offset-4 hover:text-blue`,
     hr: 'w-full h-1 border-input',
     text: {
