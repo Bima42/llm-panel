@@ -1,42 +1,36 @@
-import { Chat } from '@/types/TChat';
 import { MessageMetadata } from '@/types/TMessage';
 
 /**
- * Parse chat.text into individual message segments.
- * Returns { role, content, metadata } per message.
+ * Merges the raw chat text with message metadata to create a
+ * LLM-ready transcript with Role headers.
  */
-export function parseMessages(chat: Chat): Array<{
-    role: 'user' | 'assistant';
-    content: string;
-    metadata: MessageMetadata;
-}> {
-    const segments = [];
-    const sortedMessages = [...chat.messages].sort((a, b) => a.start - b.start);
+export function exportChatToString(text: string, messages: MessageMetadata[]): string {
+    if (!text) return '';
+    if (!messages || messages.length === 0) return text;
 
-    for (let i = 0; i < sortedMessages.length; i++) {
-        const msg = sortedMessages[i];
-        const nextStart = sortedMessages[i + 1]?.start ?? chat.text.length;
-        const content = chat.text.slice(msg.start, nextStart);
+    const sortedMessages = [...messages].sort((a, b) => a.start - b.start);
 
-        segments.push({
-            role: msg.metadata.role,
-            content,
-            metadata: msg
-        });
+    let result = '';
+    let currentOffset = 0;
+
+    sortedMessages.forEach((msg) => {
+        // Handles orphan text at start, or text between messages
+        if (msg.start > currentOffset) {
+            result += text.slice(currentOffset, msg.start);
+        }
+
+        const roleLabel = msg.metadata.role.toUpperCase();
+
+        const separator = msg.start === 0 ? `${roleLabel}\n\n` : `\n\n${roleLabel}\n\n`;
+
+        result += separator;
+
+        currentOffset = msg.start;
+    });
+
+    if (currentOffset < text.length) {
+        result += text.slice(currentOffset);
     }
 
-    return segments;
-}
-
-/**
- * Replace the entire text content (when user edits freely).
- * Keeps existing message metadata; you may need to recalculate offsets
- * if messages shift. For now, we assume you only append.
- */
-export function updateChatText(chat: Chat, newText: string): Chat {
-    return {
-        ...chat,
-        text: newText,
-        updatedAt: Date.now()
-    };
+    return result;
 }
