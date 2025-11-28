@@ -1,17 +1,18 @@
 import { DecoratorNode, NodeKey, LexicalNode, SerializedLexicalNode, Spread } from 'lexical';
 import { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
+import { MessageRole } from '@/types/TMessage';
 
 export type SerializedMessageBadgeNode = Spread<
     {
-        role: 'user' | 'assistant';
+        role: MessageRole;
         messageId: string;
     },
     SerializedLexicalNode
 >;
 
 export class MessageBadgeNode extends DecoratorNode<ReactNode> {
-    __role: 'user' | 'assistant';
+    __role: MessageRole;
     __messageId: string;
 
     static getType(): string {
@@ -22,7 +23,7 @@ export class MessageBadgeNode extends DecoratorNode<ReactNode> {
         return new MessageBadgeNode(node.__role, node.__messageId, node.__key);
     }
 
-    constructor(role: 'user' | 'assistant', messageId: string, key?: NodeKey) {
+    constructor(role: MessageRole, messageId: string, key?: NodeKey) {
         super(key);
         this.__role = role;
         this.__messageId = messageId;
@@ -70,7 +71,7 @@ export class MessageBadgeNode extends DecoratorNode<ReactNode> {
     }
 }
 
-export function $createMessageBadgeNode(role: 'user' | 'assistant', messageId: string): MessageBadgeNode {
+export function $createMessageBadgeNode(role: MessageRole, messageId: string): MessageBadgeNode {
     return new MessageBadgeNode(role, messageId);
 }
 
