@@ -90,3 +90,7 @@
     --chat-background: 39 39 40;
   }
 }
+
+.file-content-node.is-collapsed > :nth-child(n+3) {
+    display: none !important;
+}

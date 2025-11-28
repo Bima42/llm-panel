@@ -2,6 +2,36 @@ import { DecoratorNode, NodeKey, LexicalNode, SerializedLexicalNode, Spread } fr
 import { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { MessageRole } from '@/types/TMessage';
+import { useAgentStore } from '@/providers/store-provider';
+import { Loader2 } from 'lucide-react';
+
+const MessageBadgeComponent = ({ role }: { role: MessageRole }) => {
+    const isStreaming = useAgentStore((state) => state.isStreaming);
+
+    const showSpinner = isStreaming && role === 'assistant';
+
+    const className =
+        role === 'user'
+            ? 'rounded-sm text-xs bg-neutral-100 px-1 font-mono text-neutral-500 border-none'
+            : 'rounded-sm text-xs bg-neutral-100 px-1 font-mono text-blue-600 dark:text-blue-400 border-none';
+
+    const roleLabel = role === 'user' ? 'You' : 'Agent';
+
+    return (
+        <div className="flex items-center gap-2">
+            <Badge variant="outline" className={className}>
+                {showSpinner && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
+                {roleLabel}
+            </Badge>
+
+            {showSpinner && (
+                <span className="text-[10px] text-neutral-400 animate-pulse">
+                    Press <kbd className="font-sans border rounded px-1">Esc</kbd> to cancel
+                </span>
+            )}
+        </div>
+    );
+};
 
 export type SerializedMessageBadgeNode = Spread<
     {
@@ -31,7 +61,7 @@ export class MessageBadgeNode extends DecoratorNode<ReactNode> {
 
     createDOM(): HTMLElement {
         const div = document.createElement('div');
-        div.className = 'message-badge-container mb-2 mt-2';
+        div.className = 'message-badge-container mb-2 mt-2 select-none';
         return div;
     }
 
@@ -53,17 +83,7 @@ export class MessageBadgeNode extends DecoratorNode<ReactNode> {
     }
 
     decorate(): ReactNode {
-        const className =
-            this.__role === 'user'
-                ? 'rounded-sm text-xs bg-neutral-100 px-1 font-mono text-neutral-500 border-none'
-                : 'rounded-sm text-xs bg-neutral-100 px-1 font-mono text-blue-600 dark:text-blue-400 border-none';
-
-        const roleLabel = this.__role === 'user' ? 'You' : 'Agent';
-        return (
-            <Badge variant="outline" className={className}>
-                {roleLabel}
-            </Badge>
-        );
+        return <MessageBadgeComponent role={this.__role} />;
     }
 
     getTextContent(): string {
