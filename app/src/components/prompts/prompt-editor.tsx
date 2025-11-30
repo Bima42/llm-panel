@@ -1,7 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Prompt } from '@/types/TPrompt';
 import { Trash2 } from 'lucide-react';
 import { SimpleButton } from '../ui/simple-button';
+import { EditableText } from '../ui/editable-text';
+import { ScrollArea } from '../ui/scroll-area';
 
 interface PromptEditorProps {
   prompt: Prompt | null;
@@ -12,6 +14,7 @@ interface PromptEditorProps {
 export function PromptEditor({ prompt, onUpdate, onDelete }: PromptEditorProps) {
   const [name, setName] = useState('');
   const [content, setContent] = useState('');
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Update local state when the selected prompt from props changes
   useEffect(() => {
@@ -23,6 +26,17 @@ export function PromptEditor({ prompt, onUpdate, onDelete }: PromptEditorProps) 
       setContent('');
     }
   }, [prompt]);
+
+  // Auto-resize textarea based on content
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (textarea) {
+      // Reset height to auto to get the correct scrollHeight
+      textarea.style.height = 'auto';
+      // Set height to scrollHeight to fit content
+      textarea.style.height = `${textarea.scrollHeight}px`;
+    }
+  }, [content]);
   
   // Auto-save logic using a simple useEffect with a timeout
   useEffect(() => {
@@ -37,12 +51,11 @@ export function PromptEditor({ prompt, onUpdate, onDelete }: PromptEditorProps) 
     };
   }, [name, content, prompt, onUpdate]);
 
-
   if (!prompt) {
     return (
-      <main className="flex-1 flex items-center justify-center bg-background">
+      <main className="flex-1 flex items-center justify-center bg-chat-background">
         <div className="text-center">
-          <p className="text-sm text-muted-foreground">Select a prompt to start editing</p>
+          <p className="text-xs text-muted-foreground">Select a prompt to start editing</p>
           <p className="text-xs text-muted-foreground">or create a new one from the sidebar.</p>
         </div>
       </main>
@@ -50,19 +63,15 @@ export function PromptEditor({ prompt, onUpdate, onDelete }: PromptEditorProps) 
   }
 
   return (
-    <main className="flex-1 flex flex-col p-4 bg-background">
-      {/* Header with Title and Controls */}
-      <header className="flex items-center justify-between mb-4">
-        {/* Editable Name */}
-        <input
-          type="text"
+    <main className="flex-1 flex flex-col bg-chat-background">
+      <header className="flex items-center justify-between px-3 py-2">
+        <EditableText
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={setName}
           placeholder="Untitled Prompt"
-          className="flex-grow text-lg font-semibold text-foreground bg-transparent border-none outline-none placeholder:text-muted-foreground hover:bg-accent px-2 py-1 rounded transition-colors"
+          className="flex-grow text-sm font-medium"
         />
-        {/* Top right controls: Tokens and Delete button */}
-        <div className="flex-shrink-0 flex items-center gap-4 ml-4">
+        <div className="flex-shrink-0 flex items-center gap-2 ml-3">
           <span className="text-xs text-muted-foreground">
             458 tokens
           </span>
@@ -70,22 +79,25 @@ export function PromptEditor({ prompt, onUpdate, onDelete }: PromptEditorProps) 
             icon={Trash2}
             onClick={() => onDelete(prompt)}
             label="Delete prompt"
-            hoverClassName="hover:bg-red-50"
-            className="group"
+            className="group text-secondary-foreground hover:bg-secondary-hover"
             iconClassName="text-muted-foreground group-hover:text-destructive"
-            size="md"
+            size="sm"
           />
         </div>
       </header>
       
-      {/* Text Area */}
-      <div className="flex-grow flex">
-        <textarea
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
-          placeholder="Enter your prompt instructions here..."
-          className="w-full h-full resize-none border-none outline-none focus:ring-0 p-2 text-sm leading-6 bg-transparent"
-        />
+      <div className="flex-1 min-h-0 overflow-hidden">
+        <ScrollArea className="h-full">
+          <div className="px-3 pt-2 pb-4">
+            <textarea
+              ref={textareaRef}
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              placeholder="Enter your prompt instructions here..."
+              className="w-full min-h-[200px] resize-none overflow-hidden border-none outline-none focus:ring-0 text-xs leading-5 bg-transparent"
+            />
+          </div>
+        </ScrollArea>
       </div>
     </main>
   );

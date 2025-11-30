@@ -6,6 +6,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { useChatStore } from '@/providers/store-provider';
 import { Model as OpenRouterModel } from '@openrouter/sdk/models';
 
@@ -160,7 +161,7 @@ export const ModelSelectorDropdown = ({ children, disabled }: ModelSelectorDropd
           setSearchTerm={setSearchTerm}
           onKeyDown={handleInputKeyDown}
         />
-        <div className="max-h-[400px] overflow-y-auto">
+        <ScrollArea className="h-[400px]">
           <ModelList
             isLoading={isLoadingModels}
             error={modelsError}
@@ -168,7 +169,7 @@ export const ModelSelectorDropdown = ({ children, disabled }: ModelSelectorDropd
             selectedModelId={activeModel?.id}
             onSelectModel={handleSelectModel}
           />
-        </div>
+        </ScrollArea>
       </DropdownMenuContent>
     </DropdownMenu>
   );

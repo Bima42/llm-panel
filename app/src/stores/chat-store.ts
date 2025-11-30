@@ -248,8 +248,8 @@ export const chatStore = createStore<ChatStoreState>()((set, get) => ({
     },
 
     fetchModels: async () => {
-        if (get().models.length > 0 && !get().modelsError) return;
-
+        if (get().models.length > 0 || get().isLoadingModels) return;
+    
         set({ isLoadingModels: true, modelsError: null });
         try {
             const models = await window.electronAPI.agent.getModels();

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { SimpleButton } from '@/components/ui/simple-button';
-import { Ban, Plus, List, Code, Settings, FlaskConical } from 'lucide-react';
+import { EditableText } from '@/components/ui/editable-text';
+import { Ban, Plus, List, Code, Settings } from 'lucide-react';
 import { ChatHistoryDropdown } from '@/components/history/chat-history-dropdown';
 import { Link } from '@tanstack/react-router';
 import { useChatStore } from '@/providers/store-provider';
@@ -10,7 +11,7 @@ import { BaseChat } from '@/types/TChat';
 export const ChatHistoryButton = () => {
   return (
     <ChatHistoryDropdown>
-      <SimpleButton icon={List} size="md" label="Chat history" />
+      <SimpleButton icon={List} size="sm" label="Chat history" />
     </ChatHistoryDropdown>
   );
 };
@@ -24,12 +25,10 @@ export const Navbar = ({ chat, onTitleChange }: NavbarProps) => {
   const { updateCurrentChat, updateDraft, currentDraft } = useChatStore((state) => state);
   const [isIgnoreDialogOpen, setIsIgnoreDialogOpen] = useState(false);
   const [localTitle, setLocalTitle] = useState('');
-  
-  // useLocation retiré
 
   useEffect(() => {
     if (chat) {
-        setLocalTitle(chat.name);
+      setLocalTitle(chat.name);
     }
   }, [chat?.name]);
 
@@ -37,49 +36,39 @@ export const Navbar = ({ chat, onTitleChange }: NavbarProps) => {
     if (!chat) return;
     
     if (currentDraft) {
-        updateDraft({ fileExclusions: newPatterns });
+      updateDraft({ fileExclusions: newPatterns });
     } else {
-        await updateCurrentChat({ fileExclusions: newPatterns });
+      await updateCurrentChat({ fileExclusions: newPatterns });
     }
   };
 
-  const handleTitleBlur = () => {
+  const handleTitleCommit = () => {
     if (chat && localTitle.trim() !== chat.name) {
-        const newName = localTitle.trim() || 'Untitled Chat';
-        onTitleChange(newName);
+      const newName = localTitle.trim() || 'Untitled Chat';
+      onTitleChange(newName);
     }
-  };
-
-  const handleTitleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (e.key === 'Enter') {
-          e.currentTarget.blur();
-      }
   };
 
   return (
     <div className="w-full flex flex-col">
-      {/* --- DEBUG BAR SUPPRIMÉE --- */}
-
-      <div className="bg-background border-b border-border pl-1 pr-4 py-1.5">
+      <div className="bg-background border-b border-border pl-1 pr-2 py-1">
         <div className="flex items-center justify-between">
           {/* Left: Chat title (Editable) */}
-          <input
-            type="text"
+          <EditableText
             value={localTitle}
-            onChange={(e) => setLocalTitle(e.target.value)}
-            onBlur={handleTitleBlur}
-            onKeyDown={handleTitleKeyDown}
+            onChange={setLocalTitle}
+            onCommit={handleTitleCommit}
             placeholder="Untitled chat"
-            className="text-sm font-medium text-foreground bg-transparent border border-transparent focus:border-border outline-none placeholder:text-muted-foreground hover:bg-accent px-2 py-0.5 rounded transition-all cursor-text w-64"
+            className="text-xs font-medium w-56"
           />
 
           {/* Right: Action buttons */}
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-0.5">
             <SimpleButton
               icon={Ban}
               label="File ignore"
               className="text-secondary-foreground hover:bg-secondary-hover"
-              size="md"
+              size="sm"
               onClick={() => setIsIgnoreDialogOpen(true)}
             />
 
@@ -88,7 +77,7 @@ export const Navbar = ({ chat, onTitleChange }: NavbarProps) => {
                 icon={Plus}
                 label="New chat"
                 className="text-secondary-foreground hover:bg-secondary-hover"
-                size="md"
+                size="sm"
               />
             </Link>
 
@@ -99,17 +88,7 @@ export const Navbar = ({ chat, onTitleChange }: NavbarProps) => {
                 icon={Code}
                 label="Prompts library"
                 className="text-secondary-foreground hover:bg-secondary-hover"
-                size="md"
-                onClick={() => console.log('Prompts library')}
-              />
-            </Link>
-
-            <Link to="/test">
-              <SimpleButton
-                icon={FlaskConical}
-                label="Test Agent"
-                className="text-secondary-foreground hover:bg-secondary-hover"
-                size="md"
+                size="sm"
               />
             </Link>
 
@@ -118,7 +97,7 @@ export const Navbar = ({ chat, onTitleChange }: NavbarProps) => {
                 icon={Settings}
                 label="Settings"
                 className="text-secondary-foreground hover:bg-secondary-hover"
-                size="md"
+                size="sm"
               />
             </Link>
           </div>

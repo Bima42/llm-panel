@@ -3,6 +3,7 @@ import Editor from '@/components/editor';
 import { useCallback, useRef, useEffect } from 'react';
 import { SlashCommandOutputSection } from '@/types/TSlashCommand';
 import { MessageMetadata } from '@/types/TMessage';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 interface ChatProps {
     chat: BaseChat | TChat | null;
@@ -80,16 +81,18 @@ export const Chat = ({ chat, onChatUpdate }: ChatProps) => {
     }
 
     return (
-        <div className="flex-1 bg-chat-background overflow-y-auto overflow-w-hidden flex flex-col pl-3.5 pt-2">
-            <div className="flex-1 relative">
-                <Editor
-                    key={`${'id' in chat ? chat.id : 'draft'}`}
-                    chat={chat}
-                    onChange={handleEditorChange}
-                    onSlashCommandSectionsChange={handleSlashCommandSectionsChange}
-                    onMessagesChange={handleMessagesChange}
-                />
-            </div>
+        <div className="flex-1 min-h-0 overflow-hidden bg-chat-background">
+            <ScrollArea className="h-full">
+                <div className="pl-3.5 pt-2">
+                    <Editor
+                        key={`${'id' in chat ? chat.id : 'draft'}`}
+                        chat={chat}
+                        onChange={handleEditorChange}
+                        onSlashCommandSectionsChange={handleSlashCommandSectionsChange}
+                        onMessagesChange={handleMessagesChange}
+                    />
+                </div>
+            </ScrollArea>
         </div>
     );
 };
