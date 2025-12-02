@@ -1,4 +1,4 @@
-import { ComponentPickerOption } from '@/components/editor/plugins/slash-command/slash-command';
+import { ComponentPickerOption } from '@/components/editor/plugins/slash-command-plugin/slash-command-plugin';
 import * as ReactDOM from 'react-dom';
 import { cn } from '@/lib/utils';
 import { SimpleButton } from '@/components/ui/simple-button';
@@ -81,7 +81,6 @@ function insertFileNode(
         endNode.append($createTextNode('```'));
         fileNode.append(endNode);
 
-        // Insert
         selection.insertNodes([fileNode, $createParagraphNode()]);
     });
 }

@@ -6,7 +6,9 @@ import {
     Spread,
     EditorConfig,
     DOMExportOutput,
-    LexicalEditor
+    LexicalEditor,
+    RangeSelection,
+    $createParagraphNode
 } from 'lexical';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { File as FileIcon, ChevronRight } from 'lucide-react';
@@ -172,6 +174,23 @@ export class FileContentNode extends ElementNode {
 
     isInline(): boolean {
         return false;
+    }
+
+    insertNewAfter(selection: RangeSelection, restoreSelection?: boolean): null | LexicalNode {
+        console.log('Inserting new after FileContentNode');
+        const lastChild = this.getLastDescendant();
+        const anchorNode = selection.anchor.getNode();
+
+        // Check if cursor is at the very end of the node's content
+        if (anchorNode === lastChild || anchorNode.getParent() === this) {
+            // If at the end or in end line, exit the block
+            const newParagraph = $createParagraphNode();
+            this.insertAfter(newParagraph);
+            return newParagraph;
+        }
+
+        // Otherwise, allow normal behavior (new line within content)
+        return super.insertNewAfter(selection, restoreSelection);
     }
 }
 

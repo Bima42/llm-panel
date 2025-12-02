@@ -82,7 +82,7 @@ This is the "Brain" of the editor. It runs on every keystroke/update.
     *   Can be collapsed (hides content, shows placeholder).
     *   In the raw text, this is represented as a Markdown code block: ` ```extension path ... content ... ``` `.
 
-### 3. Slash Command System (`plugins/slash-command/`)
+### 3. Slash Command System (`plugins/slash-command-plugin/`)
 *   **Trigger:** Typing `/`.
 *   **Menu:** Uses `LexicalTypeaheadMenuPlugin`.
 *   **Flow (e.g., `/file`):**

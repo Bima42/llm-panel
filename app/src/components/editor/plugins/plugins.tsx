@@ -5,7 +5,7 @@ import { AutoFocusPlugin } from '@lexical/react/LexicalAutoFocusPlugin';
 import { ClearEditorPlugin } from '@lexical/react/LexicalClearEditorPlugin';
 import { TabIndentationPlugin } from '@lexical/react/LexicalTabIndentationPlugin';
 import { useSharedHistoryContext } from '@/components/editor/providers/shared-history-content';
-import SlashCommand from '@/components/editor/plugins/slash-command/slash-command';
+import SlashCommandPlugin from '@/components/editor/plugins/slash-command-plugin/slash-command-plugin';
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
 import SyncSlashSectionsPlugin from '@/components/editor/plugins/sync-slash-sections-plugin/sync-slash-commands-plugin';
 import MessageBadgePlugin from '@/components/editor/plugins/message-badge-plugin/message-badge-plugin';
@@ -14,6 +14,7 @@ import ShortcutsPlugin from '@/components/editor/plugins/shortcuts-plugin/shortc
 import { MarkdownHighlightPlugin } from '@/components/editor/plugins/markdown-highlight-plugin/markdown-highlight-plugin';
 import { CodeHighlightPlugin } from '@/components/editor/plugins/markdown-highlight-plugin/code-highlight-plugin';
 import { CodeBlockFencePlugin } from '@/components/editor/plugins/markdown-highlight-plugin/code-block-fence-plugin';
+import FileNodeExitPlugin from '@/components/editor/plugins/file-node-exit-plugin/file-node-exit-plugin';
 
 function Placeholder() {
     return <div className="pointer-events-none absolute top-1 left-1 text-muted-foreground opacity-50"></div>;
@@ -38,18 +39,22 @@ export default function EditorPlugins() {
                 ErrorBoundary={LexicalErrorBoundary}
             />
 
+            {/* Lexical Plugins */}
+            <AutoFocusPlugin defaultSelection={'rootEnd'} />
+            <SyncSlashSectionsPlugin />
+            <ClearEditorPlugin />
+            <HistoryPlugin externalHistoryState={historyState} />
+            <TabIndentationPlugin />
+
+            {/* Custom Plugins */}
+            <FileNodeExitPlugin />
             <CodeBlockFencePlugin />
             <MarkdownHighlightPlugin />
             <CodeHighlightPlugin />
             <ShortcutsPlugin />
-            <AutoFocusPlugin defaultSelection={'rootEnd'} />
             <MessageBadgePlugin />
-            <SyncSlashSectionsPlugin />
             <StreamingPlugin />
-            <ClearEditorPlugin />
-            <HistoryPlugin externalHistoryState={historyState} />
-            <TabIndentationPlugin />
-            <SlashCommand />
+            <SlashCommandPlugin />
         </>
     );
 }

@@ -2,7 +2,7 @@ import { BrowserWindow, dialog, nativeTheme } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { DirectoryResult } from '../types';
-import { FileContent, FileTreeItem } from '@/components/editor/plugins/slash-command/options/file-command';
+import { FileContent, FileTreeItem } from '@/components/editor/plugins/slash-command-plugin/options/file-command';
 
 // Declarations for Vite-injected variables
 declare const MAIN_WINDOW_VITE_DEV_SERVER_URL: string;

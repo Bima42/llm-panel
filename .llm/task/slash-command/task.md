@@ -12,7 +12,7 @@ L'application est un **LLM Panel** construit avec Electron et React (Lexical). L
 
 ### Structure actuelle du Slash Command
 ```
-src/components/editor/plugins/slash-command/
+src/components/editor/plugins/slash-command-plugin/
 ├── slash-command.tsx          # Le plugin Lexical (Typeahead Menu)
 └── options/
     └── file-command.tsx       # La logique + UI de /file (Modal)

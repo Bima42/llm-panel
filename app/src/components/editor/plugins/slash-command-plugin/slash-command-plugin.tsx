@@ -14,7 +14,7 @@ import {
     FilePickerModal,
     FileTreeItem,
     slashFilePickerOption
-} from '@/components/editor/plugins/slash-command/options/file-command';
+} from '@/components/editor/plugins/slash-command-plugin/options/file-command';
 
 export class ComponentPickerOption extends MenuOption {
     title: string;
@@ -45,7 +45,7 @@ function getBaseOptions() {
     return [slashFilePickerOption()];
 }
 
-export default function SlashCommand(): React.JSX.Element {
+export default function SlashCommandPlugin(): React.JSX.Element {
     const { chat, worktree } = useChatEditor();
     const [editor] = useLexicalComposerContext();
     const [queryString, setQueryString] = useState<string | null>(null);
@@ -60,7 +60,7 @@ export default function SlashCommand(): React.JSX.Element {
 
         const regex = new RegExp(queryString, 'i');
         return baseOptions.filter(
-            (option) => regex.test(option.title) || option.keywords.some((keyword) => regex.test(keyword))
+            (option) => regex.test(option.title) || option.keywords.some((keyword: string) => regex.test(keyword))
         );
     }, [editor, queryString]);
 
