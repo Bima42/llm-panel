@@ -97,7 +97,11 @@ export async function readFileContent(filePath: string): Promise<FileContent> {
         const content = await fs.readFile(filePath, 'utf-8');
 
         const name = path.basename(filePath);
-        const extension = path.extname(filePath);
+
+        let extension = path.extname(filePath);
+        if (extension.startsWith('.')) {
+            extension = extension.slice(1);
+        }
 
         return {
             path: filePath,

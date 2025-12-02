@@ -9,7 +9,7 @@ import {
     LexicalEditor
 } from 'lexical';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Folder as FolderIcon } from 'lucide-react';
+import { ChevronRight, Folder as FolderIcon } from 'lucide-react';
 
 export type SerializedFolderContentNode = Spread<
     {
@@ -49,11 +49,16 @@ export class FolderContentNode extends ElementNode {
         toggleBtn.contentEditable = 'false';
         toggleBtn.className =
             'absolute -left-5 top-0.5 w-5 h-5 flex items-center justify-center cursor-pointer text-muted-foreground hover:text-foreground transition-colors select-none z-10';
-        toggleBtn.innerHTML = `
-        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="chevron-icon transition-transform duration-200">
-            <polyline points="6 9 12 15 18 9"></polyline>
-        </svg>
-    `;
+
+        const rotateClass = this.__collapsed ? '' : 'rotate-90';
+
+        toggleBtn.innerHTML = renderToStaticMarkup(
+            <ChevronRight
+                size={14}
+                className={`chevron-icon transition-transform duration-200 text-blue-500 ${rotateClass}`}
+            />
+        );
+
         toggleBtn.addEventListener('click', (e) => {
             e.preventDefault();
             editor.update(() => {
@@ -105,10 +110,12 @@ export class FolderContentNode extends ElementNode {
 
         if (isCollapsed) {
             dom.classList.add('is-collapsed');
-            chevron?.classList.add('-rotate-90');
+            chevron?.classList.remove('rotate-90');
+            chevron?.classList.add('text-blue-500');
         } else {
             dom.classList.remove('is-collapsed');
-            chevron?.classList.remove('-rotate-90');
+            chevron?.classList.add('rotate-90');
+            chevron?.classList.remove('text-blue-500');
         }
 
         // Hide/show file-content-node children

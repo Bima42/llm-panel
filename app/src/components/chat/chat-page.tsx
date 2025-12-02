@@ -19,7 +19,6 @@ const ChatPage = ({ chatId }: ChatPageProps) => {
     }, [chatId, loadChat]);
 
     const handleChatUpdate = async (updates: UpdateChatInput) => {
-        console.log(`UPDATES:`, updates);
         await updateCurrentChat(updates);
     };
 
@@ -29,7 +28,7 @@ const ChatPage = ({ chatId }: ChatPageProps) => {
 
     return (
         <div className="h-full flex flex-col bg-background">
-            <Navbar chat={currentChat} onTitleChange={handleTitleChange}/>
+            <Navbar chat={currentChat} onTitleChange={handleTitleChange} />
             <Chat chat={currentChat} onChatUpdate={handleChatUpdate} />
             <Footer />
         </div>

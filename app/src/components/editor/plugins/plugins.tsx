@@ -11,6 +11,9 @@ import SyncSlashSectionsPlugin from '@/components/editor/plugins/sync-slash-sect
 import MessageBadgePlugin from '@/components/editor/plugins/message-badge-plugin/message-badge-plugin';
 import StreamingPlugin from '@/components/editor/plugins/streaming-plugin/streaming-plugin';
 import ShortcutsPlugin from '@/components/editor/plugins/shortcuts-plugin/shortcuts-plugin';
+import { MarkdownHighlightPlugin } from '@/components/editor/plugins/markdown-highlight-plugin/markdown-highlight-plugin';
+import { CodeHighlightPlugin } from '@/components/editor/plugins/markdown-highlight-plugin/code-highlight-plugin';
+import { CodeBlockFencePlugin } from '@/components/editor/plugins/markdown-highlight-plugin/code-block-fence-plugin';
 
 function Placeholder() {
     return <div className="pointer-events-none absolute top-1 left-1 text-muted-foreground opacity-50"></div>;
@@ -35,6 +38,9 @@ export default function EditorPlugins() {
                 ErrorBoundary={LexicalErrorBoundary}
             />
 
+            <CodeBlockFencePlugin />
+            <MarkdownHighlightPlugin />
+            <CodeHighlightPlugin />
             <ShortcutsPlugin />
             <AutoFocusPlugin defaultSelection={'rootEnd'} />
             <MessageBadgePlugin />

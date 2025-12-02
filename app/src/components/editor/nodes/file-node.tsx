@@ -69,7 +69,10 @@ export class FileContentNode extends ElementNode {
         const rotateClass = this.__collapsed ? '' : 'rotate-90';
 
         toggleBtn.innerHTML = renderToStaticMarkup(
-            <ChevronRight size={14} className={`chevron-icon transition-transform duration-200 ${rotateClass}`} />
+            <ChevronRight
+                size={14}
+                className={`chevron-icon transition-transform duration-200 text-blue-500 ${rotateClass}`}
+            />
         );
 
         toggleBtn.addEventListener('click', (e) => {
@@ -114,6 +117,7 @@ export class FileContentNode extends ElementNode {
         if (isCollapsed) {
             dom.classList.add('is-collapsed');
             chevron?.classList.remove('rotate-90');
+            chevron?.classList.add('text-blue-500');
 
             if (placeholder) {
                 placeholder.classList.remove('hidden');
@@ -122,6 +126,7 @@ export class FileContentNode extends ElementNode {
         } else {
             dom.classList.remove('is-collapsed');
             chevron?.classList.add('rotate-90');
+            chevron?.classList.remove('text-blue-500');
 
             if (placeholder) {
                 placeholder.classList.add('hidden');
