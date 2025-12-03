@@ -14,6 +14,8 @@ export function exposeIPC(): void {
             },
             readFileContent: (filePath: string) => ipcRenderer.invoke('file:read', filePath),
             readFileTree: (folderPath: string, fileExclusions?: string[]) =>
+                ipcRenderer.invoke('file:readFileTree', folderPath, fileExclusions),
+            readTree: (folderPath: string, fileExclusions?: string[]) =>
                 ipcRenderer.invoke('file:readTree', folderPath, fileExclusions)
         },
 

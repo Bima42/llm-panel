@@ -1,8 +1,12 @@
+import { exec } from 'node:child_process';
+import { promisify } from 'node:util';
 import { BrowserWindow, dialog, nativeTheme } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { DirectoryResult } from '../types';
-import { FileContent, FileTreeItem } from '@/components/editor/plugins/slash-command-plugin/options/file-command';
+import { FileContent, FileTreeItem } from '@/editor/plugins/slash-command-plugin/options/file-option';
+
+const execAsync = promisify(exec);
 
 // Declarations for Vite-injected variables
 declare const MAIN_WINDOW_VITE_DEV_SERVER_URL: string;
@@ -180,4 +184,23 @@ export async function readFileTree(folderPath: string, fileExclusions: string[] 
         console.error(`Error reading directory tree at ${folderPath}:`, error);
         return [];
     }
+}
+
+/**
+ * Executes the `tree` command and returns raw output.
+ * @param folderPath - The absolute path to the directory.
+ * @param fileExclusions - Patterns to exclude (e.g., ['node_modules', '*.log', '.git']).
+ */
+export async function readTree(folderPath: string, fileExclusions: string[] = []): Promise<string> {
+    const args: string[] = [];
+
+    if (fileExclusions.length > 0) {
+        const pattern = fileExclusions.join('|');
+        args.push('-I', `'${pattern}'`);
+    }
+
+    const command = ['tree', ...args].join(' ');
+    const { stdout } = await execAsync(command, { cwd: folderPath });
+
+    return stdout;
 }

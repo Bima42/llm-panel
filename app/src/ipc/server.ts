@@ -2,7 +2,7 @@ import { ipcMain } from 'electron';
 import * as db from './handlers/database';
 import * as agent from './handlers/agent';
 import * as system from './handlers/system';
-import { readFileContent, readFileTree } from './handlers/system';
+import { readFileContent, readFileTree, readTree } from './handlers/system';
 
 // Event channel names used for streaming responses
 const AGENT_CHANNELS = {
@@ -22,7 +22,8 @@ export function registerIPC(): void {
     ipcMain.handle('sys:openDirectory', () => system.openDirectory());
     ipcMain.handle('sys:theme:get', () => system.getInitialSystemTheme());
     ipcMain.handle('file:read', (_, filePath) => readFileContent(filePath));
-    ipcMain.handle('file:readTree', (_, folderPath, fileExclusions) => readFileTree(folderPath, fileExclusions));
+    ipcMain.handle('file:readFileTree', (_, folderPath, fileExclusions) => readFileTree(folderPath, fileExclusions));
+    ipcMain.handle('file:readTree', (_, folderPath, fileExclusions) => readTree(folderPath, fileExclusions));
     // ==========================================================================
     // DATABASE HANDLERS
     // ==========================================================================

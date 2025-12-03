@@ -1,5 +1,5 @@
 import { BaseChat, Chat as TChat } from '@/types/TChat';
-import Editor from '@/components/editor';
+import Editor from '@/editor';
 import { useCallback, useRef, useEffect } from 'react';
 import { SlashCommandOutputSection } from '@/types/TSlashCommand';
 import { MessageMetadata } from '@/types/TMessage';
