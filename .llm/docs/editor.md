@@ -7,9 +7,9 @@ We are building a **custom AI Chat Interface** within a React/Electron applicati
 ### Core Philosophy: "Text is Truth"
 Unlike traditional rich-text editors that store complex JSON trees as the source of truth, this application treats **Plain Text** as the primary data source.
 - The entire conversation (User prompts, AI responses, Context files) is stored as a single string (`text`).
-- The UI (badges, collapsible file blocks) is a visual layer derived from metadata that maps to specific byte-offsets in that text string.
+- The UI (badges, collapsible file blocks, folders) is a visual layer derived from metadata that maps to specific byte-offsets in that text string.
 
-**Why?** This allows the chat to be portable, easily parsable by LLMs, and agnostic to the UI rendering it.
+**Location:** `app/src/editor/`
 
 ---
 
@@ -24,7 +24,7 @@ interface Chat {
     text: string; // The Single Source of Truth
     worktree: string; // The active file system root
     messages: MessageMetadata[]; // Visual separators for User/AI turns
-    slash_command_output_sections: SlashCommandOutputSection[]; // Visual wrappers for special content
+    slash_command_output_sections: SlashCommandOutputSection[]; // Metadata for Files, Trees, Folders
 }
 ```
 
@@ -32,95 +32,108 @@ interface Chat {
 1.  **`text`**: A continuous string containing the conversation.
     *   *Example:* `"Hello\n```ts /path/to/file.ts\nconst a = 1;\n```\nCan you explain this?"`
 2.  **`messages`**: An array defining where a "turn" starts.
-    *   Used to inject `MessageBadgeNode` (User/Assistant labels) at specific offsets.
-    *   *Key Prop:* `start` (byte offset).
-3.  **`slash_command_output_sections`**: An array defining ranges of text that require special UI handling (e.g., a file block).
-    *   Used to wrap a range of text in a `FileContentNode`.
-    *   *Key Props:* `range.start`, `range.end`, `type` (e.g., 'file').
+    *   Used to inject `MessageBadgeNode` (User/Assistant labels).
+3.  **`slash_command_output_sections`**: Defines ranges of text requiring special UI handling.
+    *   **Types:** `file`, `tree`, `folder`, `diff`.
+    *   **Structure:** Used to wrap text in `SlashCommandOutputNode` or group them in `FolderContentNode`.
 
 ---
 
 ## 3. The Lexical Editor Implementation
 
-We use **Lexical** to render this data. However, we do not use standard Lexical serialization. We use a custom hydration/sync cycle.
+We use **Lexical** with a custom hydration/sync cycle. We do not use standard Lexical serialization.
 
 ### A. Initialization (`initializeEditorState`)
-When the editor loads, it does **not** load a Lexical JSON state. Instead:
-1.  It reads `chat.text`.
-2.  It reads `chat.messages` and `chat.slash_command_output_sections`.
-3.  It **reconstructs** the Lexical Node Tree procedurally:
-    *   It slices the text based on the metadata offsets.
-    *   It inserts `MessageBadgeNode` where a message starts.
-    *   It inserts `FileContentNode` (containing the file content as text) where a section is defined.
-    *   It inserts standard `ParagraphNode` for everything else.
+When the editor loads, it procedurally reconstructs the Node Tree from the raw text and metadata:
+
+1.  **Analysis:** It separates `folders` from standalone `outputSections`.
+2.  **Mapping:** It maps sections that fall within a folder's range to that folder.
+3.  **Construction:** It iterates through the text based on sorted metadata offsets:
+    *   **Text:** Inserts standard `ParagraphNode`s.
+    *   **Messages:** Inserts `MessageBadgeNode` at turn boundaries.
+    *   **Folders:** Inserts `FolderContentNode`, then populates it with child nodes.
+    *   **Sections:** Inserts `SlashCommandOutputNode` (Generic) for files, trees, or diffs.
 
 ### B. Synchronization (`SyncSlashSectionsPlugin`)
-This is the "Brain" of the editor. It runs on every keystroke/update.
-1.  **Parses the DOM/Nodes:** It iterates through the current Lexical nodes.
-2.  **Re-generates Text:** It concatenates the text content of all nodes to rebuild the master `text` string.
-3.  **Re-generates Metadata:**
-    *   It detects `FileContentNode`s, parses their header (e.g., ` ```ts /path/file.ts`), and calculates their new `start`/`end` offsets.
-    *   It detects `MessageBadgeNode`s and calculates their new `start` offsets.
-4.  **Updates State:** It fires `onChatUpdate`, `onSlashCommandSectionsChange`, and `onMessagesChange` to keep the `Chat` object in sync.
+This plugin runs on every update to keep the `Chat` object in sync with the Editor UI.
+
+1.  **Traversal:** Iterates through the Lexical Root children.
+2.  **Reconstruction:**
+    *   Concatenates text content to rebuild the master `text` string.
+    *   Detects `FolderContentNode` and `SlashCommandOutputNode` to regenerate `slash_command_output_sections` with updated offsets.
+    *   Detects `MessageBadgeNode` to update `messages` offsets.
+3.  **State Update:** Fires `onChatUpdate`, `onSlashCommandSectionsChange`, and `onMessagesChange`.
 
 ---
 
-## 4. Custom Nodes & UI Components
+## 4. Custom Nodes
 
-### 1. `MessageBadgeNode` (`nodes/message-badge-node.tsx`)
-*   **Type:** `DecoratorNode`.
-*   **Purpose:** Visual separator only. It contains no text.
-*   **Behavior:** Renders a "You" or "Agent" badge. Acts as a boundary between conversation turns.
+We have moved away from specific nodes for every type (e.g., FileNode) to a generic architecture.
 
-### 2. `FileContentNode` (`nodes/file-node.tsx`)
-*   **Type:** `ElementNode` (Container).
-*   **Purpose:** Displays a file included in the context.
-*   **Structure:**
-    *   **Header:** Contains the file path and a collapse toggle.
-    *   **Content:** The actual text of the file (editable).
+### 1. `SlashCommandOutputNode` (Generic)
+*   **Purpose:** The universal container for any block content generated by a command (`/file`, `/tree`, `/diff`).
 *   **Behavior:**
-    *   Can be collapsed (hides content, shows placeholder).
-    *   In the raw text, this is represented as a Markdown code block: ` ```extension path ... content ... ``` `.
+    *   Collapsible header with icon and label.
+    *   Contains the raw text wrapped in markdown fences (e.g., ` ```ts path/to/file `).
+    *   **Visuals:** Renders specific icons based on the `outputType` prop.
 
-### 3. Slash Command System (`plugins/slash-command-plugin/`)
-*   **Trigger:** Typing `/`.
-*   **Menu:** Uses `LexicalTypeaheadMenuPlugin`.
-*   **Flow (e.g., `/file`):**
-    1.  User types `/file`.
-    2.  **Electron Bridge:** Calls `window.electronAPI.system.readFileTree(worktree)`.
-    3.  **Modal:** Displays `FilePickerModal` with a fuzzy search.
-    4.  **Selection:** User selects a file.
-    5.  **Insertion:** The editor inserts a `FileContentNode` populated with the file's content.
-    6.  **Sync:** The `SyncSlashSectionsPlugin` detects this new node and updates the global `slash_command_output_sections` metadata.
+### 2. `FolderContentNode`
+*   **Purpose:** A container node that groups multiple `SlashCommandOutputNode`s.
+*   **Behavior:**
+    *   Collapsible parent.
+    *   Visually nests its children.
+    *   Used when adding entire directories via slash commands.
+
+### 3. `MessageBadgeNode`
+*   **Purpose:** Visual separator for User vs. Agent turns.
+*   **Behavior:** Non-editable decorator node.
+
+### 4. `CodeBlockNode` & `CodeHighlightNode`
+*   **Purpose:** Syntax highlighting for standard markdown code blocks written by the user.
+*   **Behavior:** Uses PrismJS to tokenise text within fences (` ``` `) and render colored `CodeHighlightNode`s.
 
 ---
 
-## 5. Folder Structure & Responsibilities
+## 5. Plugins & Logic
+
+### Core Logic
+*   **`SyncSlashSectionsPlugin`**: The "Brain". Syncs Nodes <-> Text/Metadata.
+*   **`StreamingPlugin`**: Handles real-time AI responses. It manages a `streamingNodeKey` to append text chunks efficiently without re-rendering the whole tree.
+
+### User Interaction
+*   **`SlashCommandPlugin`**:
+    *   Modularized options (e.g., `options/file-option.tsx`, `options/tree-option.tsx`).
+    *   Uses `LexicalTypeaheadMenuPlugin`.
+    *   Inserts nodes via `insertSlashCommandOutput` utility.
+*   **`SlashOutputNodeExitPlugin`**: Critical UX fix. Allows the user to press `Enter` at the end of a code block/file block to "break out" into a new paragraph.
+*   **`ShortcutsPlugin`**: Handles `Enter` (Send) and `Esc` (Cancel Stream).
+
+### Visuals
+*   **`MarkdownHighlightPlugin`**: Light-weight highlighting for headings (`#`), lists (`-`), and bold text.
+*   **`CodeBlockFencePlugin`**: Detects when a user types ` ``` ` and transforms the paragraph into a `CodeBlockNode`.
+*   **`CodeHighlightPlugin`**: Applies PrismJS syntax highlighting to `CodeBlockNode` and `SlashCommandOutputNode`.
+
+---
+
+## 6. Folder Structure
 
 ```
-src/components/editor/
-├── index.tsx                # Entry point. Handles initialization logic.
+src/editor/
+├── commands/                # Keyboard shortcut logic
 ├── nodes/                   # Custom Lexical Nodes
-│   ├── file-node.tsx        # The collapsible file block
-│   └── message-badge-node.tsx # The User/Agent separator
+│   ├── slash-command-output-node.tsx # Generic content container
+│   ├── folder-node.tsx      # Grouping container
+│   ├── message-badge-node.tsx
+│   └── code-*.ts            # Syntax highlighting nodes
 ├── plugins/                 # Logic & Behavior
-│   ├── slash-command/       # The "/" menu logic and UI
-│   ├── sync-slash-sections-plugin/ # THE CORE: Syncs Nodes <-> Text/Metadata
-│   └── tab-focus-plugin/    # Accessibility/Focus handling
-├── providers/               # React Contexts
-│   └── chat-editor-context.tsx # Exposes Chat state to deep plugins
-└── themes/                  # CSS/Tailwind mappings for Lexical classes
+│   ├── slash-command-plugin/
+│   │   ├── options/         # Modular command definitions (file, tree)
+│   │   └── ...
+│   ├── markdown-highlight-plugin/ # Syntax highlighting logic
+│   ├── sync-slash-sections-plugin/ # State synchronization
+│   ├── streaming-plugin/    # AI response handling
+│   └── ...
+├── providers/               # Contexts (ChatEditorContext, History)
+├── themes/                  # CSS/Tailwind mappings
+└── utils/                   # DOM and Node helpers
 ```
-
-## 6. Technical Constraints & Nuances
-
-1.  **Electron Dependency:** The editor relies on `window.electronAPI` for file system access. It is not a pure web component.
-2.  **Debouncing:** The `Chat` component debounces text updates (200ms) to prevent flooding the main process/store, but metadata updates are handled carefully to avoid infinite loops.
-3.  **Markdown Parsing:** The system relies on specific markdown patterns (triple backticks with paths) to identify files. Breaking this pattern in the raw text breaks the UI representation.
-4.  **Draft vs. Saved:** The system handles both existing chats (with IDs) and "Draft" chats (newly created, waiting for first message).
-
-## 7. Future Extensibility
-The architecture is designed for the `/` command to grow.
-*   **Current:** `/file` (inserts text block).
-*   **Future:** `/image`, `/vocal`, `/git-diff`.
-*   **Implementation Strategy:** Create a new Node -> Add to `nodes/index.ts` -> Add option to `slash-command.tsx` -> Update `SyncSlashSectionsPlugin` to parse/serialize the new node type.
