@@ -70,6 +70,7 @@ export function registerIPC(): void {
             event.sender.send(AGENT_CHANNELS.ERROR, errorMessage);
         }
     });
+    ipcMain.handle('agent:cancel', () => agent.cancel());
 
     ipcMain.handle('agent:validateApiKey', (_, key) => agent.validateApiKey(key));
     ipcMain.handle('agent:getModels', () => agent.getModels());

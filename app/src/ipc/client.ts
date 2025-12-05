@@ -44,6 +44,7 @@ export function exposeIPC(): void {
         agent: {
             // Methods
             stream: (msgs, model) => ipcRenderer.invoke('agent:stream', msgs, model),
+            cancel: () => ipcRenderer.invoke('agent:cancel'),
             validateApiKey: (key) => ipcRenderer.invoke('agent:validateApiKey', key),
             getModels: () => ipcRenderer.invoke('agent:getModels'),
 

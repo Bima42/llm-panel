@@ -72,7 +72,7 @@ export const agentStore = createStore<AgentStoreState>()((set, get) => ({
     },
 
     cancelStream: () => {
-        // TODO: Call window.electronAPI.agent.cancel() here when available
+        window.electronAPI.agent.cancel();
         set({ isStreaming: false });
     },
 
