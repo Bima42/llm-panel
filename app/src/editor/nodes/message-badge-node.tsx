@@ -5,10 +5,10 @@ import { MessageRole } from '@/types/TMessage';
 import { useAgentStore } from '@/providers/store-provider';
 import { Loader2 } from 'lucide-react';
 
-const MessageBadgeComponent = ({ role }: { role: MessageRole }) => {
-    const isStreaming = useAgentStore((state) => state.isStreaming);
+const MessageBadgeComponent = ({ role, messageId }: { role: MessageRole; messageId: string }) => {
+    const { isStreaming, streamingMessageId } = useAgentStore((state) => state);
 
-    const showSpinner = isStreaming && role === 'assistant';
+    const showSpinner = isStreaming && role === 'assistant' && messageId === streamingMessageId;
 
     const className =
         role === 'user'
@@ -83,7 +83,7 @@ export class MessageBadgeNode extends DecoratorNode<ReactNode> {
     }
 
     decorate(): ReactNode {
-        return <MessageBadgeComponent role={this.__role} />;
+        return <MessageBadgeComponent role={this.__role} messageId={this.__messageId} />;
     }
 
     getTextContent(): string {

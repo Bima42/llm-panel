@@ -8,6 +8,7 @@ export interface AgentStoreState {
     rawChunks: string[];
     assistantResponse: string;
     isStreaming: boolean;
+    streamingMessageId: string | null;
 
     // Actions
     sendMessage: (prompt: string, model: OpenRouterModel) => void;
@@ -16,6 +17,7 @@ export interface AgentStoreState {
     _processStreamError: (error: string) => void;
     _endStream: () => void;
     resetConversation: () => void;
+    setStreamingMessageId: (id: string | null) => void;
 }
 
 export const agentStore = createStore<AgentStoreState>()((set, get) => ({
@@ -23,6 +25,9 @@ export const agentStore = createStore<AgentStoreState>()((set, get) => ({
     rawChunks: [],
     assistantResponse: '',
     isStreaming: false,
+    streamingMessageId: null,
+
+    setStreamingMessageId: (id) => set({ streamingMessageId: id }),
 
     _processStreamChunk: (chunk) => {
         set((state) => ({ rawChunks: [...state.rawChunks, chunk] }));
@@ -81,7 +86,8 @@ export const agentStore = createStore<AgentStoreState>()((set, get) => ({
             messages: [],
             rawChunks: [],
             assistantResponse: '',
-            isStreaming: false
+            isStreaming: false,
+            streamingMessageId: null
         });
     }
 }));

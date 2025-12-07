@@ -9,7 +9,7 @@ export default function StreamingPlugin() {
     const [editor] = useLexicalComposerContext();
 
     const { messages } = useChatEditor();
-    const { isStreaming, assistantResponse } = useAgentStore((state) => state);
+    const { isStreaming, assistantResponse, setStreamingMessageId } = useAgentStore((state) => state);
 
     // Track streaming state
     const streamingNodeKey = useRef<string | null>(null);
@@ -24,10 +24,12 @@ export default function StreamingPlugin() {
 
     // Insert assistant badge and prepare streaming area
     const startStreaming = useCallback(() => {
+        const assistantMsgId = getNextMessageId();
+        setStreamingMessageId(assistantMsgId);
+
         editor.update(() => {
             const root = $getRoot();
 
-            const assistantMsgId = getNextMessageId();
             const assistantBadge = $createMessageBadgeNode('assistant', assistantMsgId);
             root.append(assistantBadge);
 
@@ -43,6 +45,8 @@ export default function StreamingPlugin() {
 
     // End streaming: insert user badge
     const endStreaming = useCallback(() => {
+        setStreamingMessageId(null);
+
         editor.update(() => {
             const root = $getRoot();
 
