@@ -21,7 +21,6 @@ export default function ShortcutsPlugin() {
                     // Prevent default behavior (newline)
                     event.preventDefault();
 
-                    // If streaming, just block the input
                     if (isStreaming) {
                         return true;
                     }
@@ -59,7 +58,6 @@ export default function ShortcutsPlugin() {
             COMMAND_PRIORITY_CRITICAL
         );
 
-        // Cleanup
         return () => {
             removeEnter();
             removeEscape();

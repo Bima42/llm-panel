@@ -11,7 +11,7 @@ interface CollapsibleHeaderConfig {
 }
 
 /**
- * Creates the DOM structure for a collapsible node header (used by File, Folder, etc.)
+ * Creates the DOM structure for a collapsible node header (used by File, Folder, and most of the Slash Command nodes)
  */
 export function createCollapsibleHeader({
     icon,
@@ -21,14 +21,12 @@ export function createCollapsibleHeader({
     containerClass = ''
 }: CollapsibleHeaderConfig): { container: HTMLElement; placeholder: HTMLElement; toggleBtn: HTMLElement } {
     const container = document.createElement('div');
-    // We keep 'file-content-node' for backward compatibility with existing CSS for now
-    container.className = `file-content-node slash-command-node relative my-2 border-l-2 border-transparent transition-colors ${containerClass}`;
+    container.className = `collapsible-node slash-command-node relative my-2 border-l-2 border-transparent transition-colors ${containerClass}`;
 
     if (collapsed) {
         container.classList.add('is-collapsed');
     }
 
-    // 1. Toggle Button
     const toggleBtn = document.createElement('div');
     toggleBtn.contentEditable = 'false';
     toggleBtn.className =
@@ -49,7 +47,7 @@ export function createCollapsibleHeader({
     });
     container.appendChild(toggleBtn);
 
-    // 2. Collapsed Placeholder
+    // Collapsed Placeholder
     const placeholder = document.createElement('div');
     const initialDisplay = collapsed ? 'flex' : 'hidden';
     placeholder.className = `collapsed-placeholder ${initialDisplay} items-center gap-2 px-2 py-0.5 bg-muted/50 hover:bg-muted/80 rounded-sm text-xs font-mono text-muted-foreground select-none cursor-pointer`;

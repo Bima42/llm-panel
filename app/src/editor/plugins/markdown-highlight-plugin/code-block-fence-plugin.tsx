@@ -2,8 +2,7 @@ import { useEffect } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { ParagraphNode, $isParagraphNode } from 'lexical';
 import { $createCodeBlockNode, CodeBlockNode, $isCodeBlockNode } from '@/editor/nodes/code-block-node';
-
-const FENCES_PATTERN = '```';
+import { FENCES_PATTERN } from '@/editor/utils/insert-output';
 
 /**
  * This Plugin is use only for detecting code block fences (only those wrote by user)
@@ -19,8 +18,6 @@ export function CodeBlockFencePlugin() {
 
         const removeDetection = editor.registerNodeTransform(ParagraphNode, (node) => {
             const parent = node.getParent();
-            // Skip if already in a code block or file node
-            // Prevent from modifying a FileNode
             if ($isCodeBlockNode(parent)) return;
 
             const text = node.getTextContent();
@@ -35,7 +32,6 @@ export function CodeBlockFencePlugin() {
             let openingIndex = -1;
             let language = '';
 
-            // Walk backwards
             for (let i = currentIndex - 1; i >= 0; i--) {
                 const sibling = siblings[i];
                 if ($isParagraphNode(sibling)) {
@@ -44,7 +40,7 @@ export function CodeBlockFencePlugin() {
                     const match = siblingText.match(regex);
                     if (match) {
                         openingIndex = i;
-                        language = match[1] || 'plaintext';
+                        language = match[1] || 'txt';
                         break;
                     }
                 }
@@ -55,7 +51,6 @@ export function CodeBlockFencePlugin() {
                 const nodesToWrap = siblings.slice(openingIndex, currentIndex + 1);
                 const codeBlock = $createCodeBlockNode(language);
 
-                // Insert block before the opening fence
                 const firstNode = siblings[openingIndex];
                 firstNode.insertBefore(codeBlock);
 
@@ -80,9 +75,7 @@ export function CodeBlockFencePlugin() {
             const firstText = firstChild.getTextContent();
             const lastText = lastChild.getTextContent();
 
-            // Strict check: First line starts with ```, Last line is exactly ```
             const isValid = firstText.startsWith(FENCES_PATTERN) && lastText === FENCES_PATTERN;
-
             if (!isValid) {
                 unwrapCodeBlock(node);
             }

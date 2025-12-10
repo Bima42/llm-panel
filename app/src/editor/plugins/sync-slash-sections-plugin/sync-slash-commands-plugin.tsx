@@ -1,6 +1,6 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { useEffect, useRef } from 'react';
-import { useChatEditor } from '@/editor/providers/chat-editor-context';
+import { useChatEditor } from '@/editor/providers/chat-editor-provider';
 import { $getRoot, LexicalNode } from 'lexical';
 import { $isFolderContentNode } from '@/editor/nodes/folder-node';
 import { $isMessageBadgeNode } from '@/editor/nodes/message-badge-node';
@@ -8,7 +8,6 @@ import { $isSlashCommandOutputNode } from '@/editor/nodes/slash-command-output-n
 import { SlashCommandOutputSection } from '@/types/TSlashCommand';
 import { MessageMetadata } from '@/types/TMessage';
 
-// Parse "0-1" -> { replica_id: 0, value: 1 }
 function parseMessageId(msgId: string): { replica_id: number; value: number } {
     const parts = msgId.split('-');
     return {
@@ -17,7 +16,11 @@ function parseMessageId(msgId: string): { replica_id: number; value: number } {
     };
 }
 
-// Unified helper to process any output node (FileContentNode or SlashCommandOutputNode)
+/**
+ * Processes a SlashCommandOutputNode and returns its text content along with a structured section.
+ * @param node - The LexicalNode to process.
+ * @param runningOffset - The current offset in the document.
+ */
 function processOutputNode(
     node: LexicalNode,
     runningOffset: number

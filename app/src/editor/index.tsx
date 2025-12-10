@@ -4,7 +4,7 @@ import EditorPlugins from './plugins/plugins';
 import nodes from './nodes';
 import { SharedHistoryContent } from '@/editor/providers/shared-history-content';
 import { $createParagraphNode, $createTextNode, $getRoot, LexicalEditor } from 'lexical';
-import { ChatEditorProvider } from '@/editor/providers/chat-editor-context';
+import { ChatEditorProvider } from '@/editor/providers/chat-editor-provider';
 import { SlashCommandOutputSection } from '@/types/TSlashCommand';
 import { BaseChat } from '@/types/TChat';
 import { $createFolderContentNode } from './nodes/folder-node';
@@ -12,19 +12,27 @@ import { $createMessageBadgeNode } from './nodes/message-badge-node';
 import { MessageMetadata, MessageRole } from '@/types/TMessage';
 import { $createSlashCommandOutputNode } from './nodes/slash-command-output-node';
 
+/**
+ * Hydrates a Lexical editor instance by transforming a linear chat text and associated metadata
+ * into a structured node tree.
+ *
+ * Handles three types of content:
+ * 1. Plain text (converted to ParagraphNodes).
+ * 2. Messages (converted to MessageBadgeNodes).
+ * 3. Slash Command Outputs (Files, Trees, Diffs), which are either standalone or nested within Folders.
+ *
+ * The function iterates through sorted metadata ranges, slicing the raw text to fill gaps,
+ * and reconstructing the hierarchy for nested folder content.
+ */
 function initializeEditorState(editor: LexicalEditor, chat: BaseChat) {
     editor.update(() => {
         const root = $getRoot();
         root.clear();
 
         const text = chat.text;
-
-        // Separate folders from other metadata for special handling
         const folders = chat.slash_command_output_sections.filter((s) => s.type === 'folder');
-        // All other sections (files, trees, diffs, etc.) are treated as generic output nodes
         const outputSections = chat.slash_command_output_sections.filter((s) => s.type !== 'folder');
 
-        // Build a map of folder ranges to their contained sections
         const folderContentMap = new Map<string, SlashCommandOutputSection[]>();
         folders.forEach((folder) => {
             const contained = outputSections.filter(
@@ -33,7 +41,6 @@ function initializeEditorState(editor: LexicalEditor, chat: BaseChat) {
             folderContentMap.set(`${folder.range.start}-${folder.range.end}`, contained);
         });
 
-        // Get standalone sections (not in any folder)
         const standaloneSections = outputSections.filter(
             (s) => !folders.some((folder) => s.range.start >= folder.range.start && s.range.end <= folder.range.end)
         );
@@ -68,6 +75,7 @@ function initializeEditorState(editor: LexicalEditor, chat: BaseChat) {
             if (!chunk) return;
             const lines = chunk.split('\n');
 
+            // Prevent trailing empty lines from creating unnecessary paragraphs
             if (lines.length > 0 && lines[lines.length - 1] === '') {
                 lines.pop();
             }
@@ -80,22 +88,18 @@ function initializeEditorState(editor: LexicalEditor, chat: BaseChat) {
         };
 
         const createOutputNodeFromSection = (section: SlashCommandOutputSection, content: string) => {
-            // Determine metadata string based on type
             let metadata = '';
             if (section.type === 'file') {
                 metadata = section.metadata?.filePath as string;
             } else if (section.type === 'tree') {
                 metadata = section.metadata?.rootPath as string;
             } else {
-                // Fallback for other types
                 metadata = (section.metadata as any)?.value || JSON.stringify(section.metadata);
             }
 
-            // Create the generic node
             const node = $createSlashCommandOutputNode(section.type, metadata, section.metadata?.extension as string);
 
-            // Populate content
-            // content includes the wrapper lines (```type metadata ... ```) because the range covers the whole block
+            // Content includes wrapper lines (```type metadata ... ```) as the range covers the whole block
             const lines = content.split('\n');
             lines.forEach((line) => {
                 const p = $createParagraphNode();
@@ -107,10 +111,11 @@ function initializeEditorState(editor: LexicalEditor, chat: BaseChat) {
         };
 
         allMetadata.forEach((item) => {
-            // Append text before this metadata item
+            // Fill gap between last item and current item with plain text
             if (item.start > lastIndex) {
                 let textSlice = text.substring(lastIndex, item.start);
 
+                // Strip leading newline if following a previous block to avoid double spacing
                 if (lastIndex > 0 && textSlice.startsWith('\n')) {
                     textSlice = textSlice.substring(1);
                 }
@@ -133,7 +138,6 @@ function initializeEditorState(editor: LexicalEditor, chat: BaseChat) {
                     folderSection.label
                 );
 
-                // Add each section as a child of the folder
                 containedSections.forEach((childSection: SlashCommandOutputSection) => {
                     const fullContent = text.substring(childSection.range.start, childSection.range.end);
                     const childNode = createOutputNodeFromSection(childSection, fullContent);
@@ -151,7 +155,7 @@ function initializeEditorState(editor: LexicalEditor, chat: BaseChat) {
             }
         });
 
-        // Append remaining text
+        // Append remaining text after the last metadata item
         if (lastIndex < text.length) {
             let remainingText = text.substring(lastIndex);
             if (lastIndex > 0 && remainingText.startsWith('\n')) {
@@ -160,6 +164,7 @@ function initializeEditorState(editor: LexicalEditor, chat: BaseChat) {
             appendTextChunk(remainingText);
         }
 
+        // Ensure the editor doesn't end on a void/decorator node (Lexical requirement)
         const lastChild = root.getLastChild();
         const needsParagraph =
             root.getChildrenSize() === 0 ||

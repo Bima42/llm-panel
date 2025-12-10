@@ -41,7 +41,6 @@ export default function EditorPlugins() {
 
             {/* Lexical Plugins */}
             <AutoFocusPlugin defaultSelection={'rootEnd'} />
-            <SyncSlashSectionsPlugin />
             <ClearEditorPlugin />
             <HistoryPlugin externalHistoryState={historyState} />
             <TabIndentationPlugin />
@@ -55,6 +54,7 @@ export default function EditorPlugins() {
             <MessageBadgePlugin />
             <StreamingPlugin />
             <SlashCommandPlugin />
+            <SyncSlashSectionsPlugin />
         </>
     );
 }

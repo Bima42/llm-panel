@@ -10,6 +10,9 @@ import {
 import { useEffect } from 'react';
 import { $isMessageBadgeNode } from '@/editor/nodes/message-badge-node';
 
+/**
+ * Plugin to prevent deletion of the first Message Badge node if its role is 'user'.
+ */
 export default function MessageBadgePlugin() {
     const [editor] = useLexicalComposerContext();
 
@@ -50,7 +53,6 @@ export default function MessageBadgePlugin() {
                 return false;
             }
 
-            // Handle Backspace (Collapsed Selection)
             const { anchor } = selection;
 
             // Quick exit: if we aren't at the start of the current text node, we are safe.

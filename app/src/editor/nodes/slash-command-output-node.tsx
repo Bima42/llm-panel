@@ -66,7 +66,6 @@ export class SlashCommandOutputNode extends ElementNode {
         }
     }
 
-    // Helper to get label based on type and metadata
     getLabel(): string {
         // For files, metadata is path, label is filename
         if (this.__outputType === 'file') {

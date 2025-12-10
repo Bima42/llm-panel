@@ -3,7 +3,7 @@ import { useEffect, useRef, useCallback } from 'react';
 import { $getRoot, $createParagraphNode, $createTextNode, ParagraphNode, TextNode } from 'lexical';
 import { useAgentStore } from '@/providers/store-provider';
 import { $createMessageBadgeNode } from '@/editor/nodes/message-badge-node';
-import { useChatEditor } from '@/editor/providers/chat-editor-context';
+import { useChatEditor } from '@/editor/providers/chat-editor-provider';
 
 export default function StreamingPlugin() {
     const [editor] = useLexicalComposerContext();
@@ -33,7 +33,7 @@ export default function StreamingPlugin() {
             const assistantBadge = $createMessageBadgeNode('assistant', assistantMsgId);
             root.append(assistantBadge);
 
-            // Create paragraph for streaming content
+            // Create the paragraph for streaming content
             const streamingPara = $createParagraphNode();
             root.append(streamingPara);
 
@@ -51,8 +51,7 @@ export default function StreamingPlugin() {
             const root = $getRoot();
 
             // Get next ID (after the assistant message we just added)
-            const messagesSnapshot = messages;
-            const maxValue = messagesSnapshot.reduce((max, m) => Math.max(max, m.id.value), -1);
+            const maxValue = messages.reduce((max, m) => Math.max(max, m.id.value), -1);
             // +2 because: +1 was assistant, +2 is new user
             const userMsgId = `0-${maxValue + 2}`;
 

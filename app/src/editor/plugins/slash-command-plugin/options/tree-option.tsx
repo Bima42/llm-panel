@@ -1,7 +1,7 @@
-import { ComponentPickerOption } from '@/editor/plugins/slash-command-plugin/slash-command-plugin';
 import { insertSlashCommandOutput } from '@/editor/utils/insert-output';
 import { LexicalEditor } from 'lexical';
 import { toast } from 'sonner';
+import { ComponentPickerOption } from '@/editor/plugins/slash-command-plugin/options/base';
 
 export function slashTreeOption(worktree: string | undefined, fileExclusions: string[], editor: LexicalEditor) {
     return new ComponentPickerOption('tree', {

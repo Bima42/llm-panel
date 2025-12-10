@@ -1,51 +1,27 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import {
-    LexicalTypeaheadMenuPlugin,
-    MenuOption,
-    useBasicTypeaheadTriggerMatch
-} from '@lexical/react/LexicalTypeaheadMenuPlugin';
-import { TextNode, LexicalEditor } from 'lexical';
-import { useCallback, useMemo, useState } from 'react';
+import { LexicalTypeaheadMenuPlugin, useBasicTypeaheadTriggerMatch } from '@lexical/react/LexicalTypeaheadMenuPlugin';
+import { LexicalEditor, TextNode } from 'lexical';
 import * as React from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import * as ReactDOM from 'react-dom';
 import { cn } from '@/lib/utils';
-import { useChatEditor } from '@/editor/providers/chat-editor-context';
+import { useChatEditor } from '@/editor/providers/chat-editor-provider';
 import {
     FilePickerModal,
     FileTreeItem,
     slashFilePickerOption
 } from '@/editor/plugins/slash-command-plugin/options/file-option';
 import { slashTreeOption } from '@/editor/plugins/slash-command-plugin/options/tree-option';
-
-export class ComponentPickerOption extends MenuOption {
-    title: string;
-    keywords: Array<string>;
-    keyboardShortcut?: string;
-    onSelect: (queryString: string) => void | Promise<void>;
-    desc?: string;
-
-    constructor(
-        title: string,
-        options: {
-            keywords?: Array<string>;
-            keyboardShortcut?: string;
-            onSelect: (queryString: string) => void | Promise<void>;
-            desc?: string;
-        }
-    ) {
-        super(title);
-        this.title = title;
-        this.keywords = options.keywords || [];
-        this.keyboardShortcut = options.keyboardShortcut;
-        this.onSelect = options.onSelect.bind(this);
-        this.desc = options.desc;
-    }
-}
+import { ComponentPickerOption } from '@/editor/plugins/slash-command-plugin/options/base';
 
 function getBaseOptions(worktree: string | undefined, fileExclusions: string[], editor: LexicalEditor) {
     return [slashFilePickerOption(), slashTreeOption(worktree, fileExclusions, editor)];
 }
 
+/**
+ * Plugin to provide a slash command menu for inserting components like file contents or file tree.
+ * It uses ComponentPickerOption to define available commands.
+ */
 export default function SlashCommandPlugin(): React.JSX.Element {
     const { chat, worktree } = useChatEditor();
     const [editor] = useLexicalComposerContext();

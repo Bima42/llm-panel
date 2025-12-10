@@ -1,4 +1,3 @@
-import { ComponentPickerOption } from '@/editor/plugins/slash-command-plugin/slash-command-plugin';
 import * as ReactDOM from 'react-dom';
 import { cn } from '@/lib/utils';
 import { SimpleButton } from '@/components/ui/simple-button';
@@ -7,8 +6,9 @@ import { useCallback, useMemo, useState } from 'react';
 import { $createParagraphNode, $createTextNode, $getSelection, $isRangeSelection, LexicalEditor } from 'lexical';
 import { $createFolderContentNode } from '@/editor/nodes/folder-node';
 import { File, Folder } from 'lucide-react';
-import { insertSlashCommandOutput } from '@/editor/utils/insert-output';
+import { FENCES_PATTERN, insertSlashCommandOutput } from '@/editor/utils/insert-output';
 import { $createSlashCommandOutputNode } from '@/editor/nodes/slash-command-output-node';
+import { ComponentPickerOption } from '@/editor/plugins/slash-command-plugin/options/base';
 
 const MAX_FILE_RESULTS = 10;
 
@@ -72,16 +72,15 @@ async function insertFolderNode(editor: LexicalEditor, folderPath: string, folde
         const folderNode = $createFolderContentNode(folderPath, folderName);
 
         // Create SlashCommandOutputNodes for each file inside the folder
-        // TODO Bima: Can we reuse the insert-output function here ?
         fileContents.forEach((file) => {
             const fileNode = $createSlashCommandOutputNode('file', file.path, file.extension);
 
-            // 1. Wrapper Start
+            // Wrapper Start
             const startNode = $createParagraphNode();
             startNode.append($createTextNode(`\`\`\`${file.extension} ${file.path}`));
             fileNode.append(startNode);
 
-            // 2. Content
+            // Content
             const lines = file.content.split('\n');
             lines.forEach((line) => {
                 const p = $createParagraphNode();
@@ -89,9 +88,9 @@ async function insertFolderNode(editor: LexicalEditor, folderPath: string, folde
                 fileNode.append(p);
             });
 
-            // 3. Wrapper End
+            // Wrapper End
             const endNode = $createParagraphNode();
-            endNode.append($createTextNode('```'));
+            endNode.append($createTextNode(FENCES_PATTERN));
             fileNode.append(endNode);
 
             folderNode.append(fileNode);

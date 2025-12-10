@@ -9,6 +9,16 @@ const COLORS = {
     reset: ''
 };
 
+/**
+ * A Lexical plugin that applies lightweight Markdown syntax highlighting to TextNodes in real-time.
+ *
+ * It registers a node transform that:
+ * 1. Detects Markdown patterns (Headings, Lists, Inline Code, Bold).
+ * 2. Applies line-level styles for Headings.
+ * 3. Splits TextNodes when partial matches (like inline code) are found to apply specific styles/formats.
+ *
+ * Note: This handles visual highlighting only, not structural block conversion.
+ */
 export function MarkdownHighlightPlugin() {
     const [editor] = useLexicalComposerContext();
 
@@ -18,17 +28,16 @@ export function MarkdownHighlightPlugin() {
         }
 
         return editor.registerNodeTransform(TextNode, (node) => {
-            // Safety check: If node is already removed/replaced -> stop.
             if (!node.isAttached()) return;
 
             const textContent = node.getTextContent();
             const currentStyle = node.getStyle();
             const parent = node.getParent();
 
+            // Avoid infinite loops by ignoring nodes we've already processed/tagged
             if (node.getType() === 'code-highlight') return;
 
             // --- HEADINGS (Line Level) ---
-            // If the parent paragraph starts with #, color the whole line
             const parentText = parent ? parent.getTextContent() : textContent;
             const isHeading = /^#{1,6}\s/.test(parentText);
 
@@ -37,31 +46,30 @@ export function MarkdownHighlightPlugin() {
                 if (currentStyle !== targetStyle) {
                     node.setStyle(targetStyle);
                 }
-                // Ensure bold is on for headings (optional based on reqs)
                 if (!node.hasFormat('bold')) {
                     node.toggleFormat('bold');
                 }
                 return;
-            } else {
-                // If it WAS a heading but isn't anymore (user deleted #), reset.
-                if (currentStyle === `color: ${COLORS.heading}`) {
-                    node.setStyle(COLORS.reset);
-                }
+            } else if (currentStyle === `color: ${COLORS.heading}`) {
+                // Reset if it was a heading but the user removed the '#'
+                node.setStyle(COLORS.reset);
             }
 
-            // --- HELPER: Pattern Matcher ---
-            // Returns true if a change was made (to stop processing this tick)
+            /**
+             * Scans text for a regex pattern. If found:
+             * 1. Checks if already styled; if text changed, resets style.
+             * 2. If not styled, splits the node to isolate the match and applies style/format.
+             * Returns true if a mutation occurred (stopping the current transform pass).
+             */
             const handlePattern = (regex: RegExp, targetColor: string | null, format: 'bold' | null): boolean => {
                 const match = textContent.match(regex);
 
-                // Case A: Node is currently styled/formatted
                 const hasStyle = targetColor ? currentStyle.includes(`color: ${targetColor}`) : false;
                 const hasFormat = format ? node.hasFormat(format) : false;
                 const isProcessed = targetColor ? hasStyle : hasFormat;
 
                 if (isProcessed) {
-                    // If it is styled, but the text NO LONGER matches exactly (e.g. user typed after),
-                    // we must reset it. This allows the next pass to re-split correctly.
+                    // Verify exact match to handle user edits within previously styled nodes
                     const exactMatch = match && match[0] === textContent && match.index === 0;
 
                     if (!exactMatch) {
@@ -72,28 +80,24 @@ export function MarkdownHighlightPlugin() {
                     return false;
                 }
 
-                // Case B: Node is NOT styled, but contains a match
                 if (match && match.index !== undefined) {
                     const matchStart = match.index;
                     const matchLength = match[0].length;
                     const matchEnd = matchStart + matchLength;
 
-                    // If the match covers the whole node, just style it
+                    // Full node match
                     if (matchStart === 0 && matchLength === textContent.length) {
                         if (targetColor) node.setStyle(`color: ${targetColor}`);
                         if (format) node.toggleFormat(format);
                         return true;
                     }
 
-                    // Otherwise, we split.
+                    // Partial match: Split node to isolate the target text
                     let targetNode;
                     if (matchStart === 0) {
-                        // Match is at start: [Match][Rest]
                         [targetNode] = node.splitText(matchEnd);
                     } else {
-                        // Match is in middle/end: [Start][Match] or [Start][Match][End]
                         const [, middleNode] = node.splitText(matchStart);
-                        // If there is text after the match, split again
                         if (matchEnd < textContent.length) {
                             [targetNode] = middleNode.splitText(matchLength);
                         } else {
@@ -110,8 +114,6 @@ export function MarkdownHighlightPlugin() {
             };
 
             // --- LISTS (Start of line only) ---
-            // Only check lists if we are the first child
-            // Matches "- ", "* ", "+ " at start of string
             if (node.getPreviousSibling() === null) {
                 if (handlePattern(/^(\s*[-*+]\s)/, COLORS.list, null)) return;
             }

@@ -1,6 +1,8 @@
 import { LexicalEditor, $getSelection, $isRangeSelection, $createParagraphNode, $createTextNode } from 'lexical';
 import { $createSlashCommandOutputNode } from '@/editor/nodes/slash-command-output-node';
 
+export const FENCES_PATTERN = '```';
+
 /**
  * Inserts a generic SlashCommandOutputNode with standard Markdown wrapping.
  * Structure:
@@ -46,7 +48,7 @@ export function insertSlashCommandOutput(
 
         // 3. Wrapper End: ```
         const endNode = $createParagraphNode();
-        endNode.append($createTextNode('```'));
+        endNode.append($createTextNode(FENCES_PATTERN));
         node.append(endNode);
 
         // Insert node followed by a clean paragraph to continue typing

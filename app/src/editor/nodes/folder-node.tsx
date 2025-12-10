@@ -118,10 +118,10 @@ export class FolderContentNode extends ElementNode {
             chevron?.classList.remove('text-blue-500');
         }
 
-        // Hide/show file-content-node children
+        // Hide/show collapsible-node children
         Array.from(dom.children).forEach((child) => {
             const el = child as HTMLElement;
-            if (el.classList?.contains('file-content-node')) {
+            if (el.classList?.contains('collapsible-node')) {
                 el.style.display = isCollapsed ? 'none' : '';
             }
         });
