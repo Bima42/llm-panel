@@ -10,28 +10,20 @@ const COMMANDS_FOLDER = path.join(APP_DATA_PATH, 'commands');
 let registry: RegisteredCommand[] = [];
 
 /**
- * Loads all available commands (Core + Custom) into the registry.
+ * Loads all Custom Commands from the filesystem into the registry.
+ * 
  * This function is called once at application startup.
+ * 
+ * Architecture:
+ * - Frontend: Core commands (hardcoded in /commands/core/)
+ * - Backend: Custom commands (loaded from /commands/ folder)
+ * 
+ * The frontend registry loader will merge both sources.
  */
 export async function loadCommandsRegistry(): Promise<RegisteredCommand[]> {
     registry = [];
 
-    // 1. Register Core Commands (hardcoded)
-    registry.push({
-        type: 'core',
-        name: 'file',
-        description: 'Insert a file or folder from the worktree',
-        icon: 'File'
-    });
-
-    registry.push({
-        type: 'core',
-        name: 'tree',
-        description: 'Insert project file structure',
-        icon: 'GitGraph'
-    });
-
-    // 2. Load Custom Commands from the commands/ folder
+    // Load Custom Commands from the commands/ folder
     try {
         // Ensure the folder exists
         await fs.mkdir(COMMANDS_FOLDER, { recursive: true });
@@ -75,7 +67,7 @@ export async function loadCommandsRegistry(): Promise<RegisteredCommand[]> {
         console.warn('⚠️ Commands folder not accessible:', error.message);
     }
 
-    console.log(`✅ Registry initialized with ${registry.length} commands`);
+    console.log(`✅ Backend registry initialized with ${registry.length} custom commands`);
     return registry;
 }
 

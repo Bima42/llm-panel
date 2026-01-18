@@ -5,16 +5,22 @@ import {
     $isRangeSelection,
     $createParagraphNode,
     INSERT_PARAGRAPH_COMMAND,
-    COMMAND_PRIORITY_HIGH
+    COMMAND_PRIORITY_HIGH,
+    LexicalNode,
+    ElementNode
 } from 'lexical';
-import { $isSlashCommandOutputNode } from '@/editor/nodes/slash-command-output-node';
+import { $isCollapsibleBlockNode } from '@/editor/nodes/collapsible-block-node';
 
 /**
- * Plugin to handle exiting a SlashCommandOutputNode when pressing Enter at the end of it.
- * Because these nodes contain ParagraphNodes, we need to handle this case specifically.
+ * Plugin to handle exiting a CollapsibleBlockNode when pressing Enter at the end of it.
+ * 
+ * Because CollapsibleBlockNodes contain ParagraphNodes, we need to handle this case specifically.
  * Without this plugin, pressing Enter at the end would just create a new ParagraphNode inside the block.
+ * 
+ * This plugin detects when the cursor is at the very end of the block and creates a new paragraph
+ * outside the block instead, allowing the user to continue typing normal content.
  */
-export default function SlashOutputNodeExitPlugin() {
+export default function CollapsibleBlockExitPlugin() {
     const [editor] = useLexicalComposerContext();
 
     useEffect(() => {
@@ -26,13 +32,13 @@ export default function SlashOutputNodeExitPlugin() {
 
                 const anchorNode = selection.anchor.getNode();
 
-                // Walk up to find if we're inside a container node (File or SlashCommandOutput)
-                let current = anchorNode;
+                // Walk up to find if we're inside a CollapsibleBlockNode
+                let current: LexicalNode | null = anchorNode;
                 let containerNode = null;
 
                 while (current !== null) {
-                    const parent = current.getParent();
-                    if ($isSlashCommandOutputNode(parent)) {
+                    const parent: ElementNode | null = current.getParent();
+                    if ($isCollapsibleBlockNode(parent)) {
                         containerNode = parent;
                         break;
                     }
@@ -51,7 +57,7 @@ export default function SlashOutputNodeExitPlugin() {
                 const isAtEndOffset = selection.anchor.offset === anchorNode.getTextContentSize();
 
                 if (isAtEnd && isAtEndOffset) {
-                    // Exit the containerNode
+                    // Exit the containerNode by creating a new paragraph after it
                     const newParagraph = $createParagraphNode();
                     containerNode.insertAfter(newParagraph);
                     newParagraph.selectStart();

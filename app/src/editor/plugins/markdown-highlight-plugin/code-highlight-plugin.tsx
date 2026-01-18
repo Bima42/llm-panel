@@ -19,7 +19,7 @@ import 'prismjs/components/prism-css';
 import 'prismjs/components/prism-python';
 import 'prismjs/components/prism-bash';
 import { $isCodeBlockNode } from '@/editor/nodes/code-block-node';
-import { $isSlashCommandOutputNode } from '@/editor/nodes/slash-command-output-node';
+import { $isCollapsibleBlockNode } from '@/editor/nodes/collapsible-block-node';
 
 const EXTENSION_TO_LANG: Record<string, string> = {
     ts: 'typescript',
@@ -36,7 +36,7 @@ const EXTENSION_TO_LANG: Record<string, string> = {
 const DEFAULT_LANGUAGE = 'txt';
 
 /**
- * Plugin to highlight code inside CodeBlockNode and FileContentNode using Prism.js
+ * Plugin to highlight code inside CodeBlockNode and CollapsibleBlockNode using Prism.js
  * It transforms ParagraphNodes inside those nodes to apply syntax highlighting.
  */
 export function CodeHighlightPlugin() {
@@ -50,11 +50,11 @@ export function CodeHighlightPlugin() {
         return editor.registerNodeTransform(ParagraphNode, (node) => {
             const parent = node.getParent();
 
-            // Guard: Must be inside SlashCommand OR CodeBlock
-            const isSlashNode = $isSlashCommandOutputNode(parent);
+            // Guard: Must be inside CollapsibleBlockNode OR CodeBlockNode
+            const isCollapsibleBlock = $isCollapsibleBlockNode(parent);
             const isCodeNode = $isCodeBlockNode(parent);
 
-            if (!isSlashNode && !isCodeNode) return;
+            if (!isCollapsibleBlock && !isCodeNode) return;
 
             // SKIP highlighting for the fence lines themselves in CodeBlockNode
             if (isCodeNode) {
@@ -67,10 +67,14 @@ export function CodeHighlightPlugin() {
                 }
             }
 
+            // Determine language for syntax highlighting
             let language = DEFAULT_LANGUAGE;
-            if (isSlashNode) {
-                language = EXTENSION_TO_LANG[parent.__extension] || DEFAULT_LANGUAGE;
+            
+            if (isCollapsibleBlock) {
+                // CollapsibleBlockNode always uses Markdown
+                language = 'markdown';
             } else if (isCodeNode) {
+                // CodeBlockNode can have various languages
                 const rawLang = parent.__language;
                 language = EXTENSION_TO_LANG[rawLang] || rawLang || DEFAULT_LANGUAGE;
             }

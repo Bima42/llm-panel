@@ -1,25 +1,44 @@
 import { MessageMetadata } from './TMessage';
-import { SlashCommandOutputSection } from './TSlashCommand';
+import { CollapsibleBlockSection } from './TCollapsibleBlock';
 
 export interface BaseChat {
     name: string;
-    worktree: string;
-    model: string;
-    fileExclusions: string[];
     text: string;
     messages: MessageMetadata[];
-    slash_command_output_sections: SlashCommandOutputSection[];
+    collapsible_blocks: CollapsibleBlockSection[];
+    fileExclusions: string[];
+    worktree?: string;
+    model?: string;
 }
 
 export interface DraftChat extends BaseChat {
+    // Draft chat has no id
 }
 
-export interface Chat extends BaseChat {
+export interface SavedChat extends BaseChat {
     id: string;
     createdAt: number;
     updatedAt: number;
 }
 
-// Inputs pour l'API
-export type CreateChatInput = BaseChat; 
-export type UpdateChatInput = Partial<Omit<Chat, 'id' | 'createdAt'>>;
+export type Chat = DraftChat | SavedChat;
+
+export interface CreateChatInput {
+    name: string;
+    text?: string;
+    messages?: MessageMetadata[];
+    collapsible_blocks?: CollapsibleBlockSection[];
+    fileExclusions: string[];
+    worktree?: string;
+    model?: string;
+}
+
+export interface UpdateChatInput {
+    name?: string;
+    text?: string;
+    messages?: MessageMetadata[];
+    collapsible_blocks?: CollapsibleBlockSection[];
+    fileExclusions?: string[];
+    worktree?: string;
+    model?: string;
+}

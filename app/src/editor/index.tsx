@@ -5,12 +5,12 @@ import nodes from './nodes';
 import { SharedHistoryContent } from '@/editor/providers/shared-history-content';
 import { $createParagraphNode, $createTextNode, $getRoot, LexicalEditor } from 'lexical';
 import { ChatEditorProvider } from '@/editor/providers/chat-editor-provider';
-import { SlashCommandOutputSection } from '@/types/TSlashCommand';
+import { CollapsibleBlockSection } from '@/types/TCollapsibleBlock';
 import { BaseChat } from '@/types/TChat';
 import { $createFolderContentNode } from './nodes/folder-node';
 import { $createMessageBadgeNode } from './nodes/message-badge-node';
 import { MessageMetadata, MessageRole } from '@/types/TMessage';
-import { $createSlashCommandOutputNode } from './nodes/slash-command-output-node';
+import { $createCollapsibleBlockNode } from './nodes/collapsible-block-node';
 
 /**
  * Hydrates a Lexical editor instance by transforming a linear chat text and associated metadata
@@ -19,7 +19,7 @@ import { $createSlashCommandOutputNode } from './nodes/slash-command-output-node
  * Handles three types of content:
  * 1. Plain text (converted to ParagraphNodes).
  * 2. Messages (converted to MessageBadgeNodes).
- * 3. Slash Command Outputs (Files, Trees, Diffs), which are either standalone or nested within Folders.
+ * 3. Collapsible Blocks (Files, Trees, Custom Commands), which are either standalone or nested within Folders.
  *
  * The function iterates through sorted metadata ranges, slicing the raw text to fill gaps,
  * and reconstructing the hierarchy for nested folder content.
@@ -30,18 +30,23 @@ function initializeEditorState(editor: LexicalEditor, chat: BaseChat) {
         root.clear();
 
         const text = chat.text;
-        const folders = chat.slash_command_output_sections.filter((s) => s.type === 'folder');
-        const outputSections = chat.slash_command_output_sections.filter((s) => s.type !== 'folder');
 
-        const folderContentMap = new Map<string, SlashCommandOutputSection[]>();
+        // ✅ CORRECT
+        const collapsibleBlocks = chat.collapsible_blocks || [];
+        const folders = collapsibleBlocks.filter((s) => s.icon === 'Folder');
+        const blocks = collapsibleBlocks.filter((s) => s.icon !== 'Folder');
+
+        // Map folders to their contained blocks
+        const folderContentMap = new Map<string, CollapsibleBlockSection[]>();
         folders.forEach((folder) => {
-            const contained = outputSections.filter(
+            const contained = blocks.filter(
                 (s) => s.range.start >= folder.range.start && s.range.end <= folder.range.end
             );
             folderContentMap.set(`${folder.range.start}-${folder.range.end}`, contained);
         });
 
-        const standaloneSections = outputSections.filter(
+        // Identify standalone blocks (not inside any folder)
+        const standaloneBlocks = blocks.filter(
             (s) => !folders.some((folder) => s.range.start >= folder.range.start && s.range.end <= folder.range.end)
         );
 
@@ -54,15 +59,13 @@ function initializeEditorState(editor: LexicalEditor, chat: BaseChat) {
             })),
             ...folders.map((s) => ({
                 kind: 'folder' as const,
-                type: s.type,
                 start: s.range.start,
                 end: s.range.end,
                 data: s,
                 containedSections: folderContentMap.get(`${s.range.start}-${s.range.end}`) || []
             })),
-            ...standaloneSections.map((s) => ({
-                kind: 'section' as const,
-                type: s.type,
+            ...standaloneBlocks.map((s) => ({
+                kind: 'block' as const,
                 start: s.range.start,
                 end: s.range.end,
                 data: s
@@ -87,26 +90,16 @@ function initializeEditorState(editor: LexicalEditor, chat: BaseChat) {
             });
         };
 
-        const createOutputNodeFromSection = (section: SlashCommandOutputSection, content: string) => {
-            let metadata = '';
-            if (section.type === 'file') {
-                metadata = section.metadata?.filePath as string;
-            } else if (section.type === 'tree') {
-                metadata = section.metadata?.rootPath as string;
-            } else {
-                metadata = (section.metadata as any)?.value || JSON.stringify(section.metadata);
-            }
-
-            // ✅ RÉSOLUTION DU CONFLIT : On garde la version avec le paramètre icon
-            const node = $createSlashCommandOutputNode(
-                section.type, 
-                metadata, 
-                section.metadata?.extension as string,
-                true,
-                section.icon  // ⭐ 5ème paramètre : restaure l'icône depuis la DB
+        const createBlockNodeFromSection = (section: CollapsibleBlockSection, content: string) => {
+            // Create CollapsibleBlockNode with simplified parameters
+            const node = $createCollapsibleBlockNode(
+                section.icon,
+                section.label,
+                section.metadata,
+                true  // collapsed by default
             );
 
-            // Content includes wrapper lines (```type metadata ... ```) as the range covers the whole block
+            // Content includes wrapper lines (```md metadata ... ```) as the range covers the whole block
             const lines = content.split('\n');
             lines.forEach((line) => {
                 const p = $createParagraphNode();
@@ -141,22 +134,22 @@ function initializeEditorState(editor: LexicalEditor, chat: BaseChat) {
                 const containedSections = item.containedSections;
 
                 const folderNode = $createFolderContentNode(
-                    folderSection.metadata?.folderPath as string,
-                    folderSection.label
+                    folderSection.metadata,  // folder path
+                    folderSection.label      // folder name
                 );
 
-                containedSections.forEach((childSection: SlashCommandOutputSection) => {
+                containedSections.forEach((childSection: CollapsibleBlockSection) => {
                     const fullContent = text.substring(childSection.range.start, childSection.range.end);
-                    const childNode = createOutputNodeFromSection(childSection, fullContent);
+                    const childNode = createBlockNodeFromSection(childSection, fullContent);
                     folderNode.append(childNode);
                 });
 
                 root.append(folderNode);
                 lastIndex = item.end;
-            } else if (item.kind === 'section') {
+            } else if (item.kind === 'block') {
                 const section = item.data;
                 const fullContent = text.substring(section.range.start, section.range.end);
-                const node = createOutputNodeFromSection(section, fullContent);
+                const node = createBlockNodeFromSection(section, fullContent);
                 root.append(node);
                 lastIndex = section.range.end;
             }
@@ -177,9 +170,8 @@ function initializeEditorState(editor: LexicalEditor, chat: BaseChat) {
             root.getChildrenSize() === 0 ||
             (lastChild &&
                 (lastChild.getType() === 'message-badge' ||
-                    lastChild.getType() === 'file-content' ||
                     lastChild.getType() === 'folder-content' ||
-                    lastChild.getType() === 'slash-command-output'));
+                    lastChild.getType() === 'collapsible-block'));
 
         if (needsParagraph) {
             root.append($createParagraphNode());
@@ -189,12 +181,12 @@ function initializeEditorState(editor: LexicalEditor, chat: BaseChat) {
 
 interface EditorProps {
     chat: BaseChat;
-    onSlashCommandSectionsChange: (sections: SlashCommandOutputSection[]) => void;
+    onCollapsibleBlocksChange: (blocks: CollapsibleBlockSection[]) => void;
     onChange: (text: string) => void;
     onMessagesChange: (messages: MessageMetadata[]) => void;
 }
 
-export default function Editor({ chat, onChange, onSlashCommandSectionsChange, onMessagesChange }: EditorProps) {
+export default function Editor({ chat, onChange, onCollapsibleBlocksChange, onMessagesChange }: EditorProps) {
     const initialConfig = {
         namespace: 'LLM Panel Editor',
         theme: editorTheme,
@@ -210,7 +202,7 @@ export default function Editor({ chat, onChange, onSlashCommandSectionsChange, o
             <ChatEditorProvider
                 chat={chat}
                 onChatUpdate={onChange}
-                onSlashCommandSectionsChange={onSlashCommandSectionsChange}
+                onCollapsibleBlocksChange={onCollapsibleBlocksChange}
                 onMessagesChange={onMessagesChange}
             >
                 <SharedHistoryContent>

@@ -8,56 +8,41 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { cn } from '@/lib/utils';
+import { loadCommandsRegistry } from '@/commands/commands-registry';
+import { Command } from '@/commands/types';
+import { useCommands } from '@/commands/commands-provider';
 import { useChatEditor } from '@/editor/providers/chat-editor-provider';
-import { FilePickerModal, FileTreeItem } from '@/editor/plugins/slash-command-plugin/options/file-option';
-import { RegisteredCommand } from '@/types/TCommand';
-import { CommandExecutionModal } from '@/editor/plugins/slash-command-plugin/components/command-execution-modal';
-import { toast } from 'sonner';
-import { handleFileCommand } from './handlers/file-handler';
-import { handleTreeCommand } from './handlers/tree-handler';
-import { ComponentPickerOption } from '@/editor/plugins/slash-command-plugin/options/base';
+import { ComponentPickerOption } from './base';
 
-/**
- * Plugin to provide a slash command menu with dynamic registry support.
- * 
- * Features:
- * - Loads commands from backend registry (Core + Custom)
- * - Generates menu options dynamically
- * - Routes execution to appropriate handlers
- * - Supports custom commands with generic execution modal
- */
 export default function SlashCommandPlugin(): React.JSX.Element {
-    const { chat, worktree } = useChatEditor();
     const [editor] = useLexicalComposerContext();
     const [queryString, setQueryString] = useState<string | null>(null);
-
+    
+    // Get worktree and fileExclusions from chat context
+    const { chat } = useChatEditor();
+    const worktree = chat.worktree;
+    const fileExclusions = chat.fileExclusions || [];
+    
+    // Consume the CommandsProvider
+    const commands = useCommands();
+    
     // Registry state
-    const [registry, setRegistry] = useState<RegisteredCommand[]>([]);
-
-    // File picker state (for /file command)
-    const [showFilePicker, setShowFilePicker] = useState(false);
-    const [fileTree, setFileTree] = useState<FileTreeItem[]>([]);
-    const [fileCommandIcon, setFileCommandIcon] = useState<string>('File');  // Icon for /file command
-
-    // Command execution modal state (for custom commands)
-    const [showCommandModal, setShowCommandModal] = useState(false);
-    const [selectedCommand, setSelectedCommand] = useState<RegisteredCommand | null>(null);
-
+    const [registry, setRegistry] = useState<Command[]>([]);
+    
     // Load the registry on mount
     useEffect(() => {
-        window.electronAPI.commands.getRegistry()
-            .then((commands) => {
-                setRegistry(commands);
-                console.log(`✅ [SlashCommandPlugin] Loaded ${commands.length} commands`);
+        loadCommandsRegistry()
+            .then((loadedCommands) => {
+                setRegistry(loadedCommands);
+                console.log(`✅ [SlashCommandPlugin] Loaded ${loadedCommands.length} commands`);
             })
-            .catch((error) => {
+            .catch((error: unknown) => {
                 console.error('❌ Failed to load commands registry:', error);
-                toast.error('Failed to load slash commands. Please restart the app.');
             });
     }, []);
-
+    
     const checkForTriggerMatch = useBasicTypeaheadTriggerMatch('/', { minLength: 0 });
-
+    
     // Generate options dynamically from registry
     const options = useMemo(() => {
         const opts = registry.map(
@@ -65,24 +50,24 @@ export default function SlashCommandPlugin(): React.JSX.Element {
                 new ComponentPickerOption(cmd.name, {
                     keywords: [cmd.name, cmd.description],
                     desc: cmd.description,
-                    onSelect: () => {} // Handled in onSelectOption
+                    onSelect: () => {}
                 })
         );
-
+        
         if (!queryString) return opts;
-
+        
         const regex = new RegExp(queryString, 'i');
         return opts.filter(
             (option) => regex.test(option.title) || option.keywords.some((keyword: string) => regex.test(keyword))
         );
     }, [registry, queryString]);
-
+    
+    // Execute command when selected
     const onSelectOption = useCallback(
         (
             selectedOption: ComponentPickerOption,
             nodeToRemove: TextNode | null,
-            closeMenu: () => void,
-            matchingString: string
+            closeMenu: () => void
         ) => {
             const command = registry.find((c) => c.name === selectedOption.title);
             if (!command) {
@@ -90,54 +75,20 @@ export default function SlashCommandPlugin(): React.JSX.Element {
                 closeMenu();
                 return;
             }
-
+            
             nodeToRemove?.remove();
-
-            // Route based on command type
-            if (command.type === 'core') {
-                // Base context for all Core Commands
-                const baseContext = {
-                    editor,
-                    worktree,
-                    fileExclusions: chat.fileExclusions,
-                    icon: command.icon
-                };
-
-                // Mapping of Core Command handlers
-                const coreHandlers: Record<string, () => Promise<void>> = {
-                    'file': () => {
-                        setFileCommandIcon(command.icon);
-                        return handleFileCommand({
-                            ...baseContext,
-                            setFileTree,
-                            setShowFilePicker
-                        });
-                    },
-                    'tree': () => handleTreeCommand(baseContext)
-                };
-
-                const handler = coreHandlers[command.name];
-                
-                if (handler) {
-                    handler().catch((error) => {
-                        console.error(`Failed to execute /${command.name}:`, error);
-                        toast.error(`Command failed: ${error.message}`);
-                    });
-                } else {
-                    console.warn(`No handler found for core command: ${command.name}`);
-                    toast.error(`Command "${command.name}" is not implemented yet`);
-                }
-            } else {
-                // Custom Commands: open execution modal
-                setSelectedCommand(command);
-                setShowCommandModal(true);
-            }
-
             closeMenu();
+            
+            // Create context with worktree and fileExclusions
+            const context = commands.createContext(editor, worktree, fileExclusions);
+            
+            Promise.resolve(command.execute(context)).catch((error: unknown) => {
+                console.error(`Failed to execute /${command.name}:`, error);
+            });
         },
-        [registry, worktree, chat.fileExclusions, editor, setFileTree, setShowFilePicker]
+        [registry, editor, commands, worktree, fileExclusions]
     );
-
+    
     return (
         <>
             <LexicalTypeaheadMenuPlugin<ComponentPickerOption>
@@ -157,7 +108,7 @@ export default function SlashCommandPlugin(): React.JSX.Element {
                               >
                                   {options.map((option, i: number) => {
                                       const isSelected = selectedIndex === i;
-
+                                      
                                       return (
                                           <div
                                               key={option.key}
@@ -205,28 +156,12 @@ export default function SlashCommandPlugin(): React.JSX.Element {
                         : null
                 }
             />
-
-            {/* File Picker Modal (for /file command) */}
-            {showFilePicker && (
-                <FilePickerModal 
-                    editor={editor} 
-                    fileTree={fileTree} 
-                    icon={fileCommandIcon}
-                    onClose={() => setShowFilePicker(false)} 
-                />
-            )}
-
-            {/* Command Execution Modal (for custom commands) */}
-            {showCommandModal && selectedCommand && (
-                <CommandExecutionModal
-                    editor={editor}
-                    command={selectedCommand}
-                    onClose={() => {
-                        setShowCommandModal(false);
-                        setSelectedCommand(null);
-                    }}
-                />
-            )}
+            
+            {/* Auto-render all UIComponents */}
+            {registry.map((cmd) => {
+                const UIComponent = cmd.UIComponent;
+                return UIComponent ? <UIComponent key={cmd.name} /> : null;
+            })}
         </>
     );
 }

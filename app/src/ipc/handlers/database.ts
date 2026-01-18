@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { Chat, CreateChatInput, UpdateChatInput } from '@/types/TChat';
+import { SavedChat, CreateChatInput, UpdateChatInput } from '@/types/TChat';
 import { Prompt, CreatePromptInput, UpdatePromptInput } from '@/types/TPrompt';
 import { Settings, DEFAULT_SETTINGS } from '@/types/TSettings';
 import { Mutex } from 'async-mutex';
@@ -75,17 +75,17 @@ export async function updateSettings(settings: Settings): Promise<void> {
 // CHATS
 // ============================================================================
 
-export async function getAllChats(): Promise<Chat[]> {
+export async function getAllChats(): Promise<SavedChat[]> {
     try {
         const files = await fs.readdir(CHATS_FOLDER);
         const jsonFiles = files.filter((file) => file.endsWith('.json'));
 
-        const chats: Chat[] = [];
+        const chats: SavedChat[] = [];
         for (const file of jsonFiles) {
             try {
                 const filePath = path.join(CHATS_FOLDER, file);
                 const data = await fs.readFile(filePath, 'utf-8');
-                const chat = JSON.parse(data) as Chat;
+                const chat = JSON.parse(data) as SavedChat;
                 chats.push(chat);
             } catch (error) {
                 console.error(`❌ Error reading chat file ${file}:`, error);
@@ -99,11 +99,11 @@ export async function getAllChats(): Promise<Chat[]> {
     }
 }
 
-export async function getChatById(id: string): Promise<Chat | null> {
+export async function getChatById(id: string): Promise<SavedChat | null> {
     const filePath = path.join(CHATS_FOLDER, `${id}.json`);
     try {
         const data = await fs.readFile(filePath, 'utf-8');
-        return JSON.parse(data) as Chat;
+        return JSON.parse(data) as SavedChat;
     } catch (error: any) {
         if (error.code === 'ENOENT') {
             return null;
@@ -112,7 +112,7 @@ export async function getChatById(id: string): Promise<Chat | null> {
     }
 }
 
-export async function updateChat(id: string, updates: UpdateChatInput): Promise<Chat> {
+export async function updateChat(id: string, updates: UpdateChatInput): Promise<SavedChat> {
     const lock = getLock(id);
 
     return lock.runExclusive(async () => {
@@ -125,7 +125,7 @@ export async function updateChat(id: string, updates: UpdateChatInput): Promise<
                 throw new Error(`Chat ${id} not found`);
             }
 
-            const updatedChat: Chat = {
+            const updatedChat: SavedChat = {
                 ...chat,
                 ...updates,
                 updatedAt: Date.now()
@@ -154,18 +154,18 @@ export async function updateChat(id: string, updates: UpdateChatInput): Promise<
     });
 }
 
-export async function createChat(input: CreateChatInput): Promise<Chat> {
+export async function createChat(input: CreateChatInput): Promise<SavedChat> {
     try {
         const settings = await getSettings();
         const id = crypto.randomUUID();
         const now = Date.now();
 
-        const chat: Chat = {
+        const chat: SavedChat = {
             id,
             ...input,
             text: input.text ?? '',
             messages: input.messages ?? [],
-            slash_command_output_sections: input.slash_command_output_sections ?? [],
+            collapsible_blocks: input.collapsible_blocks ?? [],
             fileExclusions: input.fileExclusions.length > 0 ? input.fileExclusions : [...settings.globalFileExclusions],
             createdAt: now,
             updatedAt: now

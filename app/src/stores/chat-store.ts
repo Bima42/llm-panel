@@ -1,5 +1,5 @@
 import { createStore } from 'zustand/vanilla';
-import { Chat, DraftChat, CreateChatInput, UpdateChatInput } from '@/types/TChat';
+import { SavedChat, DraftChat, CreateChatInput, UpdateChatInput } from '@/types/TChat';
 import { Model as OpenRouterModel } from '@openrouter/sdk/models';
 import { MessageMetadata } from '@/types/TMessage';
 import { exportChatToString } from '@/lib/chat-helpers';
@@ -8,8 +8,8 @@ const DEFAULT_MODEL_ID = 'anthropic/claude-3.5-sonnet';
 
 export interface ChatStoreState {
     // State
-    chats: Chat[];
-    currentChat: Chat | null;
+    chats: SavedChat[];
+    currentChat: SavedChat | null;
     currentDraft: DraftChat | null;
 
     isLoading: boolean;
@@ -29,12 +29,12 @@ export interface ChatStoreState {
 
     // Chat Actions
     loadChat: (id: string) => Promise<void>;
-    createChat: (input: CreateChatInput) => Promise<Chat | null>;
+    createChat: (input: CreateChatInput) => Promise<SavedChat | null>;
     updateCurrentChat: (updates: UpdateChatInput) => Promise<void>;
     deleteChat: (id: string) => Promise<void>;
 
     // Shared Actions
-    setCurrentChat: (chat: Chat | null) => void;
+    setCurrentChat: (chat: SavedChat | null) => void;
     setLLMModel: (modelId: string) => Promise<void>;
     getModel: () => OpenRouterModel | undefined;
     getText: () => string;
@@ -104,7 +104,7 @@ export const chatStore = createStore<ChatStoreState>()((set, get) => ({
             fileExclusions: defaultExclusions,
             text: '',
             messages: [generateFirstChatMessage()],
-            slash_command_output_sections: []
+            collapsible_blocks: []
         };
 
         set({ currentDraft: draft, currentChat: null, error: null });
@@ -218,7 +218,7 @@ export const chatStore = createStore<ChatStoreState>()((set, get) => ({
         }
     },
 
-    setCurrentChat: (chat: Chat | null) => {
+    setCurrentChat: (chat: SavedChat | null) => {
         set({ currentChat: chat, currentDraft: null });
     },
 

@@ -11,7 +11,8 @@ interface CollapsibleHeaderConfig {
 }
 
 /**
- * Creates the DOM structure for a collapsible node header (used by File, Folder, and most of the Slash Command nodes)
+ * Creates the DOM structure for a collapsible block header.
+ * Used by CollapsibleBlockNode and FolderContentNode.
  */
 export function createCollapsibleHeader({
     icon,

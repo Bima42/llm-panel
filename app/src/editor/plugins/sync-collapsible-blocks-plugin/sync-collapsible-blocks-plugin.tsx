@@ -4,8 +4,8 @@ import { useChatEditor } from '@/editor/providers/chat-editor-provider';
 import { $getRoot, LexicalNode } from 'lexical';
 import { $isFolderContentNode } from '@/editor/nodes/folder-node';
 import { $isMessageBadgeNode } from '@/editor/nodes/message-badge-node';
-import { $isSlashCommandOutputNode } from '@/editor/nodes/slash-command-output-node';
-import { SlashCommandOutputSection } from '@/types/TSlashCommand';
+import { $isCollapsibleBlockNode } from '@/editor/nodes/collapsible-block-node';
+import { CollapsibleBlockSection } from '@/types/TCollapsibleBlock';
 import { MessageMetadata } from '@/types/TMessage';
 
 function parseMessageId(msgId: string): { replica_id: number; value: number } {
@@ -17,49 +17,31 @@ function parseMessageId(msgId: string): { replica_id: number; value: number } {
 }
 
 /**
- * Processes a SlashCommandOutputNode and returns its text content along with a structured section.
- * @param node - The LexicalNode to process.
- * @param runningOffset - The current offset in the document.
+ * Processes a CollapsibleBlockNode and returns its text content along with a structured section.
+ * 
+ * This function is much simpler than the old processOutputNode because CollapsibleBlockNode
+ * has no conditional logic - just direct property access.
+ * 
+ * @param node - The LexicalNode to process
+ * @param runningOffset - The current offset in the document
+ * @returns Object with text, section, and new offset, or null if not a CollapsibleBlockNode
  */
-function processOutputNode(
+function processCollapsibleBlockNode(
     node: LexicalNode,
     runningOffset: number
-): { text: string; section: SlashCommandOutputSection; newOffset: number } | null {
-    const isGeneric = $isSlashCommandOutputNode(node);
-
-    if (!isGeneric) return null;
+): { text: string; section: CollapsibleBlockSection; newOffset: number } | null {
+    if (!$isCollapsibleBlockNode(node)) return null;
 
     const nodeText = node.getTextContent();
     const start = runningOffset;
     const end = runningOffset + nodeText.length;
 
-    let section: SlashCommandOutputSection;
-
-    // Generic SlashCommandOutputNode
-    const type = node.__outputType;
-    const metadata = node.__metadata;
-    const label = node.getLabel();
-
-    // Construct metadata object based on type
-    let sectionMetadata: any = { value: metadata };
-
-    if (type === 'file') {
-        sectionMetadata = {
-            filePath: metadata,
-            extension: metadata.split('.').pop() || 'txt'
-        };
-    } else if (type === 'tree') {
-        sectionMetadata = {
-            rootPath: metadata
-        };
-    }
-
-    section = {
+    // Simple extraction - no conditional logic needed
+    const section: CollapsibleBlockSection = {
         range: { start, end },
-        icon: node.__icon || 'File',
-        label: label,
-        type: type,
-        metadata: sectionMetadata
+        icon: node.__icon,
+        label: node.__label,
+        metadata: node.__metadata
     };
 
     return {
@@ -69,10 +51,27 @@ function processOutputNode(
     };
 }
 
-export default function SyncSlashSectionsPlugin() {
+/**
+ * Plugin that synchronizes the editor state with the database.
+ * 
+ * This plugin:
+ * 1. Listens to editor updates
+ * 2. Extracts CollapsibleBlockNodes and their positions
+ * 3. Extracts MessageBadgeNodes and their positions
+ * 4. Syncs the full text content
+ * 5. Calls the appropriate callbacks when changes are detected
+ * 
+ * The plugin skips updates during streaming for performance.
+ */
+export default function SyncCollapsibleBlocksPlugin() {
     const [editor] = useLexicalComposerContext();
-    const { onSlashCommandSectionsChange, onChatUpdate, onMessagesChange, messages, slashCommandSections } =
-        useChatEditor();
+    const { 
+        onCollapsibleBlocksChange, 
+        onChatUpdate, 
+        onMessagesChange, 
+        messages, 
+        collapsibleBlocks 
+    } = useChatEditor();
 
     const lastSyncedText = useRef<string | null>(null);
 
@@ -89,7 +88,7 @@ export default function SyncSlashSectionsPlugin() {
 
                 let runningOffset = 0;
                 let newText = '';
-                const newSections: SlashCommandOutputSection[] = [];
+                const newSections: CollapsibleBlockSection[] = [];
                 const updatedMessages: MessageMetadata[] = [];
 
                 const messageMap =
@@ -98,18 +97,21 @@ export default function SyncSlashSectionsPlugin() {
                         : new Map();
 
                 for (const node of children) {
+                    // Handle FolderContentNode (contains CollapsibleBlockNodes)
                     if ($isFolderContentNode(node)) {
                         const folderStart = runningOffset;
                         const folderChildren = node.getChildren();
                         let folderText = '';
 
+                        // Process each CollapsibleBlockNode inside the folder
                         for (const childNode of folderChildren) {
-                            const result = processOutputNode(childNode, runningOffset);
+                            const result = processCollapsibleBlockNode(childNode, runningOffset);
                             if (result) {
                                 folderText += result.text;
                                 newSections.push(result.section);
                                 runningOffset = result.newOffset;
 
+                                // Add newline between files in folder
                                 if (childNode !== folderChildren[folderChildren.length - 1]) {
                                     folderText += '\n';
                                     runningOffset += 1;
@@ -119,24 +121,24 @@ export default function SyncSlashSectionsPlugin() {
 
                         const folderEnd = runningOffset;
 
+                        // Add folder section (placed before its children in the array)
                         newSections.unshift({
                             range: { start: folderStart, end: folderEnd },
-                            icon: 'folder',
+                            icon: 'Folder',
                             label: node.getFolderName(),
-                            type: 'folder',
-                            metadata: {
-                                folderPath: node.getFolderPath()
-                            }
+                            metadata: node.getFolderPath()
                         });
 
                         newText += folderText;
 
+                        // Add newline after folder if there's a next sibling
                         if (node.getNextSibling()) {
                             newText += '\n';
                             runningOffset += 1;
                         }
                     } else {
-                        const outputResult = processOutputNode(node, runningOffset);
+                        // Try to process as CollapsibleBlockNode
+                        const outputResult = processCollapsibleBlockNode(node, runningOffset);
 
                         if (outputResult) {
                             newText += outputResult.text;
@@ -148,6 +150,7 @@ export default function SyncSlashSectionsPlugin() {
                                 runningOffset += 1;
                             }
                         } else if ($isMessageBadgeNode(node)) {
+                            // Handle MessageBadgeNode
                             const msgId = node.__messageId;
                             const originalMsg = messageMap.get(msgId);
 
@@ -173,6 +176,7 @@ export default function SyncSlashSectionsPlugin() {
                                 });
                             }
                         } else {
+                            // Regular text content (ParagraphNode, etc.)
                             const textContent = node.getTextContent();
                             newText += textContent;
                             runningOffset += textContent.length;
@@ -185,21 +189,25 @@ export default function SyncSlashSectionsPlugin() {
                     }
                 }
 
+                // Sort sections by start position
                 newSections.sort((a, b) => a.range.start - b.range.start);
                 updatedMessages.sort((a, b) => a.start - b.start);
 
+                // Sync text if changed
                 if (newText !== lastSyncedText.current) {
                     lastSyncedText.current = newText;
                     onChatUpdate(newText);
                 }
 
+                // Sync sections if changed
                 if (
-                    newSections.length !== slashCommandSections.length ||
-                    JSON.stringify(newSections) !== JSON.stringify(slashCommandSections)
+                    newSections.length !== collapsibleBlocks.length ||
+                    JSON.stringify(newSections) !== JSON.stringify(collapsibleBlocks)
                 ) {
-                    onSlashCommandSectionsChange(newSections);
+                    onCollapsibleBlocksChange(newSections);
                 }
 
+                // Sync messages if changed
                 const messagesChanged =
                     updatedMessages.length !== messages.length ||
                     updatedMessages.some((m, i) => {
@@ -212,7 +220,7 @@ export default function SyncSlashSectionsPlugin() {
                 }
             });
         });
-    }, [editor, onChatUpdate, onSlashCommandSectionsChange, onMessagesChange, messages, slashCommandSections]);
+    }, [editor, onChatUpdate, onCollapsibleBlocksChange, onMessagesChange, messages, collapsibleBlocks]);
 
     return null;
 }

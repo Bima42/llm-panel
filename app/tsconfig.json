@@ -9,7 +9,6 @@
         "allowJs": true,
         "checkJs": false,
         "outDir": "./dist",
-        "rootDir": "./src",
         "removeComments": true,
         "esModuleInterop": true,
         "forceConsistentCasingInFileNames": true,

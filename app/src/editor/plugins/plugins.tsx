@@ -7,14 +7,15 @@ import { TabIndentationPlugin } from '@lexical/react/LexicalTabIndentationPlugin
 import { useSharedHistoryContext } from '@/editor/providers/shared-history-content';
 import SlashCommandPlugin from '@/editor/plugins/slash-command-plugin/slash-command-plugin';
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
-import SyncSlashSectionsPlugin from '@/editor/plugins/sync-slash-sections-plugin/sync-slash-commands-plugin';
+import SyncCollapsibleBlocksPlugin from '@/editor/plugins/sync-collapsible-blocks-plugin/sync-collapsible-blocks-plugin';
 import MessageBadgePlugin from '@/editor/plugins/message-badge-plugin/message-badge-plugin';
 import StreamingPlugin from '@/editor/plugins/streaming-plugin/streaming-plugin';
 import ShortcutsPlugin from '@/editor/plugins/shortcuts-plugin/shortcuts-plugin';
 import { MarkdownHighlightPlugin } from '@/editor/plugins/markdown-highlight-plugin/markdown-highlight-plugin';
 import { CodeHighlightPlugin } from '@/editor/plugins/markdown-highlight-plugin/code-highlight-plugin';
 import { CodeBlockFencePlugin } from '@/editor/plugins/markdown-highlight-plugin/code-block-fence-plugin';
-import SlashOutputNodeExitPlugin from '@/editor/plugins/slash-command-plugin/slash-output-node-exit-plugin';
+import CollapsibleBlockExitPlugin from '@/editor/plugins/collapsible-block-exit-plugin/collapsible-block-exit-plugin';
+import { CommandsProvider } from '@/commands/commands-provider';
 
 function Placeholder() {
     return <div className="pointer-events-none absolute top-1 left-1 text-muted-foreground opacity-50"></div>;
@@ -46,15 +47,19 @@ export default function EditorPlugins() {
             <TabIndentationPlugin />
 
             {/* Custom Plugins */}
-            <SlashOutputNodeExitPlugin />
+            <CollapsibleBlockExitPlugin />
             <CodeBlockFencePlugin />
             <MarkdownHighlightPlugin />
             <CodeHighlightPlugin />
             <ShortcutsPlugin />
             <MessageBadgePlugin />
             <StreamingPlugin />
-            <SlashCommandPlugin />
-            <SyncSlashSectionsPlugin />
+            
+            <CommandsProvider>
+                <SlashCommandPlugin />
+            </CommandsProvider>
+            
+            <SyncCollapsibleBlocksPlugin />
         </>
     );
 }

@@ -1,24 +1,53 @@
 import * as ReactDOM from 'react-dom';
-import { LexicalEditor } from 'lexical';
-import { RegisteredCommand } from '@/types/TCommand';
+import * as React from 'react';
 import { useCallback, useState } from 'react';
+import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
+import { useCommands } from '@/commands/commands-provider';
 import { SimpleButton } from '@/components/ui/simple-button';
 import { cn } from '@/lib/utils';
-import { insertSlashCommandOutput } from '@/editor/utils/insert-output';
+import { insertCollapsibleBlock } from '@/editor/utils/insert-collapsible-block';
 import { Loader2 } from 'lucide-react';
 
-interface CommandExecutionModalProps {
-    editor: LexicalEditor;
-    command: RegisteredCommand;
-    onClose: () => void;
-}
-
-export const CommandExecutionModal = ({ editor, command, onClose }: CommandExecutionModalProps) => {
+/**
+ * Generic execution modal for all Custom Commands.
+ * 
+ * This modal:
+ * - Consumes the CommandsProvider directly (no props)
+ * - Adapts to the manifest of the current command
+ * - Generates a dynamic form based on manifest.inputs
+ * - Validates required fields
+ * - Executes the command via IPC
+ * - Inserts the output into the editor
+ * 
+ * Supported input types:
+ * - text: Simple text input
+ * - select: Dropdown with predefined options
+ * - checkbox: Boolean toggle
+ * 
+ * Keyboard shortcuts:
+ * - Esc: Cancel
+ * - Ctrl/Cmd + Enter: Execute
+ * 
+ * Usage:
+ * - Opened automatically when a custom command is executed
+ * - No need to import/use directly - the registry handles it
+ */
+export function CommandExecutionModal() {
+    const [editor] = useLexicalComposerContext();
+    
+    // Consume the Provider directly (no props)
+    const { showCustomCommandModal, selectedManifest, closeCustomCommand } = useCommands();
+    
+    // Don't render if modal is not active or no manifest is selected
+    if (!showCustomCommandModal || !selectedManifest) {
+        return null;
+    }
+    
     // State for form inputs (key-value pairs)
     const [inputValues, setInputValues] = useState<Record<string, string>>(() => {
         // Initialize with default values from manifest
         const defaults: Record<string, string> = {};
-        command.manifest?.inputs.forEach((input) => {
+        selectedManifest.inputs.forEach((input) => {
             if (input.default) {
                 defaults[input.key] = input.default;
             } else if (input.type === 'checkbox') {
@@ -29,20 +58,18 @@ export const CommandExecutionModal = ({ editor, command, onClose }: CommandExecu
         });
         return defaults;
     });
-
+    
     const [isExecuting, setIsExecuting] = useState(false);
     const [error, setError] = useState<string | null>(null);
-
+    
     // Update input value
     const handleInputChange = (key: string, value: string) => {
         setInputValues((prev) => ({ ...prev, [key]: value }));
     };
-
+    
     // Validate required fields
     const validateInputs = (): boolean => {
-        if (!command.manifest) return false;
-
-        for (const input of command.manifest.inputs) {
+        for (const input of selectedManifest.inputs) {
             if (input.required) {
                 const value = inputValues[input.key];
                 if (!value || value.trim() === '') {
@@ -53,81 +80,74 @@ export const CommandExecutionModal = ({ editor, command, onClose }: CommandExecu
         }
         return true;
     };
-
+    
     // Execute the command
     const handleExecute = useCallback(async () => {
-        if (!command.manifest) return;
-
         // Validate inputs
         if (!validateInputs()) return;
-
+        
         setIsExecuting(true);
         setError(null);
-
+        
         try {
             // 1. Build CLI arguments from input values
             const args: string[] = [];
-            command.manifest.inputs.forEach((input) => {
+            selectedManifest.inputs.forEach((input) => {
                 const value = inputValues[input.key];
                 if (value && value.trim() !== '') {
                     args.push(`--${input.key}`, value);
                 }
             });
-
-            // 2. Execute the command via IPC (using specialized executeCustom handler)
-            // The backend will automatically resolve the CWD to commands/{commandName}/
+            
+            // 2. Execute the command via IPC
+            // The backend automatically resolves the CWD to commands/{commandName}/
             const output = await window.electronAPI.commands.executeCustom(
-                command.name,
-                command.manifest.executable,
+                selectedManifest.name,
+                selectedManifest.executable,
                 args
             );
-
+            
             // 3. Determine metadata for display
             // Use the first input value as metadata (e.g., URL for crawl command)
-            const firstInputKey = command.manifest.inputs[0]?.key;
+            const firstInputKey = selectedManifest.inputs[0]?.key;
             const metadata = firstInputKey ? inputValues[firstInputKey] : '';
-
-            // 4. Insert output into editor with icon from manifest
-            // fenceInfo is omitted to use the default "md ${metadata}" from insert-output
-            insertSlashCommandOutput(
+            
+            // 4. Insert output into editor
+            insertCollapsibleBlock(
                 editor,
-                command.name,
+                selectedManifest.icon,
+                selectedManifest.name,
                 metadata,
-                output,
-                undefined,      // fenceInfo - use default "md ${metadata}"
-                'txt',          // Default extension for custom commands
-                command.icon    // Icon from manifest (e.g., "Globe")
+                output
             );
-
+            
+            console.log(`✅ [/${selectedManifest.name}] Command executed successfully`);
+            
             // Close modal on success
-            onClose();
-        } catch (err: any) {
-            const errorMessage = err.message || 'Command execution failed';
+            closeCustomCommand();
+        } catch (err: unknown) {
+            const errorMessage = err instanceof Error ? err.message : 'Command execution failed';
             setError(errorMessage);
-            console.error('Command execution error:', err);
+            console.error(`❌ [/${selectedManifest.name}] Command execution error:`, err);
         } finally {
             setIsExecuting(false);
         }
-    }, [command, inputValues, editor, onClose]);
-
+    }, [selectedManifest, inputValues, editor, closeCustomCommand]);
+    
     // Handle keyboard shortcuts
     const handleKeyDown = useCallback(
         (e: React.KeyboardEvent) => {
             if (e.key === 'Escape' && !isExecuting) {
                 e.preventDefault();
-                onClose();
+                closeCustomCommand();
             } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !isExecuting) {
                 e.preventDefault();
                 handleExecute();
             }
         },
-        [isExecuting, onClose, handleExecute]
+        [isExecuting, closeCustomCommand, handleExecute]
     );
-
-    if (!command.manifest) {
-        return null; // Should never happen for custom commands
-    }
-
+    
     return ReactDOM.createPortal(
         <div
             className="fixed inset-0 z-[200] flex items-center justify-center bg-black/50 backdrop-blur-sm"
@@ -136,19 +156,19 @@ export const CommandExecutionModal = ({ editor, command, onClose }: CommandExecu
             <div className="w-[600px] max-h-[600px] flex flex-col bg-card rounded-sm font-mono text-foreground border border-border shadow-lg">
                 {/* Header */}
                 <div className="p-4 border-b border-border">
-                    <h2 className="text-lg font-semibold">{command.name}</h2>
-                    <p className="text-sm text-muted-foreground mt-1">{command.description}</p>
+                    <h2 className="text-lg font-semibold">{selectedManifest.name}</h2>
+                    <p className="text-sm text-muted-foreground mt-1">{selectedManifest.description}</p>
                 </div>
-
+                
                 {/* Body - Dynamic Form */}
                 <div className="flex-1 overflow-y-auto p-4 space-y-4">
-                    {command.manifest.inputs.map((input) => (
+                    {selectedManifest.inputs.map((input) => (
                         <div key={input.key} className="space-y-2">
                             <label htmlFor={input.key} className="text-sm font-medium flex items-center gap-1">
                                 {input.label}
                                 {input.required && <span className="text-red-500">*</span>}
                             </label>
-
+                            
                             {/* Text Input */}
                             {input.type === 'text' && (
                                 <input
@@ -163,10 +183,10 @@ export const CommandExecutionModal = ({ editor, command, onClose }: CommandExecu
                                     )}
                                     placeholder={input.default || `Enter ${input.label.toLowerCase()}`}
                                     disabled={isExecuting}
-                                    autoFocus={command.manifest.inputs[0].key === input.key}
+                                    autoFocus={selectedManifest.inputs[0].key === input.key}
                                 />
                             )}
-
+                            
                             {/* Select Input */}
                             {input.type === 'select' && input.options && (
                                 <select
@@ -188,7 +208,7 @@ export const CommandExecutionModal = ({ editor, command, onClose }: CommandExecu
                                     ))}
                                 </select>
                             )}
-
+                            
                             {/* Checkbox Input */}
                             {input.type === 'checkbox' && (
                                 <div className="flex items-center gap-2">
@@ -207,7 +227,7 @@ export const CommandExecutionModal = ({ editor, command, onClose }: CommandExecu
                             )}
                         </div>
                     ))}
-
+                    
                     {/* Error Message */}
                     {error && (
                         <div className="mt-4 p-3 bg-red-500/10 border border-red-500/30 rounded-sm text-red-500 text-sm">
@@ -215,7 +235,7 @@ export const CommandExecutionModal = ({ editor, command, onClose }: CommandExecu
                         </div>
                     )}
                 </div>
-
+                
                 {/* Footer */}
                 <div className="p-4 border-t border-border flex justify-between items-center">
                     <span className="text-xs text-muted-foreground">
@@ -224,7 +244,7 @@ export const CommandExecutionModal = ({ editor, command, onClose }: CommandExecu
                     </span>
                     <div className="flex gap-2">
                         <SimpleButton
-                            onClick={onClose}
+                            onClick={closeCustomCommand}
                             size="sm"
                             rounded="sm"
                             text="Cancel"
@@ -248,4 +268,4 @@ export const CommandExecutionModal = ({ editor, command, onClose }: CommandExecu
         </div>,
         document.body
     );
-};
+}

@@ -1,14 +1,14 @@
 import { createContext, useContext, ReactNode } from 'react';
 import { MessageMetadata } from '@/types/TMessage';
-import { SlashCommandOutputSection } from '@/types/TSlashCommand';
+import { CollapsibleBlockSection } from '@/types/TCollapsibleBlock';
 import { BaseChat } from '@/types/TChat';
 
 interface MessageContextType {
     chat: BaseChat;
     messages: MessageMetadata[];
-    slashCommandSections: SlashCommandOutputSection[];
+    collapsibleBlocks: CollapsibleBlockSection[];
     onChatUpdate: (text: string) => void;
-    onSlashCommandSectionsChange: (sections: SlashCommandOutputSection[]) => void;
+    onCollapsibleBlocksChange: (blocks: CollapsibleBlockSection[]) => void;
     onMessagesChange: (messages: MessageMetadata[]) => void;
     worktree?: string;
 }
@@ -18,13 +18,13 @@ const ChatEditorContext = createContext<MessageContextType | null>(null);
 export function ChatEditorProvider({
     chat,
     onChatUpdate,
-    onSlashCommandSectionsChange,
+    onCollapsibleBlocksChange,
     onMessagesChange,
     children
 }: {
     chat: BaseChat;
     onChatUpdate: (text: string) => void;
-    onSlashCommandSectionsChange: (sections: SlashCommandOutputSection[]) => void;
+    onCollapsibleBlocksChange: (blocks: CollapsibleBlockSection[]) => void;
     onMessagesChange: (messages: MessageMetadata[]) => void;
     children: ReactNode;
 }) {
@@ -34,12 +34,11 @@ export function ChatEditorProvider({
                 chat,
                 messages: chat.messages,
                 onChatUpdate: onChatUpdate,
-                slashCommandSections: chat.slash_command_output_sections,
-                onSlashCommandSectionsChange: onSlashCommandSectionsChange,
+                collapsibleBlocks: chat.collapsible_blocks || [],
+                onCollapsibleBlocksChange: onCollapsibleBlocksChange,
                 onMessagesChange: onMessagesChange,
                 worktree: chat.worktree
-            }}
-        >
+            }} >
             {children}
         </ChatEditorContext.Provider>
     );

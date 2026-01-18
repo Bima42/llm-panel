@@ -1,7 +1,7 @@
 import { BaseChat, Chat as TChat } from '@/types/TChat';
 import Editor from '@/editor';
 import { useCallback, useRef, useEffect } from 'react';
-import { SlashCommandOutputSection } from '@/types/TSlashCommand';
+import { CollapsibleBlockSection } from '@/types/TCollapsibleBlock';
 import { MessageMetadata } from '@/types/TMessage';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
@@ -46,17 +46,17 @@ export const Chat = ({ chat, onChatUpdate }: ChatProps) => {
         [onChatUpdate]
     );
 
-    const handleSlashCommandSectionsChange = useCallback(
-        (sections: SlashCommandOutputSection[]) => {
+    const handleCollapsibleBlocksChange = useCallback(
+        (blocks: CollapsibleBlockSection[]) => {
             const chat = chatRef.current;
             if (!chat) return;
 
             // Simple equality check to prevent infinite loops
-            if (JSON.stringify(chat.slash_command_output_sections) === JSON.stringify(sections)) {
+            if (JSON.stringify(chat.collapsible_blocks) === JSON.stringify(blocks)) {
                 return;
             }
 
-            onChatUpdate({ slash_command_output_sections: sections });
+            onChatUpdate({ collapsible_blocks: blocks });
         },
         [onChatUpdate]
     );
@@ -88,7 +88,7 @@ export const Chat = ({ chat, onChatUpdate }: ChatProps) => {
                         key={`${'id' in chat ? chat.id : 'draft'}`}
                         chat={chat}
                         onChange={handleEditorChange}
-                        onSlashCommandSectionsChange={handleSlashCommandSectionsChange}
+                        onCollapsibleBlocksChange={handleCollapsibleBlocksChange}
                         onMessagesChange={handleMessagesChange}
                     />
                 </div>
