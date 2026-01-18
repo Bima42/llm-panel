@@ -7,16 +7,17 @@ export const FENCES_PATTERN = '```';
  * Inserts a generic SlashCommandOutputNode with standard Markdown wrapping.
  * Structure:
  * [Node Header]
- * ```fenceInfo (default: type metadata)
+ * ```fenceInfo (default: md metadata)
  * content
  * ```
  *
  * @param editor LexicalEditor instance
- * @param type The internal node type (e.g., 'file', 'tree')
- * @param metadata The metadata string for the node (e.g., file path)
+ * @param type The internal node type (e.g., 'file', 'tree', 'crawl')
+ * @param metadata The metadata string for the node (e.g., file path, URL)
  * @param content The text content to go inside the block
- * @param fenceInfo Optional override for the markdown code fence line (e.g., "ts src/file.ts"). Defaults to "${type} ${metadata}"
+ * @param fenceInfo Optional override for the markdown code fence line (e.g., "ts src/file.ts"). Defaults to "md ${metadata}"
  * @param extension Optional file extension for syntax highlighting
+ * @param icon Optional Lucide icon name in PascalCase (e.g., "Globe", "Terminal"). Used for Custom Commands.
  */
 export function insertSlashCommandOutput(
     editor: LexicalEditor,
@@ -24,17 +25,18 @@ export function insertSlashCommandOutput(
     metadata: string,
     content: string,
     fenceInfo?: string,
-    extension?: string
+    extension?: string,
+    icon?: string
 ) {
     editor.update(() => {
         const selection = $getSelection();
         if (!$isRangeSelection(selection)) return;
 
-        const node = $createSlashCommandOutputNode(type, metadata, extension);
+        const node = $createSlashCommandOutputNode(type, metadata, extension, true, icon);
 
         // 1. Wrapper Start: ```fenceInfo
         const startNode = $createParagraphNode();
-        const fenceText = fenceInfo || `${type} ${metadata}`;
+        const fenceText = fenceInfo || `md ${metadata}`;
         startNode.append($createTextNode(`\`\`\`${fenceText}`));
         node.append(startNode);
 

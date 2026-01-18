@@ -1,6 +1,7 @@
 import { app } from 'electron';
 import { registerIPC } from './ipc/server';
 import { initialize } from './ipc/handlers/database';
+import { loadCommandsRegistry } from './ipc/handlers/commands-registry';
 import { createMainWindow } from './ipc/handlers/system';
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
@@ -10,6 +11,7 @@ if (require('electron-squirrel-startup')) {
 
 app.whenReady().then(async () => {
   await initialize();
+  await loadCommandsRegistry();
 
   registerIPC();
 

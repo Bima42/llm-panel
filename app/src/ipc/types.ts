@@ -1,6 +1,8 @@
 import * as database from './handlers/database';
 import * as agent from './handlers/agent';
 import * as system from './handlers/system';
+import * as commandsRegistry from './handlers/commands-registry';
+import * as commandExecutor from './handlers/command-executor';
 import { AgentEvents } from './handlers/agent';
 import { SystemEvents } from './handlers/system';
 
@@ -57,5 +59,13 @@ export interface ElectronAPI {
   // System: Omit 'createMainWindow' (Server-side lifecycle only)
   system: ApiModuleWithEvents<typeof system, SystemEvents, 'createMainWindow'>;
   
+  // Agent: With streaming events
   agent: ApiModuleWithEvents<typeof agent, AgentEvents>;
+
+  // Commands: Registry and execution
+  commands: {
+    getRegistry: ApiFunction<typeof commandsRegistry.getRegistry>;
+    execute: ApiFunction<typeof commandExecutor.executeCommand>;
+    executeCustom: (commandName: string, executable: string, args: string[]) => Promise<string>;
+  };
 }

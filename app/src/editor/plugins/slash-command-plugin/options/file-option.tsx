@@ -20,6 +20,13 @@ export interface FileTreeItem {
     displayPath?: string;
 }
 
+export type FileContent = {
+    path: string;
+    name: string;
+    content: string;
+    extension: string;
+};
+
 function flattenFileTree(items: FileTreeItem[], basePath: string = ''): FileTreeItem[] {
     const flat: FileTreeItem[] = [];
     for (const item of items) {
@@ -44,14 +51,7 @@ function collectFilesFromFolder(item: FileTreeItem): FileTreeItem[] {
     return files;
 }
 
-export type FileContent = {
-    path: string;
-    name: string;
-    content: string;
-    extension: string;
-};
-
-async function insertFolderNode(editor: LexicalEditor, folderPath: string, folderName: string, files: FileTreeItem[]) {
+async function insertFolderNode(editor: LexicalEditor, folderPath: string, folderName: string, files: FileTreeItem[], icon: string) {
     // Read all file contents in parallel
     const fileContents = await Promise.all(
         files.map(async (file) => {
@@ -73,7 +73,7 @@ async function insertFolderNode(editor: LexicalEditor, folderPath: string, folde
 
         // Create SlashCommandOutputNodes for each file inside the folder
         fileContents.forEach((file) => {
-            const fileNode = $createSlashCommandOutputNode('file', file.path, file.extension);
+            const fileNode = $createSlashCommandOutputNode('file', file.path, file.extension, true, icon);
 
             // Wrapper Start
             const startNode = $createParagraphNode();
@@ -101,21 +101,14 @@ async function insertFolderNode(editor: LexicalEditor, folderPath: string, folde
     });
 }
 
-export function slashFilePickerOption() {
-    return new ComponentPickerOption('file', {
-        keywords: ['file', 'folder'],
-        onSelect: () => {},
-        desc: 'Insert file or folder'
-    });
-}
-
 interface FilePickerModalProps {
     editor: LexicalEditor;
     fileTree: FileTreeItem[];
+    icon: string;
     onClose: () => void;
 }
 
-export const FilePickerModal = ({ editor, fileTree, onClose }: FilePickerModalProps) => {
+export const FilePickerModal = ({ editor, fileTree, icon, onClose }: FilePickerModalProps) => {
     const [fileSearchQuery, setFileSearchQuery] = useState('');
     const [selectedFileIndex, setSelectedFileIndex] = useState(0);
     const [isLoading, setIsLoading] = useState(false);
@@ -142,13 +135,14 @@ export const FilePickerModal = ({ editor, fileTree, onClose }: FilePickerModalPr
                         item.path,
                         file.content,
                         `${file.extension} ${item.path}`,
-                        file.extension
+                        file.extension,
+                        icon
                     );
                 } else if (item.type === 'folder') {
                     // Collect all files from the folder
                     const files = collectFilesFromFolder(item);
                     if (files.length > 0) {
-                        await insertFolderNode(editor, item.path, item.name, files);
+                        await insertFolderNode(editor, item.path, item.name, files, icon);
                     }
                 }
             } finally {
@@ -156,7 +150,7 @@ export const FilePickerModal = ({ editor, fileTree, onClose }: FilePickerModalPr
                 onClose();
             }
         },
-        [editor, onClose]
+        [editor, icon, onClose]
     );
 
     const handleKeyDown = useCallback(

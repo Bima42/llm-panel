@@ -56,7 +56,7 @@ function processOutputNode(
 
     section = {
         range: { start, end },
-        icon: type,
+        icon: node.__icon || 'File',
         label: label,
         type: type,
         metadata: sectionMetadata

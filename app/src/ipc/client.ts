@@ -64,6 +64,14 @@ export function exposeIPC(): void {
                 ipcRenderer.on('agent:stream:end', handler);
                 return () => ipcRenderer.removeListener('agent:stream:end', handler);
             }
+        },
+
+        // --- COMMANDS ---
+        commands: {
+            getRegistry: () => ipcRenderer.invoke('commands:getRegistry'),
+            execute: (executable, args, cwd) => ipcRenderer.invoke('commands:execute', executable, args, cwd),
+            executeCustom: (commandName, executable, args) => 
+                ipcRenderer.invoke('commands:executeCustom', commandName, executable, args)
         }
     };
 

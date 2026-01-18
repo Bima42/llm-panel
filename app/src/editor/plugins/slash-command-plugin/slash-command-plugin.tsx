@@ -1,45 +1,81 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { LexicalTypeaheadMenuPlugin, useBasicTypeaheadTriggerMatch } from '@lexical/react/LexicalTypeaheadMenuPlugin';
-import { LexicalEditor, TextNode } from 'lexical';
+import {
+    LexicalTypeaheadMenuPlugin,
+    useBasicTypeaheadTriggerMatch
+} from '@lexical/react/LexicalTypeaheadMenuPlugin';
+import { TextNode } from 'lexical';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import * as React from 'react';
-import { useCallback, useMemo, useState } from 'react';
 import * as ReactDOM from 'react-dom';
 import { cn } from '@/lib/utils';
 import { useChatEditor } from '@/editor/providers/chat-editor-provider';
-import {
-    FilePickerModal,
-    FileTreeItem,
-    slashFilePickerOption
-} from '@/editor/plugins/slash-command-plugin/options/file-option';
-import { slashTreeOption } from '@/editor/plugins/slash-command-plugin/options/tree-option';
+import { FilePickerModal, FileTreeItem } from '@/editor/plugins/slash-command-plugin/options/file-option';
+import { RegisteredCommand } from '@/types/TCommand';
+import { CommandExecutionModal } from '@/editor/plugins/slash-command-plugin/components/command-execution-modal';
+import { toast } from 'sonner';
+import { handleFileCommand } from './handlers/file-handler';
+import { handleTreeCommand } from './handlers/tree-handler';
 import { ComponentPickerOption } from '@/editor/plugins/slash-command-plugin/options/base';
 
-function getBaseOptions(worktree: string | undefined, fileExclusions: string[], editor: LexicalEditor) {
-    return [slashFilePickerOption(), slashTreeOption(worktree, fileExclusions, editor)];
-}
-
 /**
- * Plugin to provide a slash command menu for inserting components like file contents or file tree.
- * It uses ComponentPickerOption to define available commands.
+ * Plugin to provide a slash command menu with dynamic registry support.
+ * 
+ * Features:
+ * - Loads commands from backend registry (Core + Custom)
+ * - Generates menu options dynamically
+ * - Routes execution to appropriate handlers
+ * - Supports custom commands with generic execution modal
  */
 export default function SlashCommandPlugin(): React.JSX.Element {
     const { chat, worktree } = useChatEditor();
     const [editor] = useLexicalComposerContext();
     const [queryString, setQueryString] = useState<string | null>(null);
+
+    // Registry state
+    const [registry, setRegistry] = useState<RegisteredCommand[]>([]);
+
+    // File picker state (for /file command)
     const [showFilePicker, setShowFilePicker] = useState(false);
     const [fileTree, setFileTree] = useState<FileTreeItem[]>([]);
+    const [fileCommandIcon, setFileCommandIcon] = useState<string>('File');  // Icon for /file command
+
+    // Command execution modal state (for custom commands)
+    const [showCommandModal, setShowCommandModal] = useState(false);
+    const [selectedCommand, setSelectedCommand] = useState<RegisteredCommand | null>(null);
+
+    // Load the registry on mount
+    useEffect(() => {
+        window.electronAPI.commands.getRegistry()
+            .then((commands) => {
+                setRegistry(commands);
+                console.log(`✅ [SlashCommandPlugin] Loaded ${commands.length} commands`);
+            })
+            .catch((error) => {
+                console.error('❌ Failed to load commands registry:', error);
+                toast.error('Failed to load slash commands. Please restart the app.');
+            });
+    }, []);
 
     const checkForTriggerMatch = useBasicTypeaheadTriggerMatch('/', { minLength: 0 });
 
+    // Generate options dynamically from registry
     const options = useMemo(() => {
-        const baseOptions = getBaseOptions(worktree, chat.fileExclusions, editor);
-        if (!queryString) return baseOptions;
+        const opts = registry.map(
+            (cmd) =>
+                new ComponentPickerOption(cmd.name, {
+                    keywords: [cmd.name, cmd.description],
+                    desc: cmd.description,
+                    onSelect: () => {} // Handled in onSelectOption
+                })
+        );
+
+        if (!queryString) return opts;
 
         const regex = new RegExp(queryString, 'i');
-        return baseOptions.filter(
+        return opts.filter(
             (option) => regex.test(option.title) || option.keywords.some((keyword: string) => regex.test(keyword))
         );
-    }, [editor, queryString, worktree]);
+    }, [registry, queryString]);
 
     const onSelectOption = useCallback(
         (
@@ -48,29 +84,58 @@ export default function SlashCommandPlugin(): React.JSX.Element {
             closeMenu: () => void,
             matchingString: string
         ) => {
-            if (selectedOption.title === 'file') {
-                if (!worktree) {
-                    console.error('No worktree defined');
-                    closeMenu();
-                    return;
-                }
-
-                nodeToRemove?.remove();
-                window.electronAPI.system.readFileTree(worktree, chat.fileExclusions).then((tree) => {
-                    setFileTree(tree);
-                    setShowFilePicker(true);
-                });
+            const command = registry.find((c) => c.name === selectedOption.title);
+            if (!command) {
+                console.error(`Command not found in registry: ${selectedOption.title}`);
                 closeMenu();
-            } else {
-                // For other commands like /tree that execute immediately or handle their own logic
-                nodeToRemove?.remove();
-                // We don't wrap in editor.update here because the option's onSelect might be async
-                // or need to handle its own updates (like insertSlashCommandOutput does)
-                selectedOption.onSelect(matchingString);
-                closeMenu();
+                return;
             }
+
+            nodeToRemove?.remove();
+
+            // Route based on command type
+            if (command.type === 'core') {
+                // Base context for all Core Commands
+                const baseContext = {
+                    editor,
+                    worktree,
+                    fileExclusions: chat.fileExclusions,
+                    icon: command.icon
+                };
+
+                // Mapping of Core Command handlers
+                const coreHandlers: Record<string, () => Promise<void>> = {
+                    'file': () => {
+                        setFileCommandIcon(command.icon);
+                        return handleFileCommand({
+                            ...baseContext,
+                            setFileTree,
+                            setShowFilePicker
+                        });
+                    },
+                    'tree': () => handleTreeCommand(baseContext)
+                };
+
+                const handler = coreHandlers[command.name];
+                
+                if (handler) {
+                    handler().catch((error) => {
+                        console.error(`Failed to execute /${command.name}:`, error);
+                        toast.error(`Command failed: ${error.message}`);
+                    });
+                } else {
+                    console.warn(`No handler found for core command: ${command.name}`);
+                    toast.error(`Command "${command.name}" is not implemented yet`);
+                }
+            } else {
+                // Custom Commands: open execution modal
+                setSelectedCommand(command);
+                setShowCommandModal(true);
+            }
+
+            closeMenu();
         },
-        [editor, worktree, chat.fileExclusions]
+        [registry, worktree, chat.fileExclusions, editor, setFileTree, setShowFilePicker]
     );
 
     return (
@@ -141,8 +206,26 @@ export default function SlashCommandPlugin(): React.JSX.Element {
                 }
             />
 
+            {/* File Picker Modal (for /file command) */}
             {showFilePicker && (
-                <FilePickerModal editor={editor} fileTree={fileTree} onClose={() => setShowFilePicker(false)} />
+                <FilePickerModal 
+                    editor={editor} 
+                    fileTree={fileTree} 
+                    icon={fileCommandIcon}
+                    onClose={() => setShowFilePicker(false)} 
+                />
+            )}
+
+            {/* Command Execution Modal (for custom commands) */}
+            {showCommandModal && selectedCommand && (
+                <CommandExecutionModal
+                    editor={editor}
+                    command={selectedCommand}
+                    onClose={() => {
+                        setShowCommandModal(false);
+                        setSelectedCommand(null);
+                    }}
+                />
             )}
         </>
     );

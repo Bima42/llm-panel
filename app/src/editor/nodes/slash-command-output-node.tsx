@@ -8,9 +8,9 @@ import {
     DOMExportOutput,
     LexicalEditor
 } from 'lexical';
-import { File, Folder, GitGraph, Terminal } from 'lucide-react';
 import * as React from 'react';
 import { createCollapsibleHeader, updateCollapsibleHeader } from '@/editor/utils/slash-node-output-node-ui';
+import { getIconComponent } from '@/editor/utils/icon-mapper';
 
 export type SerializedSlashCommandOutputNode = Spread<
     {
@@ -18,6 +18,7 @@ export type SerializedSlashCommandOutputNode = Spread<
         metadata: string;
         extension: string;
         collapsed: boolean;
+        icon?: string;  // ⭐ Champ ajouté pour persister l'icône en DB
     },
     SerializedElementNode
 >;
@@ -27,6 +28,7 @@ export class SlashCommandOutputNode extends ElementNode {
     __metadata: string;
     __extension: string;
     __collapsed: boolean;
+    __icon?: string;  // ⭐ Propriété ajoutée pour stocker l'icône dynamique
 
     static getType(): string {
         return 'slash-command-output';
@@ -38,44 +40,60 @@ export class SlashCommandOutputNode extends ElementNode {
             node.__metadata,
             node.__extension,
             node.__collapsed,
+            node.__icon,  // ⭐ Clone l'icône aussi
             node.__key
         );
     }
 
-    constructor(outputType: string, metadata: string, extension?: string, collapsed: boolean = true, key?: NodeKey) {
+    constructor(
+        outputType: string,
+        metadata: string,
+        extension?: string,
+        collapsed: boolean = true,
+        icon?: string,  // ⭐ 5ème paramètre ajouté
+        key?: NodeKey
+    ) {
         super(key);
         this.__outputType = outputType;
         this.__metadata = metadata;
         this.__extension = extension || '';
         this.__collapsed = collapsed;
+        this.__icon = icon;  // ⭐ Stocke l'icône
     }
 
-    // Helper to get icon based on type
+    /**
+     * Returns the icon for this node.
+     * Uses the icon provided during node creation (from command registry).
+     * Fallback to File icon if no icon is specified.
+     * 
+     * ⭐ VERSION DYNAMIQUE : Supporte les custom commands avec n'importe quelle icône Lucide
+     */
     getIcon(): React.ReactNode {
-        switch (this.__outputType) {
-            case 'file':
-                return <File size={14} />;
-            case 'folder':
-                return <Folder size={14} />;
-            case 'tree':
-                return <GitGraph size={14} />;
-            case 'diff':
-                return <Terminal size={14} />;
-            default:
-                return <File size={14} />;
-        }
+        return getIconComponent(this.__icon || 'File');
     }
 
+    /**
+     * Returns the label for this node based on its type.
+     * 
+     * Format examples:
+     * - file: "MyComponent.tsx" (just filename)
+     * - tree: "Tree: /path/to/project"
+     * - custom commands: "crawl · https://example.com"
+     * 
+     * ⭐ FORMAT CUSTOM : Affiche "commandName · metadata" pour les custom commands
+     */
     getLabel(): string {
-        // For files, metadata is path, label is filename
         if (this.__outputType === 'file') {
             return this.__metadata.split('/').pop() || 'unknown';
         }
+        
         // For tree, metadata is root path
         if (this.__outputType === 'tree') {
             return `Tree: ${this.__metadata}`;
         }
-        return this.__metadata;
+        
+        // For custom commands, show command name + metadata
+        return `${this.__outputType} · ${this.__metadata}`;
     }
 
     createDOM(config: EditorConfig, editor: LexicalEditor): HTMLElement {
@@ -113,7 +131,8 @@ export class SlashCommandOutputNode extends ElementNode {
             serializedNode.outputType,
             serializedNode.metadata,
             serializedNode.extension,
-            serializedNode.collapsed
+            serializedNode.collapsed,
+            serializedNode.icon  // ⭐ Restaure l'icône depuis la DB
         );
     }
 
@@ -124,6 +143,7 @@ export class SlashCommandOutputNode extends ElementNode {
             metadata: this.__metadata,
             extension: this.__extension,
             collapsed: this.__collapsed,
+            icon: this.__icon,  // ⭐ Sauvegarde l'icône en DB
             type: 'slash-command-output',
             version: 1
         };
@@ -143,9 +163,10 @@ export function $createSlashCommandOutputNode(
     outputType: string,
     metadata: string,
     extension?: string,
-    collapsed: boolean = true
+    collapsed: boolean = true,
+    icon?: string  // ⭐ 5ème paramètre ajouté à la factory
 ): SlashCommandOutputNode {
-    return new SlashCommandOutputNode(outputType, metadata, extension, collapsed);
+    return new SlashCommandOutputNode(outputType, metadata, extension, collapsed, icon);
 }
 
 export function $isSlashCommandOutputNode(node: LexicalNode | null | undefined): node is SlashCommandOutputNode {

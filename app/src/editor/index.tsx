@@ -97,7 +97,14 @@ function initializeEditorState(editor: LexicalEditor, chat: BaseChat) {
                 metadata = (section.metadata as any)?.value || JSON.stringify(section.metadata);
             }
 
-            const node = $createSlashCommandOutputNode(section.type, metadata, section.metadata?.extension as string);
+            // ✅ RÉSOLUTION DU CONFLIT : On garde la version avec le paramètre icon
+            const node = $createSlashCommandOutputNode(
+                section.type, 
+                metadata, 
+                section.metadata?.extension as string,
+                true,
+                section.icon  // ⭐ 5ème paramètre : restaure l'icône depuis la DB
+            );
 
             // Content includes wrapper lines (```type metadata ... ```) as the range covers the whole block
             const lines = content.split('\n');

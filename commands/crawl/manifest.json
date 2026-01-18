@@ -1,0 +1,26 @@
+{
+    "name": "crawl",
+    "description": "Download a webpage and convert it to Markdown",
+    "icon": "Globe",
+    "executable": "python3 crawl.py",
+    "inputs": [
+        {
+            "key": "url",
+            "label": "URL",
+            "type": "text",
+            "required": true
+        },
+        {
+            "key": "depth",
+            "label": "Crawl Depth",
+            "type": "text",
+            "default": "1"
+        },
+        {
+            "key": "include-images",
+            "label": "Include Images",
+            "type": "checkbox",
+            "default": "false"
+        }
+    ]
+}

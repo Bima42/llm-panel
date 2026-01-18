@@ -2,6 +2,8 @@ import { ipcMain } from 'electron';
 import * as db from './handlers/database';
 import * as agent from './handlers/agent';
 import * as system from './handlers/system';
+import * as commandsRegistry from './handlers/commands-registry';
+import * as commandExecutor from './handlers/command-executor';
 import { readFileContent, readFileTree, readTree } from './handlers/system';
 
 // Event channel names used for streaming responses
@@ -24,6 +26,7 @@ export function registerIPC(): void {
     ipcMain.handle('file:read', (_, filePath) => readFileContent(filePath));
     ipcMain.handle('file:readFileTree', (_, folderPath, fileExclusions) => readFileTree(folderPath, fileExclusions));
     ipcMain.handle('file:readTree', (_, folderPath, fileExclusions) => readTree(folderPath, fileExclusions));
+    
     // ==========================================================================
     // DATABASE HANDLERS
     // ==========================================================================
@@ -74,6 +77,20 @@ export function registerIPC(): void {
 
     ipcMain.handle('agent:validateApiKey', (_, key) => agent.validateApiKey(key));
     ipcMain.handle('agent:getModels', () => agent.getModels());
+
+    // ==========================================================================
+    // COMMANDS REGISTRY HANDLERS
+    // ==========================================================================
+    ipcMain.handle('commands:getRegistry', () => commandsRegistry.getRegistry());
+    
+    ipcMain.handle('commands:execute', (_, executable, args, cwd) => 
+        commandExecutor.executeCommand(executable, args, cwd)
+    );
+
+    ipcMain.handle('commands:executeCustom', (_, commandName: string, executable: string, args: string[]) => {
+        const cwd = commandsRegistry.resolveCustomCommandCwd(commandName);
+        return commandExecutor.executeCommand(executable, args, cwd);
+    });
 
     console.log('✅ All IPC handlers registered successfully');
 }
