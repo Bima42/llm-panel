@@ -14,7 +14,6 @@ import ShortcutsPlugin from '@/editor/plugins/shortcuts-plugin/shortcuts-plugin'
 import { MarkdownHighlightPlugin } from '@/editor/plugins/markdown-highlight-plugin/markdown-highlight-plugin';
 import { CodeHighlightPlugin } from '@/editor/plugins/markdown-highlight-plugin/code-highlight-plugin';
 import { CodeBlockFencePlugin } from '@/editor/plugins/markdown-highlight-plugin/code-block-fence-plugin';
-import CollapsibleBlockExitPlugin from '@/editor/plugins/collapsible-block-exit-plugin/collapsible-block-exit-plugin';
 import { CommandsProvider } from '@/commands/commands-provider';
 
 function Placeholder() {
@@ -47,18 +46,17 @@ export default function EditorPlugins() {
             <TabIndentationPlugin />
 
             {/* Custom Plugins */}
-            <CollapsibleBlockExitPlugin />
             <CodeBlockFencePlugin />
             <MarkdownHighlightPlugin />
             <CodeHighlightPlugin />
             <ShortcutsPlugin />
             <MessageBadgePlugin />
             <StreamingPlugin />
-            
+
             <CommandsProvider>
                 <SlashCommandPlugin />
             </CommandsProvider>
-            
+
             <SyncCollapsibleBlocksPlugin />
         </>
     );

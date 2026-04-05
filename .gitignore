@@ -6,3 +6,7 @@ app/.vite/
 database/
 app/src/secrets.ts
 .env
+
+.cursor-workspaces/
+instructions/
+.llm/

@@ -19,7 +19,6 @@ import 'prismjs/components/prism-css';
 import 'prismjs/components/prism-python';
 import 'prismjs/components/prism-bash';
 import { $isCodeBlockNode } from '@/editor/nodes/code-block-node';
-import { $isCollapsibleBlockNode } from '@/editor/nodes/collapsible-block-node';
 
 const EXTENSION_TO_LANG: Record<string, string> = {
     ts: 'typescript',
@@ -36,7 +35,7 @@ const EXTENSION_TO_LANG: Record<string, string> = {
 const DEFAULT_LANGUAGE = 'txt';
 
 /**
- * Plugin to highlight code inside CodeBlockNode and CollapsibleBlockNode using Prism.js
+ * Plugin to highlight code inside CodeBlockNode using Prism.js
  * It transforms ParagraphNodes inside those nodes to apply syntax highlighting.
  */
 export function CodeHighlightPlugin() {
@@ -50,34 +49,22 @@ export function CodeHighlightPlugin() {
         return editor.registerNodeTransform(ParagraphNode, (node) => {
             const parent = node.getParent();
 
-            // Guard: Must be inside CollapsibleBlockNode OR CodeBlockNode
-            const isCollapsibleBlock = $isCollapsibleBlockNode(parent);
+            // Guard: Must be inside a CodeBlockNode
             const isCodeNode = $isCodeBlockNode(parent);
-
-            if (!isCollapsibleBlock && !isCodeNode) return;
+            if (!isCodeNode) return;
 
             // SKIP highlighting for the fence lines themselves in CodeBlockNode
-            if (isCodeNode) {
-                const children = parent.getChildren();
-                const isFirst = children[0]?.getKey() === node.getKey();
-                const isLast = children[children.length - 1]?.getKey() === node.getKey();
+            const children = parent.getChildren();
+            const isFirst = children[0]?.getKey() === node.getKey();
+            const isLast = children[children.length - 1]?.getKey() === node.getKey();
 
-                if (isFirst || isLast) {
-                    return;
-                }
+            if (isFirst || isLast) {
+                return;
             }
 
             // Determine language for syntax highlighting
-            let language = DEFAULT_LANGUAGE;
-            
-            if (isCollapsibleBlock) {
-                // CollapsibleBlockNode always uses Markdown
-                language = 'markdown';
-            } else if (isCodeNode) {
-                // CodeBlockNode can have various languages
-                const rawLang = parent.__language;
-                language = EXTENSION_TO_LANG[rawLang] || rawLang || DEFAULT_LANGUAGE;
-            }
+            const rawLang = parent.__language;
+            const language = EXTENSION_TO_LANG[rawLang] || rawLang || DEFAULT_LANGUAGE;
 
             const prismGrammar = Prism.languages[language];
             if (!prismGrammar) return;

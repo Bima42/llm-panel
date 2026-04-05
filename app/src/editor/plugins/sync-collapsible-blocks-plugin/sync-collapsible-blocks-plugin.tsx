@@ -1,12 +1,13 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { useEffect, useRef } from 'react';
 import { useChatEditor } from '@/editor/providers/chat-editor-provider';
-import { $getRoot, LexicalNode } from 'lexical';
-import { $isFolderContentNode } from '@/editor/nodes/folder-node';
+import { $getRoot, LexicalNode, $isTextNode, $isParagraphNode } from 'lexical';
 import { $isMessageBadgeNode } from '@/editor/nodes/message-badge-node';
-import { $isCollapsibleBlockNode } from '@/editor/nodes/collapsible-block-node';
 import { CollapsibleBlockSection } from '@/types/TCollapsibleBlock';
 import { MessageMetadata } from '@/types/TMessage';
+import { $isCollapsibleNode, CollapsibleNode, ChildSection } from '@/editor/nodes/collapsible-node';
+
+// ── Helpers ───────────────────────────────────────────────────────────────
 
 function parseMessageId(msgId: string): { replica_id: number; value: number } {
     const parts = msgId.split('-');
@@ -16,71 +17,110 @@ function parseMessageId(msgId: string): { replica_id: number; value: number } {
     };
 }
 
+// ── Extraction du CollapsibleNode ─────────────────────────────────────────
+
 /**
- * Processes a CollapsibleBlockNode and returns its text content along with a structured section.
- * 
- * This function is much simpler than the old processOutputNode because CollapsibleBlockNode
- * has no conditional logic - just direct property access.
- * 
- * @param node - The LexicalNode to process
- * @param runningOffset - The current offset in the document
- * @returns Object with text, section, and new offset, or null if not a CollapsibleBlockNode
+ * Extrait le texte et les sections d'un CollapsibleNode (DecoratorNode inline).
+ * Convertit les offsets relatifs des childSections en offsets absolus pour la DB.
  */
-function processCollapsibleBlockNode(
-    node: LexicalNode,
+function extractCollapsibleNode(
+    node: CollapsibleNode,
     runningOffset: number
-): { text: string; section: CollapsibleBlockSection; newOffset: number } | null {
-    if (!$isCollapsibleBlockNode(node)) return null;
+): { text: string; offset: number; sections: CollapsibleBlockSection[] } {
+    const text = node.__content;
+    const sectionStart = runningOffset;
+    const sectionEnd = sectionStart + text.length;
+    const sections: CollapsibleBlockSection[] = [];
 
-    const nodeText = node.getTextContent();
-    const start = runningOffset;
-    const end = runningOffset + nodeText.length;
-
-    // Simple extraction - no conditional logic needed
-    const section: CollapsibleBlockSection = {
-        range: { start, end },
+    // This node's own section
+    sections.push({
+        range: { start: sectionStart, end: sectionEnd },
         icon: node.__icon,
         label: node.__label,
         metadata: node.__metadata
-    };
+    });
 
-    return {
-        text: nodeText,
-        section,
-        newOffset: end
-    };
+    // Convert child sections from relative → absolute offsets
+    function addChildSections(children: ChildSection[], parentAbsStart: number) {
+        for (const child of children) {
+            const absStart = parentAbsStart + child.start;
+            const absEnd = parentAbsStart + child.end;
+            sections.push({
+                range: { start: absStart, end: absEnd },
+                icon: child.icon,
+                label: child.label,
+                metadata: child.metadata
+            });
+            if (child.children.length > 0) {
+                addChildSections(child.children, absStart);
+            }
+        }
+    }
+
+    addChildSections(node.__childSections, sectionStart);
+
+    return { text, offset: sectionEnd, sections };
 }
 
+// ── Node Processing ───────────────────────────────────────────────────────
+
 /**
- * Plugin that synchronizes the editor state with the database.
- * 
- * This plugin:
- * 1. Listens to editor updates
- * 2. Extracts CollapsibleBlockNodes and their positions
- * 3. Extracts MessageBadgeNodes and their positions
- * 4. Syncs the full text content
- * 5. Calls the appropriate callbacks when changes are detected
- * 
- * The plugin skips updates during streaming for performance.
+ * Recursively processes a node and its children to extract text and sections.
+ * Used for ParagraphNodes that may contain inline nodes.
  */
+function processNodeRecursive(
+    node: LexicalNode,
+    runningOffset: number
+): {
+    text: string;
+    offset: number;
+    sections: CollapsibleBlockSection[];
+} {
+    if ($isCollapsibleNode(node)) {
+        const result = extractCollapsibleNode(node, runningOffset);
+        return { text: result.text, offset: result.offset, sections: result.sections };
+    }
+
+    if ($isParagraphNode(node)) {
+        let text = '';
+        let offset = runningOffset;
+        const sections: CollapsibleBlockSection[] = [];
+        node.getChildren().forEach(child => {
+            const result = processNodeRecursive(child, offset);
+            text += result.text;
+            offset = result.offset;
+            sections.push(...result.sections);
+        });
+        return { text, offset, sections };
+    }
+
+    if ($isTextNode(node)) {
+        const text = node.getTextContent();
+        return { text, offset: runningOffset + text.length, sections: [] };
+    }
+
+    const text = node.getTextContent();
+    return { text, offset: runningOffset + text.length, sections: [] };
+}
+
+// ── Plugin ────────────────────────────────────────────────────────────────
+
 export default function SyncCollapsibleBlocksPlugin() {
     const [editor] = useLexicalComposerContext();
-    const { 
-        onCollapsibleBlocksChange, 
-        onChatUpdate, 
-        onMessagesChange, 
-        messages, 
-        collapsibleBlocks 
+    const {
+        onCollapsibleBlocksChange,
+        onChatUpdate,
+        onMessagesChange,
+        messages,
+        collapsibleBlocks
     } = useChatEditor();
 
     const lastSyncedText = useRef<string | null>(null);
 
     useEffect(() => {
         return editor.registerUpdateListener(({ editorState, tags }) => {
-            // Skip sync during streaming for better performance
-            if (tags.has('streaming')) {
-                return;
-            }
+            // Skip sync during streaming for performance
+            if (tags.has('streaming')) return;
 
             editorState.read(() => {
                 const root = $getRoot();
@@ -91,115 +131,78 @@ export default function SyncCollapsibleBlocksPlugin() {
                 const newSections: CollapsibleBlockSection[] = [];
                 const updatedMessages: MessageMetadata[] = [];
 
-                const messageMap =
-                    messages.length > 0
-                        ? new Map(messages.map((m) => [`${m.id.replica_id}-${m.id.value}`, m]))
-                        : new Map();
+                const messageMap = new Map(
+                    messages.map((m) => [`${m.id.replica_id}-${m.id.value}`, m])
+                );
 
                 for (const node of children) {
-                    // Handle FolderContentNode (contains CollapsibleBlockNodes)
-                    if ($isFolderContentNode(node)) {
-                        const folderStart = runningOffset;
-                        const folderChildren = node.getChildren();
-                        let folderText = '';
+                    // ── MessageBadgeNode: record position, no text contribution ──
+                    if ($isMessageBadgeNode(node)) {
+                        const msgId = node.__messageId;
+                        const originalMsg = messageMap.get(msgId);
 
-                        // Process each CollapsibleBlockNode inside the folder
-                        for (const childNode of folderChildren) {
-                            const result = processCollapsibleBlockNode(childNode, runningOffset);
-                            if (result) {
-                                folderText += result.text;
-                                newSections.push(result.section);
-                                runningOffset = result.newOffset;
-
-                                // Add newline between files in folder
-                                if (childNode !== folderChildren[folderChildren.length - 1]) {
-                                    folderText += '\n';
-                                    runningOffset += 1;
+                        if (originalMsg) {
+                            updatedMessages.push({
+                                ...originalMsg,
+                                start: runningOffset
+                            });
+                        } else {
+                            const parsedId = parseMessageId(msgId);
+                            updatedMessages.push({
+                                id: parsedId,
+                                start: runningOffset,
+                                metadata: {
+                                    role: node.__role,
+                                    status: 'Done',
+                                    timestamp: { replica_id: 0, value: Date.now() }
                                 }
-                            }
+                            });
                         }
+                        continue;
+                    }
 
-                        const folderEnd = runningOffset;
+                    // ── ParagraphNode (free text or inline nodes) ───────
+                    if ($isParagraphNode(node)) {
+                        const result = processNodeRecursive(node, runningOffset);
+                        newText += result.text;
+                        newSections.push(...result.sections);
+                        runningOffset = result.offset;
 
-                        // Add folder section (placed before its children in the array)
-                        newSections.unshift({
-                            range: { start: folderStart, end: folderEnd },
-                            icon: 'Folder',
-                            label: node.getFolderName(),
-                            metadata: node.getFolderPath()
-                        });
-
-                        newText += folderText;
-
-                        // Add newline after folder if there's a next sibling
                         if (node.getNextSibling()) {
                             newText += '\n';
                             runningOffset += 1;
                         }
-                    } else {
-                        // Try to process as CollapsibleBlockNode
-                        const outputResult = processCollapsibleBlockNode(node, runningOffset);
+                    }
+                    // ── Fallback: treat as plain text ─────────────────────────
+                    else {
+                        const textContent = node.getTextContent();
+                        newText += textContent;
+                        runningOffset += textContent.length;
 
-                        if (outputResult) {
-                            newText += outputResult.text;
-                            newSections.push(outputResult.section);
-                            runningOffset = outputResult.newOffset;
-
-                            if (node.getNextSibling()) {
-                                newText += '\n';
-                                runningOffset += 1;
-                            }
-                        } else if ($isMessageBadgeNode(node)) {
-                            // Handle MessageBadgeNode
-                            const msgId = node.__messageId;
-                            const originalMsg = messageMap.get(msgId);
-
-                            if (originalMsg) {
-                                updatedMessages.push({
-                                    ...originalMsg,
-                                    start: runningOffset,
-                                    end: runningOffset
-                                });
-                            } else {
-                                const parsedId = parseMessageId(msgId);
-                                updatedMessages.push({
-                                    id: parsedId,
-                                    start: runningOffset,
-                                    metadata: {
-                                        role: node.__role,
-                                        status: 'Done',
-                                        timestamp: {
-                                            replica_id: 0,
-                                            value: Date.now()
-                                        }
-                                    }
-                                });
-                            }
-                        } else {
-                            // Regular text content (ParagraphNode, etc.)
-                            const textContent = node.getTextContent();
-                            newText += textContent;
-                            runningOffset += textContent.length;
-
-                            if (node.getNextSibling()) {
-                                newText += '\n';
-                                runningOffset += 1;
-                            }
+                        if (node.getNextSibling()) {
+                            newText += '\n';
+                            runningOffset += 1;
                         }
                     }
                 }
 
-                // Sort sections by start position
-                newSections.sort((a, b) => a.range.start - b.range.start);
+                // Sort sections:
+                // - Primary: start asc (left to right in document)
+                // - Secondary: size desc (folder before its first child when same start)
+                newSections.sort((a, b) => {
+                    if (a.range.start !== b.range.start) return a.range.start - b.range.start;
+                    const sizeA = a.range.end - a.range.start;
+                    const sizeB = b.range.end - b.range.start;
+                    return sizeB - sizeA;
+                });
+
                 updatedMessages.sort((a, b) => a.start - b.start);
 
-                // Sync text if changed
                 if (newText !== lastSyncedText.current) {
                     lastSyncedText.current = newText;
                     onChatUpdate(newText);
                 }
 
-                // Sync sections if changed
                 if (
                     newSections.length !== collapsibleBlocks.length ||
                     JSON.stringify(newSections) !== JSON.stringify(collapsibleBlocks)
@@ -207,7 +210,6 @@ export default function SyncCollapsibleBlocksPlugin() {
                     onCollapsibleBlocksChange(newSections);
                 }
 
-                // Sync messages if changed
                 const messagesChanged =
                     updatedMessages.length !== messages.length ||
                     updatedMessages.some((m, i) => {

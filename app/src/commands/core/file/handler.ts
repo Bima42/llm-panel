@@ -1,22 +1,121 @@
-import { LexicalEditor, $getSelection, $isRangeSelection, $createParagraphNode, $createTextNode } from 'lexical';
+import {
+    LexicalEditor,
+    $getSelection,
+    $isRangeSelection
+} from 'lexical';
 import { toast } from 'sonner';
 import { FileTreeItem } from '@/types/TFileTree';
-import { FILE_CONSTANTS } from './index';
-import { insertCollapsibleBlock, FENCES_PATTERN } from '@/editor/utils/insert-collapsible-block';
-import { $createFolderContentNode } from '@/editor/nodes/folder-node';
-import { $createCollapsibleBlockNode } from '@/editor/nodes/collapsible-block-node';
+import { $createCollapsibleNode, ChildSection } from '@/editor/nodes/collapsible-node';
+
+// ── Collected data structures (async phase only) ──────────────────────────────
+
+interface CollectedFile {
+    kind: 'file';
+    relativePath: string;
+    extension: string;
+    content: string;
+}
+
+interface CollectedFolder {
+    kind: 'folder';
+    relativePath: string;
+    totalFiles: number;
+    children: CollectedEntry[];
+}
+
+type CollectedEntry = CollectedFile | CollectedFolder;
+
+// ── Async phase ───────────────────────────────────────────────────────────────
+
+async function collectFolderContents(item: FileTreeItem, worktree: string): Promise<CollectedEntry[]> {
+    const entries: CollectedEntry[] = [];
+    if (!item.children) return entries;
+
+    for (const child of item.children) {
+        const relativePath = child.path.replace(worktree, '').replace(/^\//, '');
+        if (child.type === 'file') {
+            try {
+                const file = await window.electronAPI.system.readFileContent(child.path);
+                const dotParts = relativePath.split('.');
+                const extension = dotParts.length > 1 ? dotParts.pop()! : 'txt';
+                entries.push({ kind: 'file', relativePath, extension, content: file.content });
+            } catch (error) {
+                console.warn(`[collectFolderContents] Skipping: ${relativePath}`, error);
+            }
+        } else if (child.type === 'folder') {
+            const subEntries = await collectFolderContents(child, worktree);
+            if (subEntries.length > 0) {
+                entries.push({ kind: 'folder', relativePath, totalFiles: countFiles(subEntries), children: subEntries });
+            }
+        }
+    }
+    return entries;
+}
+
+function countFiles(entries: CollectedEntry[]): number {
+    return entries.reduce((n, e) => n + (e.kind === 'file' ? 1 : e.totalFiles), 0);
+}
+
+// ── Sync phase ────────────────────────────────────────────────────────────────
+
+function buildFencedContent(extension: string, relativePath: string, content: string): string {
+    return `\`\`\`${extension} ${relativePath}\n${content.trimEnd()}\n\`\`\``;
+}
+
+interface FolderResult {
+    content: string;
+    childSections: ChildSection[];
+}
 
 /**
- * Handles the selection of a file or folder from the file picker.
- * 
- * If a file is selected, inserts it as a CollapsibleBlockNode.
- * If a folder is selected, inserts it as a FolderContentNode with all its files.
- * 
- * @param editor - Lexical editor instance
- * @param item - Selected file tree item
- * @param worktree - Root worktree path
- * @param onClose - Callback to close the file picker modal
+ * Recursively builds the fenced markdown content string and relative-offset
+ * childSections for a folder node.
  */
+function buildFolderResult(entries: CollectedEntry[]): FolderResult {
+    let content = '';
+    const childSections: ChildSection[] = [];
+
+    entries.forEach((entry, i) => {
+        const start = content.length;
+
+        if (entry.kind === 'file') {
+            const fenced = buildFencedContent(entry.extension, entry.relativePath, entry.content);
+            content += fenced;
+            childSections.push({
+                icon: 'File',
+                label: 'file',
+                metadata: entry.relativePath,
+                start,
+                end: content.length,
+                collapsed: true,
+                children: []
+            });
+        } else {
+            const sub = buildFolderResult(entry.children);
+            content += sub.content;
+            const label = `${entry.relativePath} (${entry.totalFiles} file${entry.totalFiles !== 1 ? 's' : ''})`;
+            childSections.push({
+                icon: 'Folder',
+                label: 'folder',
+                metadata: label,
+                start,
+                end: content.length,
+                collapsed: true,
+                children: sub.childSections
+            });
+        }
+
+        // Separator between siblings (not after the last one)
+        if (i < entries.length - 1) {
+            content += '\n';
+        }
+    });
+
+    return { content, childSections };
+}
+
+// ── Main handler ──────────────────────────────────────────────────────────────
+
 export async function handleFileSelect(
     editor: LexicalEditor,
     item: FileTreeItem,
@@ -24,143 +123,57 @@ export async function handleFileSelect(
     onClose: () => void
 ): Promise<void> {
     try {
-        // Validate worktree
         if (!worktree || worktree.trim() === '' || worktree === '/no/worktree/selected') {
             toast.error('No worktree defined. Please set a worktree in settings.');
             return;
         }
-        
+
         if (item.type === 'file') {
-            // Read file content from filesystem
             const file = await window.electronAPI.system.readFileContent(item.path);
-            
-            // Calculate relative path to worktree
             const relativePath = item.path.replace(worktree, '').replace(/^\//, '');
-            
-            // Insert as CollapsibleBlockNode
-            insertCollapsibleBlock(
-                editor,
-                FILE_CONSTANTS.ICON,
-                FILE_CONSTANTS.LABEL,
-                relativePath,
-                file.content
-            );
+            const dotParts = relativePath.split('.');
+            const extension = dotParts.length > 1 ? dotParts.pop()! : 'txt';
+            const fenced = buildFencedContent(extension, relativePath, file.content);
+
+            editor.update(() => {
+                const selection = $getSelection();
+                if (!$isRangeSelection(selection)) return;
+                selection.insertNodes([
+                    $createCollapsibleNode('File', 'file', relativePath, fenced, true, [])
+                ]);
+            });
+
+            toast.success(`Inserted ${relativePath}`);
+
         } else if (item.type === 'folder') {
-            // Collect all files in the folder (recursively)
-            const files = collectFilesFromFolder(item);
-            
-            if (files.length === 0) {
-                toast.warning('This folder is empty or contains only subfolders');
+            const folderRelativePath = item.path.replace(worktree, '').replace(/^\//, '');
+            const entries = await collectFolderContents(item, worktree);
+
+            if (entries.length === 0) {
+                toast.warning(`Folder "${folderRelativePath}" is empty or contains no readable files.`);
                 return;
             }
-            
-            // Insert as FolderContentNode
-            await handleFolderInsert(editor, item, files, worktree);
-        }
-        
-        // Close the modal on success
-        onClose();
-    } catch (error: unknown) {
-        console.error('[handleFileSelect] Failed to insert file/folder:', error);
-        const errorMessage = error instanceof Error ? error.message : 'Failed to insert file/folder';
-        toast.error(errorMessage);
-    }
-}
 
-/**
- * Inserts a folder as a FolderContentNode containing multiple CollapsibleBlockNodes.
- * 
- * @param editor - Lexical editor instance
- * @param folder - Folder tree item
- * @param files - Array of file items in the folder
- * @param worktree - Root worktree path
- */
-async function handleFolderInsert(
-    editor: LexicalEditor,
-    folder: FileTreeItem,
-    files: FileTreeItem[],
-    worktree: string
-): Promise<void> {
-    // Read all file contents in parallel
-    const fileContents = await Promise.all(
-        files.map(async (file) => {
-            const content = await window.electronAPI.system.readFileContent(file.path);
-            return {
-                path: file.path,
-                name: file.name,
-                content: content.content,
-                extension: content.extension
-            };
-        })
-    );
-    
-    editor.update(() => {
-        const selection = $getSelection();
-        if (!$isRangeSelection(selection)) {
-            console.warn('[handleFolderInsert] No valid range selection');
-            return;
-        }
-        
-        // Create FolderContentNode
-        const folderNode = $createFolderContentNode(folder.path, folder.name);
-        
-        // Add each file as a CollapsibleBlockNode inside the folder
-        fileContents.forEach((file) => {
-            // Calculate relative path to worktree
-            const relativePath = file.path.replace(worktree, '').replace(/^\//, '');
-            
-            // Create CollapsibleBlockNode for the file
-            const fileNode = $createCollapsibleBlockNode(
-                FILE_CONSTANTS.ICON,
-                FILE_CONSTANTS.LABEL,
-                relativePath,
-                true  // collapsed by default
-            );
-            
-            // Add wrapper start: ```md relativePath
-            const startNode = $createParagraphNode();
-            startNode.append($createTextNode(`${FENCES_PATTERN}md ${relativePath}`));
-            fileNode.append(startNode);
-            
-            // Add content lines
-            const lines = file.content.split('\n');
-            lines.forEach((line: string) => {
-                const p = $createParagraphNode();
-                p.append($createTextNode(line));
-                fileNode.append(p);
+            const totalFiles = countFiles(entries);
+            const { content, childSections } = buildFolderResult(entries);
+            const label = `${folderRelativePath} (${totalFiles} file${totalFiles !== 1 ? 's' : ''})`;
+
+            editor.update(() => {
+                const selection = $getSelection();
+                if (!$isRangeSelection(selection)) return;
+                selection.insertNodes([
+                    $createCollapsibleNode('Folder', 'folder', label, content, true, childSections)
+                ]);
             });
-            
-            // Add wrapper end: ```
-            const endNode = $createParagraphNode();
-            endNode.append($createTextNode(FENCES_PATTERN));
-            fileNode.append(endNode);
-            
-            // Append to folder
-            folderNode.append(fileNode);
-        });
-        
-        // Insert folder node followed by empty paragraph
-        selection.insertNodes([folderNode, $createParagraphNode()]);
-    });
-}
 
-/**
- * Recursively collects all files from a folder tree item.
- * Ignores subfolders (only returns direct files).
- * 
- * @param item - Folder tree item
- * @returns Array of file tree items
- */
-function collectFilesFromFolder(item: FileTreeItem): FileTreeItem[] {
-    const files: FileTreeItem[] = [];
-    
-    if (item.type === 'file') {
-        files.push(item);
-    } else if (item.children) {
-        for (const child of item.children) {
-            files.push(...collectFilesFromFolder(child));
+            toast.success(`Inserted folder ${folderRelativePath} (${totalFiles} files)`);
         }
+
+        onClose();
+
+    } catch (error: unknown) {
+        const msg = error instanceof Error ? error.message : 'Failed to insert file';
+        console.error('[handleFileSelect]', error);
+        toast.error(msg);
     }
-    
-    return files;
 }

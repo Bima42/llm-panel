@@ -1,0 +1,138 @@
+/**
+ * Collapsible Inline Node - Clean Minimal Style (Version 2 style)
+ * 
+ * Goals:
+ * - Almost invisible
+ * - Like a code snippet in the editor
+ * - No fancy containers
+ * - Clean border-left when expanded
+ */
+
+/* Base node - minimal, almost invisible */
+.collapsible-inline-node {
+    display: inline-flex;
+    vertical-align: middle; /* FIX: Center with surrounding text instead of baseline */
+    align-items: center; /* FIX: Ensure internal content is vertically centered */
+    
+    /* Minimal spacing - reduced to prevent vertical bloat */
+    margin: 0 2px; /* FIX: Removed vertical margin (was 2px 0) */
+    padding: 0; /* FIX: No padding on container, only on header */
+    
+    /* CRITICAL: Atomic selection */
+    user-select: all;
+    -webkit-user-select: all;
+    -moz-user-select: all;
+    
+    /* Font */
+    font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 0.75rem;
+    line-height: 1; /* FIX: Prevent line-height from adding extra vertical space */
+}
+
+/* Header - inline, clean - ALWAYS VISIBLE */
+.collapsible-inline-header {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    
+    padding: 2px 6px; /* Compact padding */
+    background-color: rgba(0, 0, 0, 0.03);
+    border-radius: 3px;
+    
+    cursor: pointer;
+    user-select: none;
+    
+    transition: background-color 0.15s ease;
+    
+    /* FIX: Ensure header doesn't add extra height */
+    line-height: 1.2;
+}
+
+.collapsible-inline-header:hover {
+    background-color: rgba(0, 0, 0, 0.06);
+}
+
+.dark .collapsible-inline-header {
+    background-color: rgba(255, 255, 255, 0.05);
+}
+
+.dark .collapsible-inline-header:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Chevron */
+.chevron-icon {
+    flex-shrink: 0;
+    transition: transform 0.2s ease;
+    color: rgb(113, 113, 122);
+}
+
+.chevron-icon.rotate-90 {
+    transform: rotate(90deg);
+}
+
+/* Header label */
+.header-label {
+    font-size: 0.75rem;
+    color: rgb(82, 82, 91);
+    font-weight: 500;
+    white-space: nowrap; /* Prevent label from wrapping and adding height */
+}
+
+.dark .header-label {
+    color: rgb(212, 212, 216);
+}
+
+/* Content - expanded state, clean like code block */
+.collapsible-inline-content {
+    display: block;
+    margin-top: 4px;
+    margin-left: 0;
+    padding-left: 16px;
+    
+    /* Border-left like Version 2 (clean indicator) */
+    border-left: 2px solid rgba(0, 0, 0, 0.1);
+    
+    /* Prevent the content from affecting parent's vertical alignment */
+    position: relative;
+}
+
+.dark .collapsible-inline-content {
+    border-left-color: rgba(255, 255, 255, 0.15);
+}
+
+/* Nested editor content - looks like native Lexical */
+.nested-editor-content {
+    outline: none;
+    font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 0.75rem;
+    line-height: 1.5;
+    color: rgb(63, 63, 70);
+    
+    /* No background, no border - invisible container */
+    background: transparent;
+    padding: 0;
+    margin: 0;
+    
+    /* Prevent adding extra spacing */
+    min-height: 0;
+}
+
+.dark .nested-editor-content {
+    color: rgb(228, 228, 231);
+}
+
+/* Remove any default paragraph margins in nested editor */
+.nested-editor-content p {
+    margin: 0;
+    padding: 0;
+}
+
+/* Expanded state - switch to block layout but KEEP header visible */
+.collapsible-inline-node.is-expanded {
+    display: block; /* Switch from inline-flex to block when expanded */
+    margin: 4px 0; /* Add some vertical breathing room */
+}
+
+/* FIX: Removed the display: none rule that was hiding the header */
+/* The header is now always visible, as intended */

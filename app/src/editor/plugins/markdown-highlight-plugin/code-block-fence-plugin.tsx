@@ -2,7 +2,9 @@ import { useEffect } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { ParagraphNode, $isParagraphNode } from 'lexical';
 import { $createCodeBlockNode, CodeBlockNode, $isCodeBlockNode } from '@/editor/nodes/code-block-node';
-import { FENCES_PATTERN } from '@/editor/utils/insert-collapsible-block';
+
+// Redéfinition locale suite à la suppression de l'ancien utilitaire
+const FENCES_PATTERN = '```';
 
 /**
  * This Plugin is use only for detecting code block fences (only those wrote by user)
