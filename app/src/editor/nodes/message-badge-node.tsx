@@ -1,14 +1,42 @@
-import { DecoratorNode, NodeKey, LexicalNode, SerializedLexicalNode, Spread } from 'lexical';
+import {
+    DecoratorNode,
+    NodeKey,
+    LexicalNode,
+    SerializedLexicalNode,
+    Spread,
+    LexicalEditor,
+    EditorConfig,
+    $getNodeByKey
+} from 'lexical';
 import { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { MessageRole } from '@/types/TMessage';
 import { useAgentStore } from '@/providers/store-provider';
 import { Loader2 } from 'lucide-react';
 
-const MessageBadgeComponent = ({ role, messageId }: { role: MessageRole; messageId: string }) => {
+// ── Component ─────────────────────────────────────────────────────────────────
+
+interface MessageBadgeComponentProps {
+    role: MessageRole;
+    messageId: string;
+    nodeKey: string;
+    editor: LexicalEditor;
+}
+
+const MessageBadgeComponent = ({ role, messageId, nodeKey, editor }: MessageBadgeComponentProps) => {
     const { isStreaming, streamingMessageId } = useAgentStore((state) => state);
 
     const showSpinner = isStreaming && role === 'assistant' && messageId === streamingMessageId;
+
+    const handleClick = () => {
+        if (showSpinner) return;
+        editor.update(() => {
+            const node = $getNodeByKey(nodeKey);
+            if ($isMessageBadgeNode(node)) {
+                node.setRole(role === 'user' ? 'assistant' : 'user');
+            }
+        });
+    };
 
     const className =
         role === 'user'
@@ -18,7 +46,11 @@ const MessageBadgeComponent = ({ role, messageId }: { role: MessageRole; message
     const roleLabel = role === 'user' ? 'You' : 'Agent';
 
     return (
-        <div className="flex items-center gap-2">
+        <div
+            className="flex items-center gap-2"
+            onClick={handleClick}
+            style={{ cursor: showSpinner ? 'default' : 'pointer' }}
+        >
             <Badge variant="outline" className={className}>
                 {showSpinner && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
                 {roleLabel}
@@ -82,12 +114,24 @@ export class MessageBadgeNode extends DecoratorNode<ReactNode> {
         };
     }
 
-    decorate(): ReactNode {
-        return <MessageBadgeComponent role={this.__role} messageId={this.__messageId} />;
+    decorate(editor: LexicalEditor, _config: EditorConfig): ReactNode {
+        return (
+            <MessageBadgeComponent
+                role={this.__role}
+                messageId={this.__messageId}
+                nodeKey={this.__key}
+                editor={editor}
+            />
+        );
     }
 
     getTextContent(): string {
         return '';
+    }
+
+    setRole(role: MessageRole): void {
+        const writable = this.getWritable();
+        writable.__role = role;
     }
 }
 

@@ -8,7 +8,6 @@ import { useSharedHistoryContext } from '@/editor/providers/shared-history-conte
 import SlashCommandPlugin from '@/editor/plugins/slash-command-plugin/slash-command-plugin';
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
 import SyncCollapsibleBlocksPlugin from '@/editor/plugins/sync-collapsible-blocks-plugin/sync-collapsible-blocks-plugin';
-import MessageBadgePlugin from '@/editor/plugins/message-badge-plugin/message-badge-plugin';
 import StreamingPlugin from '@/editor/plugins/streaming-plugin/streaming-plugin';
 import ShortcutsPlugin from '@/editor/plugins/shortcuts-plugin/shortcuts-plugin';
 import { MarkdownHighlightPlugin } from '@/editor/plugins/markdown-highlight-plugin/markdown-highlight-plugin';
@@ -50,7 +49,6 @@ export default function EditorPlugins() {
             <MarkdownHighlightPlugin />
             <CodeHighlightPlugin />
             <ShortcutsPlugin />
-            <MessageBadgePlugin />
             <StreamingPlugin />
 
             <CommandsProvider>

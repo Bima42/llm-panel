@@ -6,6 +6,10 @@ export function controlOrMeta(metaKey: boolean, ctrlKey: boolean): boolean {
 
 export function isSendMessage(event: KeyboardEvent): boolean {
     const { metaKey, ctrlKey, shiftKey, altKey } = event;
-    // Cmd/Ctrl + Enter, no Shift, no Alt
     return controlOrMeta(metaKey, ctrlKey) && !shiftKey && !altKey;
+}
+
+export function isInsertMessageBadge(event: KeyboardEvent): boolean {
+    const { metaKey, ctrlKey, shiftKey, altKey } = event;
+    return shiftKey && !altKey && !controlOrMeta(metaKey, ctrlKey);
 }
