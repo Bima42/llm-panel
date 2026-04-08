@@ -1,0 +1,506 @@
+# Editor Module
+
+**Path:** `app/src/editor/`
+
+Lexical-based rich text editor for composing multi-turn LLM conversations. Owns the document model (custom nodes), all editing behavior (plugins), editor ↔ DB synchronization, and streaming integration.
+
+## Boundaries
+
+**Owns:**
+- All custom Lexical nodes and their rendering
+- All editor plugins (highlighting, shortcuts, streaming, sync, slash commands bridge)
+- Editor state reconstruction from DB and extraction back to DB
+- Nested Lexical editors inside collapsible content
+- Editor-scoped React providers and themes
+
+**Does NOT own:**
+- Command execution logic (owned by `app/src/commands/`)
+- Chat persistence / DB writes (owned by `chatStore` via `app/src/stores/chat-store.ts`)
+- Agent/streaming state (owned by `useAgentStore`, consumed here read-only + `setStreamingMessageId`)
+- Debounce/dedup between editor callbacks and store updates (owned by `Chat` component in `app/src/components/chat/chat.tsx`)
+
+## Architecture Overview
+
+```mermaid
+sequenceDiagram
+    participant CS as chatStore
+    participant AS as agentStore
+    participant IPC as IPC Layer
+    participant Agent as Agent Handler
+    participant SP as StreamingPlugin
+
+    CS->>CS: getModel() + getText()
+    CS->>AS: sendMessage(prompt, model)
+    AS->>IPC: agent.stream(messages, model)
+    IPC->>Agent: create Agent + stream()
+
+    loop Each chunk
+        Agent-->>IPC: yield JSON string
+        IPC-->>AS: agent:stream:chunk event
+        AS->>AS: _processStreamChunk() → append to assistantResponse
+        SP->>AS: reads assistantResponse
+        SP->>SP: appends to editor DOM
+    end
+
+    IPC-->>AS: agent:stream:end event
+    AS->>AS: isStreaming = false
+    SP->>SP: detects transition → finalizes editor
+```
+
+## Internal Structure
+
+```
+app/src/editor/
+├── index.tsx                          → Editor component (entry point)
+├── commands/
+│   └── shortcuts.ts                   → Keyboard shortcut detection helpers
+├── nodes/
+│   ├── index.ts                       → Node registration array
+│   ├── code-block-node.ts             → ElementNode for fenced code blocks
+│   ├── code-highlight-node.ts         → TextNode for syntax-highlighted tokens
+│   ├── collapsible-node.tsx           → DecoratorNode for file/folder content
+│   ├── collapsible-node-component.tsx → React rendering for CollapsibleNode
+│   └── message-badge-node.tsx         → DecoratorNode for user/assistant turn markers
+├── plugins/
+│   ├── plugins.tsx                    → Plugin composition (all plugins mounted here)
+│   ├── markdown-highlight-plugin/
+│   │   ├── markdown-highlight-plugin.tsx → Inline markdown syntax coloring
+│   │   ├── code-block-fence-plugin.tsx   → Detects ``` fences, wraps in CodeBlockNode
+│   │   └── code-highlight-plugin.tsx     → Prism.js highlighting inside CodeBlockNode
+│   ├── shortcuts-plugin/
+│   │   └── shortcuts-plugin.tsx       → Cmd+Enter (send), Shift+Enter (badge), Esc (cancel)
+│   ├── streaming-plugin/
+│   │   └── streaming-plugin.tsx       → Streams assistant response into editor
+│   ├── slash-command-plugin/
+│   │   ├── base.ts                    → ComponentPickerOption class
+│   │   └── slash-command-plugin.tsx    → "/" typeahead menu, bridges to commands module
+│   └── sync-collapsible-blocks-plugin/
+│       └── sync-collapsible-blocks-plugin.tsx → Editor → DB sync on every update
+├── providers/
+│   ├── chat-editor-provider.tsx       → Editor-scoped context (chat, messages, callbacks)
+│   └── shared-history-content.tsx     → Shared undo/redo history state
+├── themes/
+│   ├── editor.ts                      → Lexical theme classes (paragraph, text, codeHighlight)
+│   ├── inline-collapsible.css         → Collapsible node styling
+│   ├── collapsible-node.css           → Child section styling
+│   └── inline-nodes.css               → Generic inline node styling
+└── utils/
+    ├── sync-editor-state.ts           → DB → Editor reconstruction
+    ├── icon-mapper.tsx                → Lucide icon name → React element
+    ├── environment.ts                 → IS_APPLE detection
+    └── can-use-dom.ts                 → SSR-safe DOM check
+```
+
+## Nodes
+
+Four custom node types. All registered in `app/src/editor/nodes/index.ts`.
+
+### CodeBlockNode (`code-block-node.ts`)
+
+**Type:** `ElementNode` — block container for fenced code.
+
+Created by `CodeBlockFencePlugin` when user types opening + closing ` ``` `. Children are `ParagraphNode`s containing `CodeHighlightNode`s. First and last children are the fence lines themselves.
+
+```
+CodeBlockNode (language: "typescript")
+  ├── ParagraphNode → "```typescript"   ← fence line (not highlighted)
+  ├── ParagraphNode → CodeHighlightNode tokens...
+  ├── ParagraphNode → CodeHighlightNode tokens...
+  └── ParagraphNode → "```"             ← fence line (not highlighted)
+```
+
+- `__language: string` — extracted from opening fence (e.g., `"typescript"`, `"python"`)
+- `getTextContent()` joins children with `\n`
+
+### CodeHighlightNode (`code-highlight-node.ts`)
+
+**Type:** `TextNode` — individual syntax-highlighted token inside a CodeBlockNode.
+
+Created by `CodeHighlightPlugin` via Prism.js tokenization. `__highlightType` maps to theme classes in `editor.ts → codeHighlight`.
+
+### CollapsibleNode (`collapsible-node.tsx`)
+
+**Type:** `DecoratorNode` (inline) — the central content node for files, folders, and trees.
+
+This is the most complex node. It stores file/folder content as a flat string with relative-offset metadata, and delegates all rendering to `CollapsibleNodeComponent`.
+
+**Properties:**
+| Property | Type | Description |
+|----------|------|-------------|
+| `__icon` | `string` | Lucide icon name (PascalCase): `"File"`, `"Folder"`, `"GitGraph"` |
+| `__label` | `string` | Node type label: `"file"`, `"folder"`, `"tree"` |
+| `__metadata` | `string` | Display context: file path, folder path + count, etc. |
+| `__content` | `string` | Full fenced markdown content |
+| `__collapsed` | `boolean` | UI state |
+| `__childSections` | `ChildSection[]` | Folder hierarchy with RELATIVE offsets |
+
+**Two modes:**
+- **File node:** `__childSections = []`, `__content` = single fenced block. Renders nested Lexical editor.
+- **Folder node:** `__childSections.length > 0`, `__content` = concatenation of all children. Renders recursive `ChildSectionRenderer`.
+
+**ChildSection interface:**
+```ts
+interface ChildSection {
+    icon: string;
+    label: string;
+    metadata: string;
+    start: number;   // RELATIVE to parent's __content
+    end: number;     // RELATIVE to parent's __content
+    collapsed: boolean;
+    children: ChildSection[];
+}
+```
+
+**Critical offset convention:** ChildSection offsets are always relative to the immediate parent's content substring. To get a child's text: `parentContent.substring(child.start, child.end)`. The DB stores ABSOLUTE offsets. Conversion happens at sync boundaries (`sync-editor-state.ts` and `sync-collapsible-blocks-plugin.tsx`).
+
+**Rendering delegation:**
+`decorate()` returns `<CollapsibleNodeComponent>` which handles:
+- Toggle expand/collapse
+- Nested Lexical editors for file content (blur-only sync)
+- Recursive `ChildSectionRenderer` for folder children
+- Content change propagation with offset recalculation (`applyContentChange()`)
+
+**Nested editor sync strategy (blur-only):**
+1. Keystrokes update a `contentRef` (no re-render, no cursor jumps)
+2. On blur: `parentEditor.update()` writes `contentRef.current` to the node's `__content`
+3. Before collapsing: force-flush current content (safety net)
+
+### MessageBadgeNode (`message-badge-node.tsx`)
+
+**Type:** `DecoratorNode` (block-level despite being a DecoratorNode) — turn delimiter between user and assistant messages.
+
+**Properties:**
+- `__role: MessageRole` — `"user"` or `"assistant"`
+- `__messageId: string` — format `"{replica_id}-{value}"` (e.g., `"0-3"`)
+
+`getTextContent()` returns `""` — badges contribute no text to the document. They only contribute positional metadata (the `start` offset at which they appear in the text stream).
+
+Clicking toggles role between user/assistant. Shows spinner during streaming for the active assistant message.
+
+## Plugins
+
+All mounted in `app/src/editor/plugins/plugins.tsx`. Order matters for some transforms.
+
+### CodeBlockFencePlugin (`markdown-highlight-plugin/code-block-fence-plugin.tsx`)
+
+Detects when a `ParagraphNode` contains exactly ` ``` ` (closing fence). Looks backward through siblings for a matching opening fence (```` ```language ````). Wraps the range in a `CodeBlockNode`.
+
+Also validates existing `CodeBlockNode`s — unwraps them if fence lines are broken.
+
+**Transform target:** `ParagraphNode`, `CodeBlockNode`
+
+### CodeHighlightPlugin (`markdown-highlight-plugin/code-highlight-plugin.tsx`)
+
+Transforms `ParagraphNode`s inside `CodeBlockNode`s into `CodeHighlightNode` tokens using Prism.js. Skips first/last children (fence lines). Uses diffing (`getDiffRange`) to minimize DOM mutations.
+
+**Supported languages:** typescript, javascript, markdown, json, css, python, bash. Extension mapping in `EXTENSION_TO_LANG`.
+
+**Transform target:** `ParagraphNode` (only when parent is `CodeBlockNode`)
+
+### MarkdownHighlightPlugin (`markdown-highlight-plugin/markdown-highlight-plugin.tsx`)
+
+Live markdown syntax coloring for plain text (outside code blocks). Applies styles/formats via `TextNode` transforms.
+
+**Patterns detected:**
+- `# Heading` → fuchsia-300 + bold (line-level)
+- `- list item` → orange-500 (line start only)
+- `` `inline code` `` → green-500
+- `**bold**` → bold format
+
+**Transform target:** `TextNode`
+
+### ShortcutsPlugin (`shortcuts-plugin/shortcuts-plugin.tsx`)
+
+Keyboard shortcut handler. Registers on `KEY_ENTER_COMMAND` and `KEY_ESCAPE_COMMAND`.
+
+| Shortcut | Action | Guard |
+|----------|--------|-------|
+| `Cmd/Ctrl + Enter` | Send message (promote draft if needed, then `sendMessage()`) | Blocked during streaming |
+| `Shift + Enter` | Insert MessageBadgeNode after current block | Blocked during streaming |
+| `Esc` | Cancel active stream | Only during streaming |
+
+Shortcut detection in `app/src/editor/commands/shortcuts.ts`. Platform-aware via `IS_APPLE` (Cmd on Mac, Ctrl elsewhere).
+
+**Message ID generation for Shift+Enter:** Scans all existing `MessageBadgeNode`s in root, takes max numeric value, increments by 1. Format: `"0-{n}"`.
+
+### StreamingPlugin (`streaming-plugin/streaming-plugin.tsx`)
+
+Manages the lifecycle of an assistant's streamed response in the editor.
+
+**State tracking via refs (not React state):**
+- `streamingNodeKey` — key of the current paragraph being appended to
+- `lastProcessedLength` — cursor into `assistantResponse` to avoid re-processing
+- `wasStreaming` — edge detection for start/end transitions
+
+**Lifecycle:**
+
+```
+1. START (isStreaming transitions false→true)
+   ├── Insert assistant MessageBadgeNode with next ID
+   ├── Insert empty ParagraphNode (streaming target)
+   └── Store paragraph key in streamingNodeKey ref
+
+2. CONTENT (assistantResponse grows)
+   ├── requestAnimationFrame batching
+   ├── Slice new content since lastProcessedLength
+   ├── Single line → append to last TextNode in current paragraph
+   └── Multi-line → create new ParagraphNodes, update streamingNodeKey
+
+3. END (isStreaming transitions true→false)
+   ├── Flush remaining content
+   ├── Insert user MessageBadgeNode with next ID (+2 from assistant)
+   ├── Insert empty ParagraphNode for next user input
+   └── Reset all refs
+```
+
+**Tag:** Updates use `{ tag: 'streaming' }` so the sync plugin can skip them for performance.
+
+### SlashCommandPlugin (`slash-command-plugin/slash-command-plugin.tsx`)
+
+Bridge between the editor and the commands module. Uses `LexicalTypeaheadMenuPlugin` with `/` trigger.
+
+- Loads command registry on mount via `loadCommandsRegistry()` from `app/src/commands/commands-registry.ts`
+- Filters options by query string (regex match on name + keywords)
+- On select: removes trigger text, calls `command.execute(context)`
+- Context created via `commands.createContext(editor, worktree, fileExclusions)` from `CommandsProvider`
+- Renders all commands' `UIComponent`s (file picker modal, custom command modal)
+
+### SyncCollapsibleBlocksPlugin (`sync-collapsible-blocks-plugin/sync-collapsible-blocks-plugin.tsx`)
+
+The editor → DB sync engine. Runs on every `editor.registerUpdateListener` (except streaming-tagged updates).
+
+**Extraction walk:**
+
+```
+For each root child:
+  ├── MessageBadgeNode → record position + metadata, no text contribution
+  ├── ParagraphNode    → processNodeRecursive():
+  │     ├── TextNode        → accumulate text, advance offset
+  │     ├── CollapsibleNode → extractCollapsibleNode():
+  │     │     ├── text = node.__content
+  │     │     ├── own section with absolute offsets
+  │     │     └── child sections converted relative → absolute recursively
+  │     └── other           → getTextContent(), advance offset
+  └── Other (fallback)  → getTextContent(), advance offset
+```
+
+**Outputs (via callbacks):**
+- `onChatUpdate(text)` — full document text (no badge content, collapsible content inlined)
+- `onCollapsibleBlocksChange(sections)` — sorted by start asc, size desc (parents before children at same start)
+- `onMessagesChange(messages)` — message metadata with updated `start` offsets
+
+**Dedup:** Uses `lastSyncedText` ref and JSON comparison to avoid unnecessary callback invocations.
+
+**Important:** These callbacks do NOT go directly to the store. They pass through the `Chat` component (`app/src/components/chat/chat.tsx`) which adds debounce (100ms for text) and `JSON.stringify` equality checks before forwarding to `chatStore.updateCurrentChat()`. See Data Flow diagrams below.
+
+## Providers
+
+### ChatEditorProvider (`providers/chat-editor-provider.tsx`)
+
+Editor-scoped React context. Wraps all plugins. Provides:
+- `chat: BaseChat` — current chat object
+- `messages: MessageMetadata[]` — from `chat.messages`
+- `collapsibleBlocks: CollapsibleBlockSection[]` — from `chat.collapsible_blocks`
+- `onChatUpdate`, `onCollapsibleBlocksChange`, `onMessagesChange` — callbacks to parent
+- `worktree?: string` — from chat
+
+Consumed by: `SyncCollapsibleBlocksPlugin`, `StreamingPlugin`, `SlashCommandPlugin`.
+
+### SharedHistoryContent (`providers/shared-history-content.tsx`)
+
+Provides a shared `HistoryState` for `HistoryPlugin` (undo/redo). Created once per editor mount via `createEmptyHistoryState()`.
+
+## Utils
+
+### sync-editor-state.ts — DB → Editor Reconstruction
+
+**Function:** `syncEditorFromDB(editor: LexicalEditor, chat: BaseChat)`
+
+Called once during `LexicalComposer` initialization (via `editorState` config). Rebuilds the full Lexical tree from flat DB data.
+
+**Pipeline:**
+
+```
+1. buildSectionHierarchy(sections)
+   Flat CollapsibleBlockSection[] → SectionNode tree
+   Sort: start asc, size desc (parents first)
+   Stack-based nesting algorithm
+
+2. buildContentZones(textLength, roots)
+   Root-level sections → alternating TextZone / NodeZone array
+   Only roots — nested children handled by CollapsibleNode internally
+
+3. splitZonesAtMessages(zones, messages)
+   Split TextZones at message.start positions
+   NodeZones are atomic (never split)
+
+4. mergeIntoTimeline(zones, messages)
+   Interleave zones + messages sorted by position
+   Messages before content at same position (they're headers)
+
+5. reconstructDocument(root, text, timeline)
+   For each timeline item:
+   ├── message → append MessageBadgeNode to root
+   ├── node zone → build CollapsibleNode, append to current paragraph (inline)
+   └── text zone → split by \n, create ParagraphNodes
+   Always ensures trailing ParagraphNode for cursor placement
+```
+
+**CollapsibleNode construction from SectionNode:**
+`buildCollapsibleNodeFromSectionNode()` extracts content substring and converts children's absolute offsets → relative offsets via `child.range.start - parentAbsStart`.
+
+### icon-mapper.tsx
+
+`getIconComponent(iconName: string, size?: number): ReactNode`
+
+Direct lookup into `lucide-react` by PascalCase name. Falls back to `File` icon if not found. No normalization — icon name MUST be exact PascalCase.
+
+### environment.ts / can-use-dom.ts
+
+`IS_APPLE: boolean` — detects macOS/iOS for keyboard shortcut mapping (Cmd vs Ctrl). SSR-safe via `CAN_USE_DOM` guard.
+
+## Data Flow Diagrams
+
+### Editor ↔ DB Sync (with Chat component intermediary)
+
+The sync plugin's callbacks pass through the `Chat` component before reaching the store. The `Chat` component adds debounce and dedup to prevent excessive DB writes.
+
+```mermaid
+sequenceDiagram
+    participant Ed as Editor (Lexical)
+    participant Sync as SyncCollapsibleBlocksPlugin
+    participant Chat as Chat component
+    participant CS as chatStore
+    participant IPC as IPC Layer
+    participant DB as Database Handler
+
+    Ed->>Sync: registerUpdateListener (every change)
+    Sync->>Sync: Extract text, blocks, messages
+    Sync->>Chat: onChatUpdate(text)
+    Note over Chat: 100ms debounce
+    Chat->>CS: updateCurrentChat({ text })
+    CS->>CS: Optimistic local update
+    CS->>IPC: database.updateChat(id, updates)
+    IPC->>DB: Mutex-locked write
+
+    Sync->>Chat: onCollapsibleBlocksChange(blocks)
+    Note over Chat: JSON.stringify equality check
+    Chat->>CS: updateCurrentChat({ collapsible_blocks })
+    CS->>IPC: database.updateChat(id, updates)
+
+    Sync->>Chat: onMessagesChange(messages)
+    Note over Chat: JSON.stringify equality check
+    Chat->>CS: updateCurrentChat({ messages })
+    CS->>IPC: database.updateChat(id, updates)
+```
+
+**Debounce/dedup details** (see `app/src/components/chat/chat.tsx`):
+- `onChange` (text): 100ms `setTimeout` debounce. Compares against `chatRef.current.text` to skip redundant updates.
+- `onCollapsibleBlocksChange`: `JSON.stringify` comparison against current `chat.collapsible_blocks`. Skips if identical.
+- `onMessagesChange`: `JSON.stringify` comparison against current `chat.messages`. Skips if identical.
+
+### Streaming Flow
+
+```mermaid
+sequenceDiagram
+    participant AS as agentStore
+    participant SP as StreamingPlugin
+    participant Ed as Editor DOM
+
+    Note over AS: isStreaming = true
+    AS->>SP: detects transition false→true
+    SP->>Ed: Insert assistant MessageBadgeNode
+    SP->>Ed: Insert empty ParagraphNode
+
+    Note over AS: assistantResponse grows chunk by chunk
+    loop Each chunk
+        AS->>SP: useEffect on assistantResponse
+        SP->>SP: requestAnimationFrame batch
+        alt Single line
+            SP->>Ed: Append to last TextNode
+        else Multi-line
+            SP->>Ed: Create new ParagraphNodes
+        end
+    end
+
+    Note over AS: isStreaming = false
+    AS->>SP: detects transition true→false
+    SP->>Ed: Flush remaining content
+    SP->>Ed: Insert user MessageBadgeNode
+    SP->>Ed: Insert empty ParagraphNode + selectEnd()
+```
+
+### Nested Editor Sync (CollapsibleNode)
+
+```mermaid
+sequenceDiagram
+    participant User as User
+    participant Nested as Nested Editor
+    participant Ref as contentRef
+    participant Parent as Parent Editor
+    participant Sync as SyncCollapsibleBlocksPlugin
+    participant Chat as Chat component
+    participant CS as chatStore
+
+    User->>Nested: Types in nested editor
+    Nested->>Ref: contentRef.current = new text (ref only)
+    Note over Ref: No re-render, no cursor jump
+
+    User->>Nested: Clicks away (blur)
+    Nested->>Parent: syncToParent()
+    Parent->>Parent: node.setContent(contentRef.current)
+    Note over Parent: tag: 'nested-sync'
+
+    Parent->>Sync: registerUpdateListener fires
+    Sync->>Chat: onChatUpdate / onCollapsibleBlocksChange
+    Chat->>CS: updateCurrentChat(updates)
+```
+
+### Document Round-Trip (DB ↔ Editor)
+
+```
+DB (flat)                →         Editor (tree)
+──────────────                      ────────────────
+text: string            →   ParagraphNode(s) + TextNode(s)
+                              (via syncEditorFromDB())
+
+collapsible_blocks:     →   CollapsibleNode (inline)
+[{range, icon,               • __content: (substring of text)
+  label, metadata}]          • __childSections: (relative offsets)
+
+messages:              →    MessageBadgeNode (block-level)
+[{id, start,                • __role
+  metadata}]                • __messageId
+
+─────────────────────────    ←─────────────────────────────
+                             SyncCollapsibleBlocksPlugin
+                             → Chat component (debounce/dedup)
+                             → chatStore.updateCurrentChat()
+
+text                ←   concatenated getTextContent() of all ParagraphNodes
+                            + CollapsibleNode content
+
+collapsible_blocks  ←   extractCollapsibleNode() with absolute offsets
+
+messages            ←   MessageBadgeNode positions recorded as start offsets
+```
+
+## Conventions
+
+- **Node transforms guard against infinite loops:** Always check parent type, node type, or content before modifying. `MarkdownHighlightPlugin` skips `code-highlight` type nodes. `CodeHighlightPlugin` skips fence lines (first/last child).
+- **Streaming updates use `{ tag: 'streaming' }`:** The sync plugin checks `tags.has('streaming')` and skips extraction during streaming for performance. Sync happens after streaming ends.
+- **Nested sync uses `{ tag: 'nested-sync' }`:** Distinguishes collapsible content updates from user edits.
+- **Message IDs:** Format `"{replica_id}-{value}"`. Currently `replica_id` is always `0`. The `value` is an incrementing integer. Next ID computed by scanning existing badges and incrementing max.
+- **CollapsibleNode is always inline:** `isInline(): true`. Lives inside ParagraphNodes. Switches from `inline-flex` to `block` display via CSS when expanded (`.is-expanded`).
+- **Content zones are never split at node boundaries:** In `splitZonesAtMessages()`, `NodeZone`s pass through unchanged. Only `TextZone`s get split at message positions. This ensures CollapsibleNodes are always atomic during reconstruction.
+- **Sync plugin callbacks pass through Chat component:** The `Chat` component (`app/src/components/chat/chat.tsx`) sits between the sync plugin and the store, adding 100ms debounce for text changes and `JSON.stringify` equality checks for blocks/messages. This prevents excessive DB writes during rapid edits.
+
+## Current State & Gotchas
+
+- **MessageBadgeNode ID generation is fragile.** `ShortcutsPlugin` scans root children for badges and `StreamingPlugin` uses `messages.reduce()` — two different ID generation paths. They could diverge if messages are manipulated outside these paths. The `"0-{n}"` format with `replica_id=0` suggests a CRDT-like ID scheme that isn't fully utilized yet.
+- **Streaming plugin uses `requestAnimationFrame` batching.** Under heavy token throughput, the `useEffect` on `assistantResponse` fires per chunk but only the latest rAF callback executes. This is intentional for performance but means individual chunks may be merged.
+- **`endStreaming` adds +2 to message ID** (assistant gets +1, next user gets +2). This logic is fragile if the message array hasn't been updated by the time `endStreaming` reads it.
+- **MarkdownHighlightPlugin can fight with CodeHighlightPlugin** if a `TextNode` somehow ends up inside a `CodeBlockNode` without being converted to `CodeHighlightNode` first. The `code-highlight` type guard prevents this in practice.
+- **Collapsible folder content editing** (`applyContentChange` in `collapsible-node-component.tsx`) recalculates offsets by splicing the root content string and shifting sibling sections. This is correct but O(n) per edit on the section count. Deep folder hierarchies with many siblings could be slow (unlikely in practice).
+- **The sync plugin runs on every update** (except streaming). For large documents with many collapsible nodes, the `JSON.stringify` comparison for `collapsibleBlocks` could become a bottleneck. Currently mitigated by the `lastSyncedText` ref short-circuit for text changes.
+- **Chat component debounce is 100ms for text but no debounce for blocks/messages.** The `JSON.stringify` equality check in the `Chat` component is the only throttle for `onCollapsibleBlocksChange` and `onMessagesChange`. During rapid edits (e.g., streaming), these callbacks fire on every Lexical update that isn't tagged `streaming`.

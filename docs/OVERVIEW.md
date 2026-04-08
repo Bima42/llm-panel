@@ -1,0 +1,269 @@
+# LLM Panel — Architecture Overview
+
+Electron desktop app. Chat interface for LLM interactions built around a Lexical rich text editor. Users compose multi-turn conversations, attach file/folder content via slash commands, and stream assistant responses inline.
+
+## Project Tree
+
+```
+llm-panel/
+├── app/                 → Electron application source
+│   └── src/
+│       ├── agent/       → LLM streaming engine, tool framework
+│       ├── editor/      → Lexical editor: nodes, plugins, sync
+│       ├── commands/    → Slash command system: core + custom
+│       ├── ipc/         → IPC bridge: client, server, type inference
+│       ├── stores/      → Zustand stores (agent, chat, settings, prompts)
+│       ├── providers/   → React context providers (store, theme)
+│       ├── components/  → UI components (pages, features, primitives)
+│       ├── routes/      → TanStack Router file-based routes
+│       ├── types/       → Shared TypeScript types
+│       ├── lib/         → Utilities (cn, date, token counter, chat helpers)
+│       ├── hooks/       → React hooks
+│       └── styles/      → Global CSS + CSS variable theme
+├── commands/            → Custom command scripts (user-defined)
+├── database/            → JSON file storage (chats, prompts, settings)
+└── docs/                → Architecture documentation
+```
+
+## Modules
+
+Six documented modules. Each has a dedicated doc in `docs/`.
+
+| Module | Path | Doc | Purpose |
+|--------|------|-----|---------|
+| **Frontend** | `app/src/components/`, `app/src/providers/`, `app/src/routes/`, `app/src/styles/` | `docs/FRONTEND.md` | Bootstrap, routing, component hierarchy, theming, design system, store consumption |
+| **Agent** | `app/src/agent/` | `docs/AGENT.md` | LLM streaming via OpenRouter, event protocol, tool framework |
+| **Editor** | `app/src/editor/` | `docs/EDITOR.md` | Lexical editor: custom nodes, plugins, DB sync, streaming integration |
+| **Commands** | `app/src/commands/` + `commands/` | `docs/COMMANDS.md` | Slash command system: registry, core commands, custom scripts |
+| **IPC** | `app/src/ipc/` | `docs/IPC.md` | Electron IPC bridge: routing, type inference, streaming relay |
+| **Database** | `app/src/ipc/handlers/database.ts` + `database/` | `docs/DATABASE.md` | JSON file persistence: chats, prompts, settings |
+
+## Module Dependency Graph
+
+```mermaid
+graph TD
+    Frontend -->|"renders"| Editor
+    Frontend -->|"reads/writes via hooks"| AgentStore
+    Frontend -->|"reads/writes via hooks"| ChatStore
+    Frontend -->|"reads/writes via hooks"| SettingsStore
+    Frontend -->|"reads/writes via hooks"| PromptStore
+
+    Editor -->|"reads streaming state"| AgentStore
+    Editor -->|"calls sendMessage, cancelStream"| AgentStore
+    Editor -->|"loads registry, executes commands"| Commands
+    Editor -->|"reads/writes chat data"| ChatStore
+
+    Commands -->|"inserts CollapsibleNode"| Editor
+    Commands -->|"reads files, executes scripts"| IPC
+
+    AgentStore -->|"stream, cancel, getModels"| IPC
+    ChatStore -->|"CRUD chats, getModels"| IPC
+    SettingsStore -->|"get/update settings, validateApiKey"| IPC
+    PromptStore -->|"CRUD prompts"| IPC
+
+    IPC -->|"routes to"| Database
+    IPC -->|"routes to"| AgentHandler["Agent Handler"]
+    IPC -->|"routes to"| SystemHandler["System Handler"]
+    IPC -->|"routes to"| CommandsHandler["Commands Handler"]
+
+    Database -->|"reads/writes"| Disk["database/"]
+```
+
+### Dependency Summary
+
+- **Frontend** is the outermost shell. Owns the provider tree, routing, pages, and UI primitives. Renders the `Editor` component. Consumes all four stores via selector hooks. Does not touch IPC directly — all backend communication flows through stores.
+- **Editor** is the central domain module. Consumes agent store (streaming), chat store (data), and commands (slash menu). Exposes `CollapsibleNode` to commands. Mounted by Frontend's `Chat` component.
+- **Commands** bridges editor and IPC. Core commands read files via IPC, custom commands spawn processes via IPC. Both insert nodes into the editor.
+- **Stores** (`app/src/stores/`) are the frontend ↔ backend seam. Each store calls `window.electronAPI.*` for its domain. No store calls another store's IPC methods (exception: `chatStore` calls `agent.getModels()`). Frontend consumes stores through `app/src/providers/store-provider.tsx` hooks.
+- **IPC** is the transport layer. Routes all renderer calls to backend handlers. Owns no domain logic.
+- **Database** is a pure backend module. Only accessed via IPC, never imported by frontend code.
+
+## Process Architecture
+
+```mermaid
+graph LR
+    subgraph "Main Process (Node.js)"
+        Main["main.ts"]
+        Server["ipc/server.ts"]
+        Handlers["handlers/*"]
+        DB["database/"]
+    end
+
+    subgraph "Renderer Process (Chromium)"
+        Bootstrap["renderer.tsx"]
+        Providers["StoreProvider → ThemeProvider"]
+        Router["TanStack Router"]
+        Pages["Pages (components/)"]
+        EditorMod["Editor (editor/)"]
+        Stores["Zustand Stores"]
+        Preload["preload.ts"]
+    end
+
+    Main --> Server --> Handlers --> DB
+    Bootstrap --> Providers --> Router --> Pages --> EditorMod
+    Pages --> Stores
+    EditorMod --> Stores
+    Stores --> Preload
+    Preload -- "ipcRenderer ↔ ipcMain" --- Server
+```
+
+**Main process** (`app/src/main.ts`): Node.js runtime. Owns filesystem access, child process spawning, OpenRouter API calls, native OS dialogs.
+
+**Renderer process** (`app/src/renderer.tsx`): Chromium runtime. React app with provider tree → router → pages → editor. No direct Node.js access — all backend calls go through `window.electronAPI` (exposed by preload).
+
+**Preload** (`app/src/preload.ts`): Sandboxed bridge. Exposes `window.electronAPI` via `contextBridge`. Also exposes `window.env.isMac` for platform detection.
+
+## Application Lifecycle
+
+```mermaid
+graph TD
+    A["app.whenReady()"] --> B["database.initialize()"]
+    B --> C["loadCommandsRegistry()"]
+    C --> D["registerIPC()"]
+    D --> E["createMainWindow()"]
+    E --> F["Renderer loads"]
+    F --> G["StoreProvider → ThemeProvider → RouterProvider"]
+    G --> H["RootComponent"]
+    H --> I["chatStore.fetchModels()"]
+    I --> J["Router renders active route"]
+```
+
+**Startup order matters:**
+1. `database.initialize()` — creates `database/` folders, writes default `settings.json` if absent
+2. `loadCommandsRegistry()` — scans `commands/` for custom command manifests
+3. `registerIPC()` — registers all `ipcMain.handle()` routes (handlers assume DB and registry are ready)
+4. `createMainWindow()` — loads renderer
+5. `StoreProvider` mounts — vanilla stores already exist as singletons, context wraps them
+6. `ThemeProvider` mounts — loads settings, applies theme, renders `null` until ready
+7. `RootComponent` renders — fetches models, renders layout shell + `<Outlet />`
+
+## Global State
+
+Four Zustand vanilla stores in `app/src/stores/`, exposed via `app/src/providers/store-provider.tsx`.
+
+| Store | File | Hook | Domain |
+|-------|------|------|--------|
+| `agentStore` | `agent-store.ts` | `useAgentStore()` | Streaming state, `sendMessage()`, `cancelStream()` |
+| `chatStore` | `chat-store.ts` | `useChatStore()` | Chat CRUD, draft lifecycle, model list/selection, worktree |
+| `settingsStore` | `settings-store.ts` | `useSettingsStore()` | Settings CRUD, API key validation |
+| `promptStore` | `prompt-store.ts` | `usePromptStore()` | Prompt CRUD |
+
+**Store pattern:** `createStore()` from `zustand/vanilla` creates singleton store instances at module level. `StoreProvider` wraps them in React context. Components access via `useXxxStore(selector)` — selector-based subscription for granular re-renders. See `docs/FRONTEND.md` → Store Consumption Patterns.
+
+**Cross-store dependency:** `chatStore.fetchModels()` calls `window.electronAPI.agent.getModels()`. Model list lives in chat store, resolved model is passed to agent store's `sendMessage()`.
+
+## Key Data Flows
+
+### Send Message (Cmd+Enter)
+
+```mermaid
+sequenceDiagram
+    participant E as Editor (ShortcutsPlugin)
+    participant CS as chatStore
+    participant AS as agentStore
+    participant IPC as IPC Layer
+    participant Agent as Agent Handler
+    participant SP as StreamingPlugin
+
+    E->>CS: promoteDraft() (if draft)
+    CS->>IPC: database.createChat(draft)
+    IPC-->>CS: SavedChat
+
+    E->>CS: getText() + getModel()
+    CS-->>E: prompt string + OpenRouterModel
+
+    E->>AS: sendMessage(prompt, model)
+    AS->>IPC: agent.stream(messages, model)
+    IPC->>Agent: AsyncGenerator
+
+    loop Chunks
+        Agent-->>IPC: yield JSON string
+        IPC-->>AS: agent:stream:chunk event
+        AS->>AS: append to assistantResponse
+        SP->>SP: reads assistantResponse, appends to editor
+    end
+
+    IPC-->>AS: agent:stream:end event
+    AS->>AS: isStreaming = false
+    SP->>SP: finalizes editor (insert user badge + empty paragraph)
+```
+
+### Editor ↔ DB Sync
+
+```mermaid
+sequenceDiagram
+    participant Ed as Editor (Lexical)
+    participant Sync as SyncCollapsibleBlocksPlugin
+    participant Chat as Chat component
+    participant CS as chatStore
+    participant IPC as IPC Layer
+    participant DB as Database Handler
+
+    Ed->>Sync: registerUpdateListener (every change)
+    Sync->>Sync: Extract text, blocks, messages
+    Sync->>Chat: onChatUpdate(text)
+    Sync->>Chat: onCollapsibleBlocksChange(blocks)
+    Sync->>Chat: onMessagesChange(messages)
+    Chat->>Chat: debounce + JSON equality check
+    Chat->>CS: updateCurrentChat(updates)
+    CS->>CS: Optimistic local update
+    CS->>IPC: database.updateChat(id, updates)
+    IPC->>DB: Mutex-locked write
+    DB->>DB: Read → merge → tmp file → atomic rename
+```
+
+## Routes
+
+File-based routing via TanStack Router. Route files in `app/src/routes/`. See `docs/FRONTEND.md` → Routing for full details.
+
+| Route | File | Component |
+|-------|------|-----------|
+| `/` | `index.tsx` | `DraftPage` |
+| `/draft` | `draft.tsx` | `DraftPage` |
+| `/chat/$id` | `chat.$id.tsx` | `ChatPage` |
+| `/chats` | `chats.tsx` | `ChatHistoryPage` |
+| `/settings` | `settings.tsx` | `SettingsPage` |
+| `/prompts` | `prompts.tsx` | `PromptsPage` |
+
+`/` and `/draft` render the same `DraftPage`. `__root.tsx` provides the layout shell (`WindowTitleBar`, `Toaster`) and triggers `chatStore.fetchModels()` on mount.
+
+## Global Conventions
+
+- **Full paths from project root.** Always `app/src/editor/nodes/collapsible-node.tsx`, never "the collapsible node file."
+- **IPC is the only boundary.** All renderer ↔ main communication goes through `window.electronAPI`. No direct `fs`, `child_process`, or `ipcRenderer` access outside `app/src/ipc/client.ts`.
+- **JSON file persistence.** One entity = one `.json` file on disk. No external DB. Structure in `docs/DATABASE.md`.
+- **Zustand vanilla stores.** `createStore()` at module level in `app/src/stores/`, exposed via React context in `app/src/providers/store-provider.tsx`. Accessed via `useXxxStore(selector)`. Frontend never imports stores directly — always through hooks. See `docs/FRONTEND.md`.
+- **Offsets convention.** Database stores flat text + absolute byte offsets. Editor uses relative offsets internally (CollapsibleNode childSections). Conversion happens at sync boundaries.
+- **Fenced markdown for content.** All command output and file content is wrapped as `` ```ext metadata\ncontent\n``` ``. Universal format across all content types.
+- **Lucide PascalCase for icons.** All icon names are exact PascalCase Lucide names. Resolved by `app/src/editor/utils/icon-mapper.tsx`. Falls back to `File`.
+- **Streaming events as JSON strings.** Each chunk from the agent is `JSON.stringify(AgentEvent)`. Frontend parses each independently. No binary protocol.
+- **Monospace typography.** Global `font-mono` on `body`. The entire UI is monospace.
+- **`cn()` for class composition.** All Tailwind class merging goes through `cn()` (`app/src/lib/utils.ts`) — `clsx` + `tailwind-merge`. Never raw string concatenation.
+- **Semantic color tokens only.** Components reference CSS variable–backed Tailwind tokens (`text-foreground`, `bg-background`, `border-border`). No raw Tailwind colors in components. See `docs/FRONTEND.md` → Theming & Styling System.
+- **Mermaid for architecture diagrams.** All documentation uses Mermaid. No ASCII art. Diagrams are structural only — no styling, no colors.
+
+## Shared Types
+
+Defined in `app/src/types/`, consumed across modules. Full field-level reference in `docs/FRONTEND.md` → Shared Types.
+
+| Type | File | Consumers |
+|------|------|-----------|
+| `BaseChat`, `SavedChat`, `DraftChat`, `CreateChatInput`, `UpdateChatInput` | `TChat.ts` | Editor, chat components, chat store, database handler |
+| `MessageMetadata`, `MessageRole` | `TMessage.ts` | Editor nodes/plugins, sync, database |
+| `CollapsibleBlockSection` | `TCollapsibleBlock.ts` | Editor sync, database |
+| `CommandManifest`, `RegisteredCommand`, `CommandInput` | `TCommand.ts` | Commands module, backend registry |
+| `FileTreeItem` | `TFileTree.ts` | File command, file picker |
+| `Settings` | `TSettings.ts` | Settings store, theme provider, database |
+| `Prompt`, `CreatePromptInput`, `UpdatePromptInput` | `TPrompt.ts` | Prompt store, prompt components, database |
+
+Agent-internal types live in `app/src/agent/types/` — not shared globally. See `docs/AGENT.md`.
+
+## Shared Utilities
+
+| Utility | File | Purpose |
+|---------|------|---------|
+| `cn()` | `app/src/lib/utils.ts` | Tailwind class merging (`clsx` + `tailwind-merge`) |
+| `countTokens()`, `formatTokenCount()` | `app/src/lib/token-counter.ts` | Token counting via `js-tiktoken` (`cl100k_base`) |
+| `exportChatToString()` | `app/src/lib/chat-helpers.ts` | Merges chat text + message metadata into LLM-ready transcript with role headers |
+| `isToday()`, `isYesterday()`, `isThisWeek()`, `formatTime()`, `formatDateTime()` | `app/src/lib/date.ts` | Date formatting for chat history |
+| `useTokenCount()` | `app/src/hooks/use-token-count.ts` | React hook wrapping `countTokens()` with `useMemo` |
