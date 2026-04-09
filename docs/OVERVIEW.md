@@ -27,11 +27,13 @@ llm-panel/
 
 ## Modules
 
-Six documented modules. Each has a dedicated doc in `docs/`.
+Eight documented modules. Each has a dedicated doc in `docs/`.
 
 | Module | Path | Doc | Purpose |
 |--------|------|-----|---------|
-| **Frontend** | `app/src/components/`, `app/src/providers/`, `app/src/routes/`, `app/src/styles/` | `docs/FRONTEND.md` | Bootstrap, routing, component hierarchy, theming, design system, store consumption |
+| **Frontend** | `app/src/components/`, `app/src/providers/`, `app/src/routes/` | `docs/FRONTEND.md` | Bootstrap, routing, component hierarchy, data flows, store consumption |
+| **Design** | `app/src/styles/`, `app/tailwind.config.ts`, `app/src/components/ui/` | `docs/DESIGN.md` | Visual design system: CSS variables, Tailwind config, theme engine, typography, color conventions, component styling patterns |
+| **Stores** | `app/src/stores/`, `app/src/providers/store-provider.tsx` | `docs/STORES.md` | Business logic layer: draft lifecycle, optimistic updates, streaming state, model resolution, invariants |
 | **Agent** | `app/src/agent/` | `docs/AGENT.md` | LLM streaming via OpenRouter, event protocol, tool framework |
 | **Editor** | `app/src/editor/` | `docs/EDITOR.md` | Lexical editor: custom nodes, plugins, DB sync, streaming integration |
 | **Commands** | `app/src/commands/` + `commands/` | `docs/COMMANDS.md` | Slash command system: registry, core commands, custom scripts |
@@ -43,23 +45,18 @@ Six documented modules. Each has a dedicated doc in `docs/`.
 ```mermaid
 graph TD
     Frontend -->|"renders"| Editor
-    Frontend -->|"reads/writes via hooks"| AgentStore
-    Frontend -->|"reads/writes via hooks"| ChatStore
-    Frontend -->|"reads/writes via hooks"| SettingsStore
-    Frontend -->|"reads/writes via hooks"| PromptStore
+    Frontend -->|"reads/writes via hooks"| Stores
+    Frontend -->|"styling patterns"| Design
 
-    Editor -->|"reads streaming state"| AgentStore
-    Editor -->|"calls sendMessage, cancelStream"| AgentStore
+    Editor -->|"reads streaming state"| Stores
+    Editor -->|"calls sendMessage, cancelStream"| Stores
     Editor -->|"loads registry, executes commands"| Commands
-    Editor -->|"reads/writes chat data"| ChatStore
+    Editor -->|"reads/writes chat data"| Stores
 
     Commands -->|"inserts CollapsibleNode"| Editor
     Commands -->|"reads files, executes scripts"| IPC
 
-    AgentStore -->|"stream, cancel, getModels"| IPC
-    ChatStore -->|"CRUD chats, getModels"| IPC
-    SettingsStore -->|"get/update settings, validateApiKey"| IPC
-    PromptStore -->|"CRUD prompts"| IPC
+    Stores -->|"IPC calls"| IPC
 
     IPC -->|"routes to"| Database
     IPC -->|"routes to"| AgentHandler["Agent Handler"]
@@ -71,10 +68,11 @@ graph TD
 
 ### Dependency Summary
 
-- **Frontend** is the outermost shell. Owns the provider tree, routing, pages, and UI primitives. Renders the `Editor` component. Consumes all four stores via selector hooks. Does not touch IPC directly — all backend communication flows through stores.
-- **Editor** is the central domain module. Consumes agent store (streaming), chat store (data), and commands (slash menu). Exposes `CollapsibleNode` to commands. Mounted by Frontend's `Chat` component.
+- **Frontend** is the outermost shell. Owns the provider tree, routing, pages, and component behavior. Renders the `Editor` component. Consumes stores via selector hooks. Does not touch IPC directly — all backend communication flows through stores. Styling conventions come from the Design module.
+- **Design** is the visual layer. Owns CSS variables, Tailwind config, theme engine, and component styling patterns. Consumed by Frontend (component styling) and Editor (theme classes). No runtime dependencies on other modules — purely declarative.
+- **Stores** are the frontend ↔ backend seam. Each store calls `window.electronAPI.*` for its domain. No store calls another store's IPC methods (exception: `chatStore` calls `agent.getModels()`). Frontend and Editor consume stores through `app/src/providers/store-provider.tsx` hooks.
+- **Editor** is the central domain module. Consumes stores (streaming state, chat data) and commands (slash menu). Exposes `CollapsibleNode` to commands. Mounted by Frontend's `Chat` component.
 - **Commands** bridges editor and IPC. Core commands read files via IPC, custom commands spawn processes via IPC. Both insert nodes into the editor.
-- **Stores** (`app/src/stores/`) are the frontend ↔ backend seam. Each store calls `window.electronAPI.*` for its domain. No store calls another store's IPC methods (exception: `chatStore` calls `agent.getModels()`). Frontend consumes stores through `app/src/providers/store-provider.tsx` hooks.
 - **IPC** is the transport layer. Routes all renderer calls to backend handlers. Owns no domain logic.
 - **Database** is a pure backend module. Only accessed via IPC, never imported by frontend code.
 
@@ -148,9 +146,9 @@ Four Zustand vanilla stores in `app/src/stores/`, exposed via `app/src/providers
 | `settingsStore` | `settings-store.ts` | `useSettingsStore()` | Settings CRUD, API key validation |
 | `promptStore` | `prompt-store.ts` | `usePromptStore()` | Prompt CRUD |
 
-**Store pattern:** `createStore()` from `zustand/vanilla` creates singleton store instances at module level. `StoreProvider` wraps them in React context. Components access via `useXxxStore(selector)` — selector-based subscription for granular re-renders. See `docs/FRONTEND.md` → Store Consumption Patterns.
+**Store pattern:** `createStore()` from `zustand/vanilla` creates singleton store instances at module level. `StoreProvider` wraps them in React context. Components access via `useXxxStore(selector)` — selector-based subscription for granular re-renders. See `docs/STORES.md` for business logic, invariants, and cross-store dependencies. See `docs/FRONTEND.md` for consumption patterns.
 
-**Cross-store dependency:** `chatStore.fetchModels()` calls `window.electronAPI.agent.getModels()`. Model list lives in chat store, resolved model is passed to agent store's `sendMessage()`.
+**Cross-store dependency:** `chatStore.fetchModels()` calls `window.electronAPI.agent.getModels()`. Model list lives in chat store, resolved model is passed to agent store's `sendMessage()`. See `docs/STORES.md` → Cross-Store Dependencies.
 
 ## Key Data Flows
 
@@ -232,14 +230,14 @@ File-based routing via TanStack Router. Route files in `app/src/routes/`. See `d
 - **Full paths from project root.** Always `app/src/editor/nodes/collapsible-node.tsx`, never "the collapsible node file."
 - **IPC is the only boundary.** All renderer ↔ main communication goes through `window.electronAPI`. No direct `fs`, `child_process`, or `ipcRenderer` access outside `app/src/ipc/client.ts`.
 - **JSON file persistence.** One entity = one `.json` file on disk. No external DB. Structure in `docs/DATABASE.md`.
-- **Zustand vanilla stores.** `createStore()` at module level in `app/src/stores/`, exposed via React context in `app/src/providers/store-provider.tsx`. Accessed via `useXxxStore(selector)`. Frontend never imports stores directly — always through hooks. See `docs/FRONTEND.md`.
+- **Zustand vanilla stores.** `createStore()` at module level in `app/src/stores/`, exposed via React context in `app/src/providers/store-provider.tsx`. Accessed via `useXxxStore(selector)`. Business logic and invariants in `docs/STORES.md`. Consumption patterns in `docs/FRONTEND.md`.
 - **Offsets convention.** Database stores flat text + absolute byte offsets. Editor uses relative offsets internally (CollapsibleNode childSections). Conversion happens at sync boundaries.
 - **Fenced markdown for content.** All command output and file content is wrapped as `` ```ext metadata\ncontent\n``` ``. Universal format across all content types.
 - **Lucide PascalCase for icons.** All icon names are exact PascalCase Lucide names. Resolved by `app/src/editor/utils/icon-mapper.tsx`. Falls back to `File`.
 - **Streaming events as JSON strings.** Each chunk from the agent is `JSON.stringify(AgentEvent)`. Frontend parses each independently. No binary protocol.
-- **Monospace typography.** Global `font-mono` on `body`. The entire UI is monospace.
-- **`cn()` for class composition.** All Tailwind class merging goes through `cn()` (`app/src/lib/utils.ts`) — `clsx` + `tailwind-merge`. Never raw string concatenation.
-- **Semantic color tokens only.** Components reference CSS variable–backed Tailwind tokens (`text-foreground`, `bg-background`, `border-border`). No raw Tailwind colors in components. See `docs/FRONTEND.md` → Theming & Styling System.
+- **Monospace typography.** Global `font-mono` on `body`. The entire UI is monospace. See `docs/DESIGN.md` → Typography.
+- **`cn()` for class composition.** All Tailwind class merging goes through `cn()` (`app/src/lib/utils.ts`) — `clsx` + `tailwind-merge`. Never raw string concatenation. See `docs/DESIGN.md`.
+- **Semantic color tokens only.** Components reference CSS variable–backed Tailwind tokens (`text-foreground`, `bg-background`, `border-border`). No raw Tailwind colors in components. See `docs/DESIGN.md` → Color Conventions.
 - **Mermaid for architecture diagrams.** All documentation uses Mermaid. No ASCII art. Diagrams are structural only — no styling, no colors.
 
 ## Shared Types
