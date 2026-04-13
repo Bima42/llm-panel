@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useRef, useCallback, useEffect } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Loader2 } from 'lucide-react';
 import {
     LexicalEditor,
     $getRoot,
@@ -14,30 +14,16 @@ import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
 import { ContentEditable } from '@lexical/react/LexicalContentEditable';
 import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
 import { OnChangePlugin } from '@lexical/react/LexicalOnChangePlugin';
-import { $isCollapsibleNode, ChildSection } from '@/editor/nodes/collapsible-node';
+import { $isCollapsibleNode, ChildSection, CollapsibleNodeStatus } from '@/editor/nodes/collapsible-node';
 import { getIconComponent } from '@/editor/utils/icon-mapper';
 
-// ── NestedFileEditor ──────────────────────────────────────────────────────────
-
 interface NestedFileEditorProps {
-    /** Unique namespace for the nested Lexical instance (must be stable). */
     namespace: string;
-    /** Raw fenced markdown content to initialize the editor with. */
     content: string;
-    /** Called on every keystroke — updates a ref (no re-render). */
     onChange: (editorState: EditorState) => void;
-    /** Ref forwarded to the ContentEditable DOM node (used for blur detection). */
     contentEditableRef: React.RefObject<HTMLDivElement | null>;
 }
 
-/**
- * A minimal nested Lexical editor for fenced markdown content.
- *
- * Used by both the top-level file mode and the folder's child file renderer.
- * Content is split into ParagraphNodes (one per line) on init.
- * Changes are tracked via a ref (no re-renders on keystroke).
- * Sync to the parent node happens on blur only.
- */
 function NestedFileEditor({ namespace, content, onChange, contentEditableRef }: NestedFileEditorProps) {
     const config = {
         namespace,
@@ -74,14 +60,6 @@ function NestedFileEditor({ namespace, content, onChange, contentEditableRef }: 
     );
 }
 
-// ── Offset update helpers ─────────────────────────────────────────────────────
-
-/**
- * Walks a path into a ChildSection tree and returns the target child plus its
- * cumulative absolute start offset within the root content string.
- *
- * Returns null if the path is invalid.
- */
 function resolvePathInSections(
     sections: ChildSection[],
     path: number[]
@@ -97,11 +75,9 @@ function resolvePathInSections(
         const current = currentSections[idx];
 
         if (depth < path.length - 1) {
-            // Not the target yet — accumulate the parent's absolute start
             absoluteOffset += current.start;
             currentSections = current.children;
         } else {
-            // Target found
             absoluteOffset += current.start;
             target = current;
         }
@@ -111,18 +87,6 @@ function resolvePathInSections(
     return { child: target, absoluteStart: absoluteOffset };
 }
 
-/**
- * Immutably updates the ChildSection tree and the parent content string when
- * the file at `path` has been edited with `newContent`.
- *
- * Algorithm:
- * 1. Locate the target child via path (computing its absolute offset).
- * 2. Replace the corresponding substring in `rootContent`.
- * 3. Propagate the size delta to all siblings after the target and their parent.
- *
- * Child-level relative offsets are NOT affected by the delta because they are
- * relative to their own parent's content — only the parent's *end* changes.
- */
 function applyContentChange(
     rootContent: string,
     sections: ChildSection[],
@@ -137,33 +101,27 @@ function applyContentChange(
     const oldLength = targetSection.end - targetSection.start;
     const delta = newContent.length - oldLength;
 
-    // Replace the substring in the root content
     const updatedContent =
         rootContent.substring(0, absoluteStart) +
         newContent +
         rootContent.substring(absoluteStart + oldLength);
 
-    // Recursively update sections: adjust the target's end and sibling offsets
     function patchSections(secs: ChildSection[], currentPath: number[]): ChildSection[] {
         const [head, ...tail] = currentPath;
 
         return secs.map((sec, i) => {
             if (i < head) {
-                // Before the target branch — unchanged
                 return sec;
             }
 
             if (i === head) {
                 if (tail.length === 0) {
-                    // This IS the target — update its end only
                     return { ...sec, end: sec.start + newContent.length };
                 }
-                // This is an ancestor — recurse into children, then extend own end
                 const patchedChildren = patchSections(sec.children, tail);
                 return { ...sec, end: sec.end + delta, children: patchedChildren };
             }
 
-            // i > head: sibling after the target — shift both start and end
             return shiftSection(sec, delta);
         });
     }
@@ -173,22 +131,13 @@ function applyContentChange(
     return { content: updatedContent, childSections: updatedSections };
 }
 
-/**
- * Shifts a ChildSection and all of its descendants' absolute-equivalent offsets
- * by `delta`. Since children use relative offsets, only the top-level start/end
- * of this section need to change — the children remain correct relative to their
- * (now shifted) parent.
- */
 function shiftSection(section: ChildSection, delta: number): ChildSection {
     return {
         ...section,
         start: section.start + delta,
         end: section.end + delta,
-        // Children keep their relative offsets intact — no recursion needed
     };
 }
-
-// ── Main component ────────────────────────────────────────────────────────────
 
 interface CollapsibleNodeComponentProps {
     nodeKey: string;
@@ -198,21 +147,10 @@ interface CollapsibleNodeComponentProps {
     content: string;
     collapsed: boolean;
     childSections: ChildSection[];
+    status: CollapsibleNodeStatus;
     parentEditor: LexicalEditor;
 }
 
-/**
- * React component for rendering a CollapsibleNode (inline DecoratorNode).
- *
- * Two rendering modes:
- * - File mode   (childSections.length === 0): nested Lexical editor for editable content
- * - Folder mode (childSections.length > 0):   recursive ChildSectionRenderer for children
- *
- * Sync strategy — blur-only:
- * - Content changes update a local ref only (zero cursor jumps during typing)
- * - On blur: immediate sync to parent node via parentEditor.update()
- * - Before collapsing: force-flush current content (safety net)
- */
 export function CollapsibleNodeComponent({
     nodeKey,
     icon,
@@ -221,18 +159,24 @@ export function CollapsibleNodeComponent({
     content,
     collapsed,
     childSections,
+    status,
     parentEditor
 }: CollapsibleNodeComponentProps) {
     const IconComponent = getIconComponent(icon);
     const isFolder = childSections.length > 0;
+    const isActive = status === 'loading' || status === 'streaming';
 
-    // Track current content without triggering re-renders
     const contentRef = useRef<string>(content);
-
-    // Ref to the nested editor's ContentEditable for blur detection (file mode)
     const contentEditableRef = useRef<HTMLDivElement | null>(null);
 
-    // ── Sync content to parent node ──────────────────────────────────────────
+    useEffect(() => {
+        contentRef.current = content;
+    }, [content]);
+
+    const showContent =
+        status === 'ready' ? !collapsed :
+        status === 'streaming' ? true :
+        false;
 
     const syncToParent = useCallback(() => {
         parentEditor.update(() => {
@@ -243,11 +187,11 @@ export function CollapsibleNodeComponent({
         }, { tag: 'nested-sync' });
     }, [parentEditor, nodeKey]);
 
-    // ── Toggle collapsed state ───────────────────────────────────────────────
-
     const handleToggle = useCallback((e: React.MouseEvent | React.KeyboardEvent) => {
         e.preventDefault();
         e.stopPropagation();
+
+        if (isActive) return;
 
         parentEditor.update(() => {
             const node = $getNodeByKey(nodeKey);
@@ -255,16 +199,13 @@ export function CollapsibleNodeComponent({
 
             const isCurrentlyCollapsed = node.__collapsed;
 
-            // Flush content before collapsing (safety net for file nodes)
             if (!isCurrentlyCollapsed && !isFolder) {
                 node.setContent(contentRef.current);
             }
 
             node.setCollapsed(!isCurrentlyCollapsed);
         });
-    }, [nodeKey, parentEditor, isFolder]);
-
-    // ── Track nested editor content changes (file mode) ──────────────────────
+    }, [nodeKey, parentEditor, isFolder, isActive]);
 
     const handleContentChange = useCallback((editorState: EditorState) => {
         editorState.read(() => {
@@ -276,8 +217,6 @@ export function CollapsibleNodeComponent({
         });
     }, []);
 
-    // ── Attach blur listener to sync file content (file mode) ────────────────
-
     useEffect(() => {
         const el = contentEditableRef.current;
         if (!el) return;
@@ -286,8 +225,6 @@ export function CollapsibleNodeComponent({
         return () => el.removeEventListener('blur', handleBlur);
     }, [syncToParent]);
 
-    // ── Toggle a child section's collapsed state (folder mode) ───────────────
-
     const handleToggleChild = useCallback((path: number[]) => {
         parentEditor.update(() => {
             const node = $getNodeByKey(nodeKey);
@@ -295,8 +232,6 @@ export function CollapsibleNodeComponent({
             node.setChildSections(toggleAtPath([...node.__childSections], path));
         });
     }, [parentEditor, nodeKey]);
-
-    // ── Handle a child file's content change (folder mode) ───────────────────
 
     const handleChildContentChange = useCallback((path: number[], newContent: string) => {
         parentEditor.update(() => {
@@ -311,14 +246,11 @@ export function CollapsibleNodeComponent({
         }, { tag: 'nested-sync' });
     }, [parentEditor, nodeKey]);
 
-    // ── Render ───────────────────────────────────────────────────────────────
-
     return (
         <span
-            className={`collapsible-inline-node ${collapsed ? '' : 'is-expanded'}`}
+            className={`collapsible-inline-node ${showContent ? 'is-expanded' : ''}`}
             contentEditable={false}
         >
-            {/* Header — always visible, click/keyboard to toggle */}
             <span
                 className="collapsible-inline-header"
                 onClick={handleToggle}
@@ -331,22 +263,32 @@ export function CollapsibleNodeComponent({
                     }
                 }}
             >
-                <ChevronRight
-                    size={14}
-                    className={`chevron-icon ${collapsed ? '' : 'rotate-90'}`}
-                />
+                {isActive ? (
+                    <Loader2
+                        size={14}
+                        className="chevron-icon animate-spin"
+                    />
+                ) : (
+                    <ChevronRight
+                        size={14}
+                        className={`chevron-icon ${showContent ? 'rotate-90' : ''}`}
+                    />
+                )}
                 {IconComponent}
                 <span className="header-label">{label}: {metadata}</span>
+                {status === 'streaming' && childSections.length > 0 && (
+                    <span className="streaming-counter">
+                        {childSections.length} file{childSections.length !== 1 ? 's' : ''}
+                    </span>
+                )}
             </span>
 
-            {/* Content — only visible when expanded */}
-            {!collapsed && (
+            {showContent && (
                 <span
                     className="collapsible-inline-content"
                     onClick={(e: React.MouseEvent) => e.stopPropagation()}
                 >
                     {isFolder ? (
-                        // Folder mode: each child section rendered recursively
                         childSections.map((child, i) => (
                             <ChildSectionRenderer
                                 key={`${nodeKey}-child-${i}`}
@@ -358,7 +300,6 @@ export function CollapsibleNodeComponent({
                             />
                         ))
                     ) : (
-                        // File mode: nested Lexical editor for the fenced content
                         <NestedFileEditor
                             namespace={`CollapsibleEditor-${nodeKey}`}
                             content={content}
@@ -372,12 +313,6 @@ export function CollapsibleNodeComponent({
     );
 }
 
-// ── Helper: toggle at path ────────────────────────────────────────────────────
-
-/**
- * Immutably toggles the collapsed state of a ChildSection at the given path.
- * Path [0, 1] → first section's second child.
- */
 function toggleAtPath(sections: ChildSection[], path: number[]): ChildSection[] {
     const [head, ...tail] = path;
     return sections.map((section, i) => {
@@ -389,30 +324,14 @@ function toggleAtPath(sections: ChildSection[], path: number[]): ChildSection[] 
     });
 }
 
-// ── ChildSectionRenderer ──────────────────────────────────────────────────────
-
 interface ChildSectionRendererProps {
     child: ChildSection;
     parentContent: string;
     path: number[];
     onToggle: (path: number[]) => void;
-    /** Called on blur when a file child's content has changed. */
     onContentChange: (path: number[], newContent: string) => void;
 }
 
-/**
- * Renders a single child section within a folder CollapsibleNode.
- *
- * Content is extracted as: parentContent.substring(child.start, child.end)
- * For sub-folders, children's offsets are relative to the extracted childContent.
- *
- * File children display the fenced markdown in an editable nested Lexical editor.
- * Folder children recursively render their own children.
- *
- * Sync strategy (file children): same blur-only approach as the top-level node.
- * On blur, onContentChange is called with the updated text so the parent node
- * can rewrite its __content and recalculate all sibling offsets.
- */
 function ChildSectionRenderer({
     child,
     parentContent,
@@ -423,22 +342,14 @@ function ChildSectionRenderer({
     const IconComponent = getIconComponent(child.icon);
     const isFolder = child.children.length > 0;
 
-    // Extract this child's portion of the parent's content
     const childContent = parentContent.substring(child.start, child.end);
 
-    // Track edited content in a ref (no re-renders during typing)
     const contentRef = useRef<string>(childContent);
-
-    // Ref to the ContentEditable for blur detection (file children only)
     const contentEditableRef = useRef<HTMLDivElement | null>(null);
 
-    // Keep the ref in sync when the child's content changes externally
-    // (e.g. after a sibling edit propagates a new parentContent down)
     useEffect(() => {
         contentRef.current = childContent;
     }, [childContent]);
-
-    // ── Sync on blur (file children) ─────────────────────────────────────────
 
     useEffect(() => {
         const el = contentEditableRef.current;
@@ -452,8 +363,6 @@ function ChildSectionRenderer({
         return () => el.removeEventListener('blur', handleBlur);
     }, [isFolder, onContentChange, path]);
 
-    // ── Track content changes in the nested editor ────────────────────────────
-
     const handleEditorChange = useCallback((editorState: EditorState) => {
         editorState.read(() => {
             const root = $getRoot();
@@ -464,8 +373,6 @@ function ChildSectionRenderer({
         });
     }, []);
 
-    // ── Toggle  ───────────────────────────────────────────────────────────────
-
     const handleToggle = (e: React.MouseEvent | React.KeyboardEvent) => {
         e.preventDefault();
         e.stopPropagation();
@@ -474,7 +381,6 @@ function ChildSectionRenderer({
 
     return (
         <span className={`collapsible-child-section ${child.collapsed ? '' : 'is-expanded'}`}>
-            {/* Child header */}
             <span
                 className="collapsible-inline-header"
                 onClick={handleToggle}
@@ -495,11 +401,9 @@ function ChildSectionRenderer({
                 <span className="header-label">{child.label}: {child.metadata}</span>
             </span>
 
-            {/* Child content — only when expanded */}
             {!child.collapsed && (
                 <span className="collapsible-inline-content">
                     {isFolder ? (
-                        // Sub-folder: recurse with childContent as the new parentContent
                         child.children.map((subChild, i) => (
                             <ChildSectionRenderer
                                 key={`child-${path.join('-')}-${i}`}
@@ -511,7 +415,6 @@ function ChildSectionRenderer({
                             />
                         ))
                     ) : (
-                        // File child: editable nested Lexical editor
                         <NestedFileEditor
                             namespace={`ChildEditor-${path.join('-')}`}
                             content={childContent}

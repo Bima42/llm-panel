@@ -36,7 +36,7 @@ Eight documented modules. Each has a dedicated doc in `docs/`.
 | **Stores** | `app/src/stores/`, `app/src/providers/store-provider.tsx` | `docs/STORES.md` | Business logic layer: draft lifecycle, optimistic updates, streaming state, model resolution, invariants |
 | **Agent** | `app/src/agent/` | `docs/AGENT.md` | LLM streaming via OpenRouter, event protocol, tool framework |
 | **Editor** | `app/src/editor/` | `docs/EDITOR.md` | Lexical editor: custom nodes, plugins, DB sync, streaming integration |
-| **Commands** | `app/src/commands/` + `commands/` | `docs/COMMANDS.md` | Slash command system: registry, core commands, custom scripts |
+| **Commands** | `app/src/commands/` + `commands/` | `docs/COMMANDS.md` | Slash command system: two-phase inline dropdown, registry, core commands, custom scripts |
 | **IPC** | `app/src/ipc/` | `docs/IPC.md` | Electron IPC bridge: routing, type inference, streaming relay |
 | **Database** | `app/src/ipc/handlers/database.ts` + `database/` | `docs/DATABASE.md` | JSON file persistence: chats, prompts, settings |
 
@@ -50,7 +50,7 @@ graph TD
 
     Editor -->|"reads streaming state"| Stores
     Editor -->|"calls sendMessage, cancelStream"| Stores
-    Editor -->|"loads registry, executes commands"| Commands
+    Editor -->|"loads registry, dispatches commands"| Commands
     Editor -->|"reads/writes chat data"| Stores
 
     Commands -->|"inserts CollapsibleNode"| Editor
@@ -72,7 +72,7 @@ graph TD
 - **Design** is the visual layer. Owns CSS variables, Tailwind config, theme engine, and component styling patterns. Consumed by Frontend (component styling) and Editor (theme classes). No runtime dependencies on other modules — purely declarative.
 - **Stores** are the frontend ↔ backend seam. Each store calls `window.electronAPI.*` for its domain. No store calls another store's IPC methods (exception: `chatStore` calls `agent.getModels()`). Frontend and Editor consume stores through `app/src/providers/store-provider.tsx` hooks.
 - **Editor** is the central domain module. Consumes stores (streaming state, chat data) and commands (slash menu). Exposes `CollapsibleNode` to commands. Mounted by Frontend's `Chat` component.
-- **Commands** bridges editor and IPC. Core commands read files via IPC, custom commands spawn processes via IPC. Both insert nodes into the editor.
+- **Commands** bridges editor and IPC. The `SlashCommandPlugin` (editor module) dispatches to commands via a two-phase typeahead: Phase 1 selects a command, Phase 2 renders the command's inline `DropdownComponent`. Core commands read files via IPC; custom commands spawn processes via IPC. All commands insert `CollapsibleNode`s into the editor.
 - **IPC** is the transport layer. Routes all renderer calls to backend handlers. Owns no domain logic.
 - **Database** is a pure backend module. Only accessed via IPC, never imported by frontend code.
 
@@ -250,7 +250,7 @@ Defined in `app/src/types/`, consumed across modules. Full field-level reference
 | `MessageMetadata`, `MessageRole` | `TMessage.ts` | Editor nodes/plugins, sync, database |
 | `CollapsibleBlockSection` | `TCollapsibleBlock.ts` | Editor sync, database |
 | `CommandManifest`, `RegisteredCommand`, `CommandInput` | `TCommand.ts` | Commands module, backend registry |
-| `FileTreeItem` | `TFileTree.ts` | File command, file picker |
+| `FileTreeItem` | `TFileTree.ts` | `/file` command, `FileDropdown` |
 | `Settings` | `TSettings.ts` | Settings store, theme provider, database |
 | `Prompt`, `CreatePromptInput`, `UpdatePromptInput` | `TPrompt.ts` | Prompt store, prompt components, database |
 

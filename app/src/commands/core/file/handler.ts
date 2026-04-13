@@ -1,13 +1,21 @@
-import {
-    LexicalEditor,
-    $getSelection,
-    $isRangeSelection
-} from 'lexical';
-import { toast } from 'sonner';
 import { FileTreeItem } from '@/types/TFileTree';
-import { $createCollapsibleNode, ChildSection } from '@/editor/nodes/collapsible-node';
+import { ChildSection } from '@/editor/nodes/collapsible-node';
 
-// ── Collected data structures (async phase only) ──────────────────────────────
+export interface PreparedInsert {
+    icon: string;
+    label: string;
+    metadata: string;
+    content: string;
+    childSections: ChildSection[];
+}
+
+export interface StreamedEntry {
+    icon: string;
+    label: string;
+    metadata: string;
+    content: string;
+    children: ChildSection[];
+}
 
 interface CollectedFile {
     kind: 'file';
@@ -24,8 +32,6 @@ interface CollectedFolder {
 }
 
 type CollectedEntry = CollectedFile | CollectedFolder;
-
-// ── Async phase ───────────────────────────────────────────────────────────────
 
 async function collectFolderContents(item: FileTreeItem, worktree: string): Promise<CollectedEntry[]> {
     const entries: CollectedEntry[] = [];
@@ -56,8 +62,6 @@ function countFiles(entries: CollectedEntry[]): number {
     return entries.reduce((n, e) => n + (e.kind === 'file' ? 1 : e.totalFiles), 0);
 }
 
-// ── Sync phase ────────────────────────────────────────────────────────────────
-
 function buildFencedContent(extension: string, relativePath: string, content: string): string {
     return `\`\`\`${extension} ${relativePath}\n${content.trimEnd()}\n\`\`\``;
 }
@@ -67,10 +71,6 @@ interface FolderResult {
     childSections: ChildSection[];
 }
 
-/**
- * Recursively builds the fenced markdown content string and relative-offset
- * childSections for a folder node.
- */
 function buildFolderResult(entries: CollectedEntry[]): FolderResult {
     let content = '';
     const childSections: ChildSection[] = [];
@@ -105,7 +105,6 @@ function buildFolderResult(entries: CollectedEntry[]): FolderResult {
             });
         }
 
-        // Separator between siblings (not after the last one)
         if (i < entries.length - 1) {
             content += '\n';
         }
@@ -114,66 +113,68 @@ function buildFolderResult(entries: CollectedEntry[]): FolderResult {
     return { content, childSections };
 }
 
-// ── Main handler ──────────────────────────────────────────────────────────────
-
-export async function handleFileSelect(
-    editor: LexicalEditor,
-    item: FileTreeItem,
-    worktree: string,
-    onClose: () => void
-): Promise<void> {
-    try {
-        if (!worktree || worktree.trim() === '' || worktree === '/no/worktree/selected') {
-            toast.error('No worktree defined. Please set a worktree in settings.');
-            return;
+export function flattenFileTree(items: FileTreeItem[], basePath: string = ''): FileTreeItem[] {
+    const flat: FileTreeItem[] = [];
+    for (const item of items) {
+        const displayPath = basePath ? `${basePath}/${item.name}` : item.name;
+        flat.push({ ...item, displayPath });
+        if (item.children) {
+            flat.push(...flattenFileTree(item.children, displayPath));
         }
-
-        if (item.type === 'file') {
-            const file = await window.electronAPI.system.readFileContent(item.path);
-            const relativePath = item.path.replace(worktree, '').replace(/^\//, '');
-            const dotParts = relativePath.split('.');
-            const extension = dotParts.length > 1 ? dotParts.pop()! : 'txt';
-            const fenced = buildFencedContent(extension, relativePath, file.content);
-
-            editor.update(() => {
-                const selection = $getSelection();
-                if (!$isRangeSelection(selection)) return;
-                selection.insertNodes([
-                    $createCollapsibleNode('File', 'file', relativePath, fenced, true, [])
-                ]);
-            });
-
-            toast.success(`Inserted ${relativePath}`);
-
-        } else if (item.type === 'folder') {
-            const folderRelativePath = item.path.replace(worktree, '').replace(/^\//, '');
-            const entries = await collectFolderContents(item, worktree);
-
-            if (entries.length === 0) {
-                toast.warning(`Folder "${folderRelativePath}" is empty or contains no readable files.`);
-                return;
-            }
-
-            const totalFiles = countFiles(entries);
-            const { content, childSections } = buildFolderResult(entries);
-            const label = `${folderRelativePath} (${totalFiles} file${totalFiles !== 1 ? 's' : ''})`;
-
-            editor.update(() => {
-                const selection = $getSelection();
-                if (!$isRangeSelection(selection)) return;
-                selection.insertNodes([
-                    $createCollapsibleNode('Folder', 'folder', label, content, true, childSections)
-                ]);
-            });
-
-            toast.success(`Inserted folder ${folderRelativePath} (${totalFiles} files)`);
-        }
-
-        onClose();
-
-    } catch (error: unknown) {
-        const msg = error instanceof Error ? error.message : 'Failed to insert file';
-        console.error('[handleFileSelect]', error);
-        toast.error(msg);
     }
+    return flat;
+}
+
+export async function prepareFileInsert(
+    item: FileTreeItem,
+    worktree: string
+): Promise<PreparedInsert> {
+    if (!worktree || worktree.trim() === '' || worktree === '/no/worktree/selected') {
+        throw new Error('No worktree defined. Please set a worktree in settings.');
+    }
+
+    const file = await window.electronAPI.system.readFileContent(item.path);
+    const relativePath = item.path.replace(worktree, '').replace(/^\//, '');
+    const dotParts = relativePath.split('.');
+    const extension = dotParts.length > 1 ? dotParts.pop()! : 'txt';
+    const content = buildFencedContent(extension, relativePath, file.content);
+    return { icon: 'File', label: 'file', metadata: relativePath, content, childSections: [] };
+}
+
+export async function* streamFolderContents(
+    item: FileTreeItem,
+    worktree: string
+): AsyncGenerator<StreamedEntry> {
+    if (!item.children) return;
+
+    for (const child of item.children) {
+        const relativePath = child.path.replace(worktree, '').replace(/^\//, '');
+
+        if (child.type === 'file') {
+            try {
+                const file = await window.electronAPI.system.readFileContent(child.path);
+                const dotParts = relativePath.split('.');
+                const extension = dotParts.length > 1 ? dotParts.pop()! : 'txt';
+                const content = buildFencedContent(extension, relativePath, file.content);
+                yield { icon: 'File', label: 'file', metadata: relativePath, content, children: [] };
+            } catch {
+                // skip unreadable files
+            }
+        } else if (child.type === 'folder') {
+            const entries = await collectFolderContents(child, worktree);
+            if (entries.length > 0) {
+                const totalFiles = countFiles(entries);
+                const { content, childSections } = buildFolderResult(entries);
+                const metadata = `${relativePath} (${totalFiles} file${totalFiles !== 1 ? 's' : ''})`;
+                yield { icon: 'Folder', label: 'folder', metadata, children: childSections, content };
+            }
+        }
+    }
+}
+
+export function countFilesInSections(sections: ChildSection[]): number {
+    return sections.reduce((n, s) => {
+        if (s.children.length === 0) return n + 1;
+        return n + countFilesInSections(s.children);
+    }, 0);
 }

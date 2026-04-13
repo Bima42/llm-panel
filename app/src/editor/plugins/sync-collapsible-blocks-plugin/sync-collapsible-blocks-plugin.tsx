@@ -7,8 +7,6 @@ import { CollapsibleBlockSection } from '@/types/TCollapsibleBlock';
 import { MessageMetadata } from '@/types/TMessage';
 import { $isCollapsibleNode, CollapsibleNode, ChildSection } from '@/editor/nodes/collapsible-node';
 
-// ── Helpers ───────────────────────────────────────────────────────────────
-
 function parseMessageId(msgId: string): { replica_id: number; value: number } {
     const parts = msgId.split('-');
     return {
@@ -17,22 +15,19 @@ function parseMessageId(msgId: string): { replica_id: number; value: number } {
     };
 }
 
-// ── Extraction du CollapsibleNode ─────────────────────────────────────────
-
-/**
- * Extrait le texte et les sections d'un CollapsibleNode (DecoratorNode inline).
- * Convertit les offsets relatifs des childSections en offsets absolus pour la DB.
- */
 function extractCollapsibleNode(
     node: CollapsibleNode,
     runningOffset: number
 ): { text: string; offset: number; sections: CollapsibleBlockSection[] } {
+    if (node.__status !== 'ready') {
+        return { text: '', offset: runningOffset, sections: [] };
+    }
+
     const text = node.__content;
     const sectionStart = runningOffset;
     const sectionEnd = sectionStart + text.length;
     const sections: CollapsibleBlockSection[] = [];
 
-    // This node's own section
     sections.push({
         range: { start: sectionStart, end: sectionEnd },
         icon: node.__icon,
@@ -40,7 +35,6 @@ function extractCollapsibleNode(
         metadata: node.__metadata
     });
 
-    // Convert child sections from relative → absolute offsets
     function addChildSections(children: ChildSection[], parentAbsStart: number) {
         for (const child of children) {
             const absStart = parentAbsStart + child.start;
@@ -62,12 +56,6 @@ function extractCollapsibleNode(
     return { text, offset: sectionEnd, sections };
 }
 
-// ── Node Processing ───────────────────────────────────────────────────────
-
-/**
- * Recursively processes a node and its children to extract text and sections.
- * Used for ParagraphNodes that may contain inline nodes.
- */
 function processNodeRecursive(
     node: LexicalNode,
     runningOffset: number
@@ -103,8 +91,6 @@ function processNodeRecursive(
     return { text, offset: runningOffset + text.length, sections: [] };
 }
 
-// ── Plugin ────────────────────────────────────────────────────────────────
-
 export default function SyncCollapsibleBlocksPlugin() {
     const [editor] = useLexicalComposerContext();
     const {
@@ -119,7 +105,6 @@ export default function SyncCollapsibleBlocksPlugin() {
 
     useEffect(() => {
         return editor.registerUpdateListener(({ editorState, tags }) => {
-            // Skip sync during streaming for performance
             if (tags.has('streaming')) return;
 
             editorState.read(() => {
@@ -136,7 +121,6 @@ export default function SyncCollapsibleBlocksPlugin() {
                 );
 
                 for (const node of children) {
-                    // ── MessageBadgeNode: record position, no text contribution ──
                     if ($isMessageBadgeNode(node)) {
                         const msgId = node.__messageId;
                         const originalMsg = messageMap.get(msgId);
@@ -161,7 +145,6 @@ export default function SyncCollapsibleBlocksPlugin() {
                         continue;
                     }
 
-                    // ── ParagraphNode (free text or inline nodes) ───────
                     if ($isParagraphNode(node)) {
                         const result = processNodeRecursive(node, runningOffset);
                         newText += result.text;
@@ -172,9 +155,7 @@ export default function SyncCollapsibleBlocksPlugin() {
                             newText += '\n';
                             runningOffset += 1;
                         }
-                    }
-                    // ── Fallback: treat as plain text ─────────────────────────
-                    else {
+                    } else {
                         const textContent = node.getTextContent();
                         newText += textContent;
                         runningOffset += textContent.length;
@@ -186,9 +167,6 @@ export default function SyncCollapsibleBlocksPlugin() {
                     }
                 }
 
-                // Sort sections:
-                // - Primary: start asc (left to right in document)
-                // - Secondary: size desc (folder before its first child when same start)
                 newSections.sort((a, b) => {
                     if (a.range.start !== b.range.start) return a.range.start - b.range.start;
                     const sizeA = a.range.end - a.range.start;

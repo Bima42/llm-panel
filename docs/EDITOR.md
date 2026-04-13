@@ -133,10 +133,13 @@ This is the most complex node. It stores file/folder content as a flat string wi
 | `__content` | `string` | Full fenced markdown content |
 | `__collapsed` | `boolean` | UI state |
 | `__childSections` | `ChildSection[]` | Folder hierarchy with RELATIVE offsets |
+| `__status` | `'loading' \| 'streaming' \| 'ready'` | Runtime state. `getTextContent()` returns `""` unless `ready`. |
 
-**Two modes:**
-- **File node:** `__childSections = []`, `__content` = single fenced block. Renders nested Lexical editor.
+**Two modes (determined strictly by data, not status):**
+- **File node:** `__childSections.length === 0`, `__content` = single fenced block. Renders nested Lexical editor.
 - **Folder node:** `__childSections.length > 0`, `__content` = concatenation of all children. Renders recursive `ChildSectionRenderer`.
+
+**Persistence rule:** Transient states (`loading`, `streaming`) are NEVER saved. `exportJSON()` forces `status: 'ready'` and `importJSON()` ignores stored status values to prevent infinite spinners on reload.
 
 **ChildSection interface:**
 ```ts
@@ -257,41 +260,82 @@ Manages the lifecycle of an assistant's streamed response in the editor.
 
 ### SlashCommandPlugin (`slash-command-plugin/slash-command-plugin.tsx`)
 
-Bridge between the editor and the commands module. Uses `LexicalTypeaheadMenuPlugin` with `/` trigger.
+Bridge between the editor and the commands module. Uses `LexicalTypeaheadMenuPlugin` with a custom `/` trigger. Operates in two phases — command selection (Phase 1) and command interaction (Phase 2). Full architecture documented in `docs/COMMANDS.md`.
 
-- Loads command registry on mount via `loadCommandsRegistry()` from `app/src/commands/commands-registry.ts`
-- Filters options by query string (regex match on name + keywords)
-- On select: removes trigger text, calls `command.execute(context)`
-- Context created via `commands.createContext(editor, worktree, fileExclusions)` from `CommandsProvider`
-- Renders all commands' `UIComponent`s (file picker modal, custom command modal)
+**Files:**
+- `slash-command-plugin.tsx` — main plugin, two-phase dispatcher
+- `base.ts` — `ComponentPickerOption` class extending `MenuOption`
 
-### SyncCollapsibleBlocksPlugin (`sync-collapsible-blocks-plugin/sync-collapsible-blocks-plugin.tsx`)
+**`ComponentPickerOption`** (`base.ts`):
 
-The editor → DB sync engine. Runs on every `editor.registerUpdateListener` (except streaming-tagged updates).
-
-**Extraction walk:**
-
-```
-For each root child:
-  ├── MessageBadgeNode → record position + metadata, no text contribution
-  ├── ParagraphNode    → processNodeRecursive():
-  │     ├── TextNode        → accumulate text, advance offset
-  │     ├── CollapsibleNode → extractCollapsibleNode():
-  │     │     ├── text = node.__content
-  │     │     ├── own section with absolute offsets
-  │     │     └── child sections converted relative → absolute recursively
-  │     └── other           → getTextContent(), advance offset
-  └── Other (fallback)  → getTextContent(), advance offset
+```ts
+class ComponentPickerOption extends MenuOption {
+    title: string;
+    keywords: Array<string>;
+    desc?: string;
+    optionType: 'command' | 'dropdown';
+    onSelect: (queryString: string) => void | Promise<void>;
+}
 ```
 
-**Outputs (via callbacks):**
-- `onChatUpdate(text)` — full document text (no badge content, collapsible content inlined)
-- `onCollapsibleBlocksChange(sections)` — sorted by start asc, size desc (parents before children at same start)
-- `onMessagesChange(messages)` — message metadata with updated `start` offsets
+`optionType: 'dropdown'` marks the single dummy option used in Phase 2. `optionType: 'command'` marks real command options in Phase 1.
 
-**Dedup:** Uses `lastSyncedText` ref and JSON comparison to avoid unnecessary callback invocations.
+**State and refs:**
 
-**Important:** These callbacks do NOT go directly to the store. They pass through the `Chat` component (`app/src/components/chat/chat.tsx`) which adds debounce (100ms for text) and `JSON.stringify` equality checks before forwarding to `chatStore.updateCurrentChat()`. See Data Flow diagrams below.
+| Ref | Type | Purpose |
+|-----|------|---------|
+| `anchorRef` | `HTMLElement \| null` | Current anchor element from typeahead |
+| `selectAndCleanUpRef` | `(opt) => void` | Stored `selectOptionAndCleanUp` from `menuRenderFn` |
+| `submitCallbackRef` | `() => void` | Insert function stored by `DropdownComponent` via `onSubmit` |
+
+**Custom trigger (`useCommandTriggerMatch`):**
+
+Dynamically builds regex from `dropdownCommandNames` (names of commands with `DropdownComponent`). Allows spaces after those commands — enabling `/file src/com` as a single trigger string. Other commands match only non-space sequences.
+
+**Phase 1 — command list:**
+
+- `options` = filtered `ComponentPickerOption[]` from registry (regex on title + keywords)
+- `menuRenderFn` renders: `CommandMenu > CommandList > CommandItem[]` via portal to `anchorElementRef`
+- `highlightMatch()` applied to option titles
+
+**Phase 2 — command dropdown:**
+
+- Triggered when `activeCommand` is detected from `queryString` prefix
+- `options` = single dummy `ComponentPickerOption` with `optionType: 'dropdown'`
+- `menuRenderFn` renders: `CommandMenu > <activeCommand.DropdownComponent query={subQuery} ... />` via portal
+- `subQuery` = `queryString.slice(activeCommand.name.length + 1)`
+
+**`onSelectOption` — three branches:**
+
+```
+1. optionType === 'dropdown'  → remove trigger text, execute submitCallbackRef, close menu
+2. command.DropdownComponent  → node.setTextContent("/command ") + selectEnd() (Phase 1→2)
+3. command.execute            → remove trigger text, close menu, call command.execute(context)
+```
+
+**`onSubmit` flow (Phase 2 submission):**
+
+`DropdownComponent` calls `onSubmit(insertFn)` → plugin stores `insertFn` in `submitCallbackRef`, programmatically calls `selectAndCleanUp(dummyOption)` → `onSelectOption` branch 1 fires: trigger text removed, `insertFn` called, menu closed.
+
+**Shared UI components** consumed by `menuRenderFn`: `CommandMenu`, `CommandList`, `CommandItem`, `highlightMatch` from `app/src/components/commands/`.
+
+**Context flow:**
+
+```
+ChatEditorProvider (chat.worktree, chat.fileExclusions)
+       │
+       ▼
+SlashCommandPlugin reads via useChatEditor()
+       │
+       ▼
+commands.createContext(editor, worktree, fileExclusions, anchorRect)
+       │  (only for commands with execute(), not DropdownComponent)
+       ▼
+CommandContext { editor, worktree, fileExclusions, anchorRect }
+       │
+       ▼
+command.execute(context)
+```
 
 ## Providers
 
@@ -494,6 +538,7 @@ messages            ←   MessageBadgeNode positions recorded as start offsets
 - **CollapsibleNode is always inline:** `isInline(): true`. Lives inside ParagraphNodes. Switches from `inline-flex` to `block` display via CSS when expanded (`.is-expanded`).
 - **Content zones are never split at node boundaries:** In `splitZonesAtMessages()`, `NodeZone`s pass through unchanged. Only `TextZone`s get split at message positions. This ensures CollapsibleNodes are always atomic during reconstruction.
 - **Sync plugin callbacks pass through Chat component:** The `Chat` component (`app/src/components/chat/chat.tsx`) sits between the sync plugin and the store, adding 100ms debounce for text changes and `JSON.stringify` equality checks for blocks/messages. This prevents excessive DB writes during rapid edits.
+- **Transient states are never persisted:** `CollapsibleNode` forces `status: 'ready'` in `exportJSON()` and ignores stored status in `importJSON()`. Nodes must never be saved in `loading` or `streaming` states.
 
 ## Current State & Gotchas
 

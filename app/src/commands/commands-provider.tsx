@@ -1,102 +1,36 @@
-import { createContext, useContext, ReactNode, useState, useCallback } from 'react';
+import { createContext, useContext, ReactNode, useCallback } from 'react';
 import { LexicalEditor } from 'lexical';
-import { CommandManifest } from '@/types/TCommand';
-import { FileTreeItem } from '@/types/TFileTree';
 import { CommandContext } from './types';
 
 interface CommandsContextType {
-    // File Picker State
-    showFilePicker: boolean;
-    fileTree: FileTreeItem[];
-    fileWorktree: string | undefined;
-    
-    // Custom Command Modal State
-    showCustomCommandModal: boolean;
-    selectedManifest: CommandManifest | null;
-    
-    // Helpers
-    openFilePicker: (data: { tree: FileTreeItem[]; worktree: string }) => void;
-    closeFilePicker: () => void;
-    openCustomCommand: (manifest: CommandManifest) => void;
-    closeCustomCommand: () => void;
-    
-    // Factory (✅ Modified signature)
     createContext: (
         editor: LexicalEditor,
         worktree: string | undefined,
-        fileExclusions: string[]
+        fileExclusions: string[],
+        anchorRect: DOMRect | null
     ) => CommandContext;
 }
 
 const CommandsContext = createContext<CommandsContextType | null>(null);
 
 export function CommandsProvider({ children }: { children: ReactNode }) {
-    // File Picker State
-    const [showFilePicker, setShowFilePicker] = useState(false);
-    const [fileTree, setFileTree] = useState<FileTreeItem[]>([]);
-    const [fileWorktree, setFileWorktree] = useState<string | undefined>(undefined);
-    
-    // Custom Command Modal State
-    const [showCustomCommandModal, setShowCustomCommandModal] = useState(false);
-    const [selectedManifest, setSelectedManifest] = useState<CommandManifest | null>(null);
-    
-    // Helpers
-    const openFilePicker = useCallback((data: { tree: FileTreeItem[]; worktree: string }) => {
-        setFileTree(data.tree);
-        setFileWorktree(data.worktree);
-        setShowFilePicker(true);
-    }, []);
-    
-    const closeFilePicker = useCallback(() => {
-        setShowFilePicker(false);
-        setFileTree([]);
-        setFileWorktree(undefined);
-    }, []);
-    
-    const openCustomCommand = useCallback((manifest: CommandManifest) => {
-        setSelectedManifest(manifest);
-        setShowCustomCommandModal(true);
-    }, []);
-    
-    const closeCustomCommand = useCallback(() => {
-        setShowCustomCommandModal(false);
-        setSelectedManifest(null);
-    }, []);
-    
-    // ✅ Factory: Modified to accept worktree and fileExclusions
-    const createContext = useCallback((
-        editor: LexicalEditor,
-        worktree: string | undefined,
-        fileExclusions: string[]
-    ): CommandContext => {
-        return {
+    const createCtx = useCallback(
+        (
+            editor: LexicalEditor,
+            worktree: string | undefined,
+            fileExclusions: string[],
+            anchorRect: DOMRect | null
+        ): CommandContext => ({
             editor,
-            commands: {
-                openFilePicker,
-                closeFilePicker,
-                openCustomCommand,
-                closeCustomCommand
-            },
             worktree,
-            fileExclusions
-        };
-    }, [openFilePicker, closeFilePicker, openCustomCommand, closeCustomCommand]);
-    
+            fileExclusions,
+            anchorRect,
+        }),
+        []
+    );
+
     return (
-        <CommandsContext.Provider
-            value={{
-                showFilePicker,
-                fileTree,
-                fileWorktree,
-                showCustomCommandModal,
-                selectedManifest,
-                openFilePicker,
-                closeFilePicker,
-                openCustomCommand,
-                closeCustomCommand,
-                createContext
-            }}
-        >
+        <CommandsContext.Provider value={{ createContext: createCtx }}>
             {children}
         </CommandsContext.Provider>
     );
