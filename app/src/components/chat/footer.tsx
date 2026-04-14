@@ -1,19 +1,35 @@
+import { useMemo } from 'react';
 import { SimpleButton } from '@/components/ui/simple-button';
 import { ArrowUp, ChevronDown, Square } from 'lucide-react';
 import { ModelSelectorDropdown } from './model-selector-dropdown';
 import { useChatStore, useAgentStore } from '@/providers/store-provider';
 import { useTokenCount } from '@/hooks/use-token-count';
 import { formatTokenCount } from '@/lib/token-counter';
+import { exportChatToString } from '@/lib/chat-helpers';
+import { MessageMetadata } from '@/types/TMessage';
+
+const EMPTY_MESSAGES: MessageMetadata[] = [];
 
 const TokenCounter = () => {
-    const { getText, getModel } = useChatStore((state) => state);
+    const text = useChatStore((state) => {
+        const active = state.currentDraft || state.currentChat;
+        return active?.text ?? '';
+    });
 
-    const fullText = getText();
+    const messages = useChatStore((state) => {
+        const active = state.currentDraft || state.currentChat;
+        return active?.messages ?? EMPTY_MESSAGES;
+    });
+
+    const maxContext = useChatStore((state) => {
+        const active = state.currentDraft || state.currentChat;
+        if (!active) return 128000;
+        const model = state.models.find((m) => m.id === active.model);
+        return model?.contextLength ?? 128000;
+    });
+
+    const fullText = useMemo(() => exportChatToString(text, messages), [text, messages]);
     const tokenCount = useTokenCount(fullText);
-    const model = getModel();
-
-    const maxContext = model?.contextLength || 128000;
-
     const isNearLimit = tokenCount > maxContext * 0.9;
 
     return (

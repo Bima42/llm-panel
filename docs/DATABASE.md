@@ -18,7 +18,7 @@ JSON file-based persistence layer. Each entity is a single JSON file on disk. No
 - IPC routing — owned by `app/src/ipc/server.ts`
 - Frontend state derived from DB data — owned by stores (`chat-store.ts`, `settings-store.ts`, `prompt-store.ts`)
 - Editor ↔ DB synchronization — owned by `app/src/editor/plugins/sync-collapsible-blocks-plugin/`
-- Debounce/dedup between editor callbacks and store updates — owned by `Chat` component (`app/src/components/chat/chat.tsx`)
+- Debounce/batching between editor callbacks and store updates — owned by `Chat` component (`app/src/components/chat/chat.tsx`)
 
 ## Disk Structure
 
@@ -247,7 +247,7 @@ graph TD
 
 ## Mutex Pattern (Chat Updates)
 
-Chat updates use a per-ID mutex from `async-mutex` to prevent concurrent writes from corrupting files. This matters because the editor's sync plugin fires updates frequently (debounced at 100ms by the `Chat` component, but still potentially rapid).
+Chat updates use a per-ID mutex from `async-mutex` to prevent concurrent writes from corrupting files. This matters because the editor's sync plugin fires updates frequently (batched by the Chat component, but still potentially rapid).
 
 ```mermaid
 sequenceDiagram
@@ -293,7 +293,7 @@ graph TD
         CS[chatStore]
         SS[settingsStore]
         PS[promptStore]
-        Chat["Chat component<br>(debounce + dedup)"]
+        Chat["Chat component<br>(batching + adaptive debounce)"]
     end
 
     subgraph "IPC"
@@ -320,7 +320,7 @@ graph TD
     DB --> PF
 ```
 
-**Note:** The `Chat` component (`app/src/components/chat/chat.tsx`) sits between the editor's sync plugin and `chatStore`. It debounces text updates at 100ms and uses `JSON.stringify` equality checks for blocks/messages before forwarding to `updateCurrentChat()`. This prevents excessive DB writes during rapid edits.
+**Note:** The `Chat` component (`app/src/components/chat/chat.tsx`) sits between the editor's sync plugin and `chatStore`. It batches all three sync callback types (text, blocks, messages) into a single `updateCurrentChat()` call per flush window. Adaptive debounce: 50ms for drafts (fast promotion), 500ms for saved chats (reduced DB writes). Flush on unmount prevents data loss.
 
 ### Chat Lifecycle (Draft → Saved)
 
@@ -354,7 +354,7 @@ graph TD
 
 **After promotion:** Every editor change triggers `Chat` component → `chatStore.updateCurrentChat(updates)` which:
 1. Optimistically updates local state (immediate UI)
-2. Debounces/deduplicates via `Chat` component (100ms for text, JSON equality for blocks/messages)
+2. Batches updates via `Chat` component (50ms for drafts, 500ms for saved chats)
 3. Calls `database.updateChat(id, updates)` in background (mutex-protected disk write)
 
 ### Settings Load Flow
@@ -371,12 +371,24 @@ Settings are loaded once by `ThemeProvider` on mount. Other consumers (settings 
 
 ### Chat Update Frequency
 
-The editor's `SyncCollapsibleBlocksPlugin` fires `onChatUpdate(text)`, `onCollapsibleBlocksChange(blocks)`, and `onMessagesChange(messages)` on every Lexical update (except streaming-tagged updates). Each callback passes through the `Chat` component before reaching the store:
+The editor's `SyncCollapsibleBlocksPlugin` fires `onChatUpdate(text)`, `onCollapsibleBlocksChange(blocks)`, and `onMessagesChange(messages)` on every Lexical update (except streaming-tagged updates). These callbacks pass through two layers of throttling before reaching the database:
 
-- **Text changes:** `Chat` component debounces at 100ms via `setTimeout` ref
-- **Blocks/messages changes:** `Chat` component uses `JSON.stringify` equality check against current state
+**Layer 1 — Sync plugin (300ms debounce + idle scheduling + internal dedup):**
 
-The mutex in `database.ts` serializes concurrent writes that do get through.
+The sync plugin debounces extraction at 300ms and schedules it via `requestIdleCallback` (2s timeout fallback). It compares extracted data against its own JSON-stringified refs and only calls callbacks when data actually changed. See `docs/EDITOR.md` → SyncCollapsibleBlocksPlugin.
+
+**Layer 2 — Chat component (batching + adaptive debounce):**
+
+The `Chat` component accumulates all three callback results into `pendingUpdatesRef` and flushes with a single `updateCurrentChat()` call per window:
+
+| Context | Debounce | Rationale |
+|---------|----------|-----------|
+| Draft | 50ms | Fast promotion — `DraftPage.handleChatUpdate()` checks `updates.text !== ''` to trigger `promoteDraft()`. 50ms batches the 3 sync callbacks into a single flush. |
+| Saved chat | 500ms | Reduces DB writes — the editor manages its own state independently; the store/DB catch up in background. |
+
+**Result:** During continuous typing, the worst case is 1 `updateCurrentChat()` call per ~800ms (300ms sync debounce + 500ms batch debounce). During idle editing, updates are batched and flushed once after the last change.
+
+**Flush on unmount:** If the user navigates away during a debounce window, the cleanup `useEffect` forces a synchronous flush. Prevents data loss.
 
 ## Conventions
 
@@ -401,4 +413,3 @@ The mutex in `database.ts` serializes concurrent writes that do get through.
 - **No indexing.** `getAllChats()` reads and parses every file in `database/chats/`. For hundreds of chats, this linear scan becomes slow. Currently acceptable for the expected scale.
 - **`collapsible_blocks` ordering convention.** The sync plugin sorts blocks `start asc, size desc` (parents before children at same start position). The database stores them in this order but does not enforce it — a manual edit could break the ordering assumption.
 - **Draft auto-promotion is aggressive.** `DraftPage.handleChatUpdate()` promotes the draft to a saved chat on any non-empty text change. This means every keystroke in a new chat triggers `promoteDraft()` → `createChat()` → navigation to `/chat/$id`. The first character typed immediately creates a persisted chat. See `docs/STORES.md` → Draft Lifecycle for the full flow.
-- **Chat component debounce is 100ms for text but no debounce for blocks/messages.** The `JSON.stringify` equality check in the `Chat` component is the only throttle for `onCollapsibleBlocksChange` and `onMessagesChange`. During rapid edits, these callbacks fire on every Lexical update that isn't tagged `streaming`.

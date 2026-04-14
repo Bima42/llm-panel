@@ -188,6 +188,8 @@ sequenceDiagram
 
 ### Editor ↔ DB Sync
 
+The sync pipeline has two throttling layers between the editor and the database:
+
 ```mermaid
 sequenceDiagram
     participant Ed as Editor (Lexical)
@@ -198,17 +200,24 @@ sequenceDiagram
     participant DB as Database Handler
 
     Ed->>Sync: registerUpdateListener (every change)
-    Sync->>Sync: Extract text, blocks, messages
+    Sync->>Sync: 300ms debounce + requestIdleCallback + internal dedup
     Sync->>Chat: onChatUpdate(text)
     Sync->>Chat: onCollapsibleBlocksChange(blocks)
     Sync->>Chat: onMessagesChange(messages)
-    Chat->>Chat: debounce + JSON equality check
-    Chat->>CS: updateCurrentChat(updates)
+    Note over Chat: Accumulate in pendingUpdatesRef
+    Note over Chat: Single timer: 50ms (draft) / 500ms (saved)
+    Chat->>CS: updateCurrentChat({text, collapsible_blocks, messages})
     CS->>CS: Optimistic local update
     CS->>IPC: database.updateChat(id, updates)
     IPC->>DB: Mutex-locked write
     DB->>DB: Read → merge → tmp file → atomic rename
 ```
+
+**Layer 1 — Sync plugin** (`app/src/editor/plugins/sync-collapsible-blocks-plugin/`): 300ms debounce + `requestIdleCallback` scheduling (2s timeout fallback). Internal JSON-stringified dedup — only calls callbacks when data actually changed. Callbacks and volatile values stored in refs; `useEffect` depends only on `[editor]` — never re-registers.
+
+**Layer 2 — Chat component** (`app/src/components/chat/chat.tsx`): Batches all three callback types (text, blocks, messages) into `pendingUpdatesRef`. Single flush timer — 50ms for drafts (fast promotion), 500ms for saved chats (reduced DB writes). Flush on unmount prevents data loss during navigation.
+
+**Result:** 1 `updateCurrentChat()` call per debounce window instead of separate calls per data type. Worst case ~800ms between a keystroke and the DB write (300ms sync + 500ms batch).
 
 ## Routes
 
@@ -231,6 +240,7 @@ File-based routing via TanStack Router. Route files in `app/src/routes/`. See `d
 - **IPC is the only boundary.** All renderer ↔ main communication goes through `window.electronAPI`. No direct `fs`, `child_process`, or `ipcRenderer` access outside `app/src/ipc/client.ts`.
 - **JSON file persistence.** One entity = one `.json` file on disk. No external DB. Structure in `docs/DATABASE.md`.
 - **Zustand vanilla stores.** `createStore()` at module level in `app/src/stores/`, exposed via React context in `app/src/providers/store-provider.tsx`. Accessed via `useXxxStore(selector)`. Business logic and invariants in `docs/STORES.md`. Consumption patterns in `docs/FRONTEND.md`.
+- **Editor sync pipeline: debounce → batch → write.** The `SyncCollapsibleBlocksPlugin` debounces extraction at 300ms with idle scheduling and internal dedup. The `Chat` component batches all three sync callbacks into a single `updateCurrentChat()` with adaptive debounce (50ms drafts / 500ms saved). Result: 1 DB write per debounce window, not per keystroke. See `docs/EDITOR.md` → SyncCollapsibleBlocksPlugin and `docs/FRONTEND.md` → Chat component.
 - **Offsets convention.** Database stores flat text + absolute byte offsets. Editor uses relative offsets internally (CollapsibleNode childSections). Conversion happens at sync boundaries.
 - **Fenced markdown for content.** All command output and file content is wrapped as `` ```ext metadata\ncontent\n``` ``. Universal format across all content types.
 - **Lucide PascalCase for icons.** All icon names are exact PascalCase Lucide names. Resolved by `app/src/editor/utils/icon-mapper.tsx`. Falls back to `File`.
@@ -261,7 +271,9 @@ Agent-internal types live in `app/src/agent/types/` — not shared globally. See
 | Utility | File | Purpose |
 |---------|------|---------|
 | `cn()` | `app/src/lib/utils.ts` | Tailwind class merging (`clsx` + `tailwind-merge`) |
-| `countTokens()`, `formatTokenCount()` | `app/src/lib/token-counter.ts` | Token counting via `js-tiktoken` (`cl100k_base`) |
+| `countTokens()` | `app/src/lib/token-counter.ts` | O(1) approximation: `Math.ceil(text.length / 4)`. Returns 0 for empty strings. |
+| `countTokensExact()` | `app/src/lib/token-counter.ts` | Exact count via `js-tiktoken` (`cl100k_base`, lazy-initialized). Falls back to `countTokens()` on error. |
+| `formatTokenCount()` | `app/src/lib/token-counter.ts` | Formats: `375` → `"375"`, `4600` → `"4.6k"`, `1500000` → `"1.5M"` |
 | `exportChatToString()` | `app/src/lib/chat-helpers.ts` | Merges chat text + message metadata into LLM-ready transcript with role headers |
 | `isToday()`, `isYesterday()`, `isThisWeek()`, `formatTime()`, `formatDateTime()` | `app/src/lib/date.ts` | Date formatting for chat history |
 | `useTokenCount()` | `app/src/hooks/use-token-count.ts` | React hook wrapping `countTokens()` with `useMemo` |

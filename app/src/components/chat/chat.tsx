@@ -12,69 +12,54 @@ interface ChatProps {
 
 export const Chat = ({ chat, onChatUpdate }: ChatProps) => {
     const chatRef = useRef(chat);
+    const pendingUpdatesRef = useRef<Partial<BaseChat>>({});
     const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
+    const onChatUpdateRef = useRef(onChatUpdate);
 
-    useEffect(() => {
-        chatRef.current = chat;
-    }, [chat]);
+    useEffect(() => { chatRef.current = chat; }, [chat]);
+    useEffect(() => { onChatUpdateRef.current = onChatUpdate; }, [onChatUpdate]);
 
-    // Cleanup timer
+    const isSavedChat = chat && 'id' in chat;
+    const DEBOUNCE_MS = isSavedChat ? 500 : 50;
+
+    const flushUpdates = useCallback(() => {
+        const pending = pendingUpdatesRef.current;
+        if (Object.keys(pending).length === 0) return;
+        pendingUpdatesRef.current = {};
+        onChatUpdateRef.current(pending);
+    }, []);
+
+    const scheduleFlush = useCallback(() => {
+        if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = setTimeout(flushUpdates, DEBOUNCE_MS);
+    }, [flushUpdates, DEBOUNCE_MS]);
+
     useEffect(() => {
         return () => {
             if (debounceTimerRef.current) {
                 clearTimeout(debounceTimerRef.current);
+                flushUpdates();
             }
         };
-    }, []);
+    }, [flushUpdates]);
 
-    const handleEditorChange = useCallback(
-        (newText: string) => {
-            const current = chatRef.current;
-            if (!current) return;
+    const handleEditorChange = useCallback((newText: string) => {
+        if (!chatRef.current) return;
+        pendingUpdatesRef.current = { ...pendingUpdatesRef.current, text: newText };
+        scheduleFlush();
+    }, [scheduleFlush]);
 
-            if (current.text === newText) return;
+    const handleCollapsibleBlocksChange = useCallback((blocks: CollapsibleBlockSection[]) => {
+        if (!chatRef.current) return;
+        pendingUpdatesRef.current = { ...pendingUpdatesRef.current, collapsible_blocks: blocks };
+        scheduleFlush();
+    }, [scheduleFlush]);
 
-            if (debounceTimerRef.current) {
-                clearTimeout(debounceTimerRef.current);
-            }
-
-            // Debounce 500ms
-            debounceTimerRef.current = setTimeout(() => {
-                onChatUpdate({ text: newText });
-            }, 100);
-        },
-        [onChatUpdate]
-    );
-
-    const handleCollapsibleBlocksChange = useCallback(
-        (blocks: CollapsibleBlockSection[]) => {
-            const chat = chatRef.current;
-            if (!chat) return;
-
-            // Simple equality check to prevent infinite loops
-            if (JSON.stringify(chat.collapsible_blocks) === JSON.stringify(blocks)) {
-                return;
-            }
-
-            onChatUpdate({ collapsible_blocks: blocks });
-        },
-        [onChatUpdate]
-    );
-
-    const handleMessagesChange = useCallback(
-        (messages: MessageMetadata[]) => {
-            const chat = chatRef.current;
-            if (!chat) return;
-
-            // Simple equality check to prevent infinite loops
-            if (JSON.stringify(chat.messages) === JSON.stringify(messages)) {
-                return;
-            }
-
-            onChatUpdate({ messages });
-        },
-        [onChatUpdate]
-    );
+    const handleMessagesChange = useCallback((messages: MessageMetadata[]) => {
+        if (!chatRef.current) return;
+        pendingUpdatesRef.current = { ...pendingUpdatesRef.current, messages };
+        scheduleFlush();
+    }, [scheduleFlush]);
 
     if (!chat) {
         return null;

@@ -17,7 +17,7 @@ Lexical-based rich text editor for composing multi-turn LLM conversations. Owns 
 - Command execution logic (owned by `app/src/commands/`)
 - Chat persistence / DB writes (owned by `chatStore` via `app/src/stores/chat-store.ts`)
 - Agent/streaming state (owned by `useAgentStore`, consumed here read-only + `setStreamingMessageId`)
-- Debounce/dedup between editor callbacks and store updates (owned by `Chat` component in `app/src/components/chat/chat.tsx`)
+- Debounce/batching between editor callbacks and store updates (owned by `Chat` component in `app/src/components/chat/chat.tsx`)
 
 ## Architecture Overview
 
@@ -75,7 +75,7 @@ app/src/editor/
 │   │   ├── base.ts                    → ComponentPickerOption class
 │   │   └── slash-command-plugin.tsx    → "/" typeahead menu, bridges to commands module
 │   └── sync-collapsible-blocks-plugin/
-│       └── sync-collapsible-blocks-plugin.tsx → Editor → DB sync on every update
+│       └── sync-collapsible-blocks-plugin.tsx → Editor → Chat component sync (debounced + idle-scheduled)
 ├── providers/
 │   ├── chat-editor-provider.tsx       → Editor-scoped context (chat, messages, callbacks)
 │   └── shared-history-content.tsx     → Shared undo/redo history state
@@ -337,6 +337,73 @@ CommandContext { editor, worktree, fileExclusions, anchorRect }
 command.execute(context)
 ```
 
+### SyncCollapsibleBlocksPlugin (`sync-collapsible-blocks-plugin/sync-collapsible-blocks-plugin.tsx`)
+
+Synchronizes editor state to the `Chat` component (which batches and forwards to `chatStore` → DB). Fires on every Lexical update except those tagged `'streaming'`, but with debounce and idle scheduling to avoid blocking the UI thread.
+
+**Constants:**
+- `SYNC_DEBOUNCE_MS = 300` — minimum interval between extractions
+- `IDLE_TIMEOUT_MS = 2000` — maximum wait for `requestIdleCallback` before forced execution
+- `HAS_IDLE_CALLBACK` — feature detection for `requestIdleCallback`
+
+**Extraction pipeline:**
+
+```
+Lexical update (non-streaming)
+    │
+    ├── Capture latestEditorState = editorState
+    ├── Clear previous syncTimeout + cancelPendingIdle
+    │
+    └── syncTimeout (300ms debounce)
+            │
+            ├── Capture stateToRead = latestEditorState
+            ├── latestEditorState = null
+            │
+            └── scheduleExtraction()
+                    │
+                    ├── requestIdleCallback(doExtraction, { timeout: 2000ms })
+                    │   OR synchronous fallback if no rIC support
+                    │
+                    └── doExtraction()
+                            │
+                            └── stateToRead.read(() => extractFromEditorState(messagesRef.current))
+                                    │
+                                    ├── Compare newText vs lastSyncedText
+                                    ├── Compare blocksJson vs lastSyncedBlocksJson
+                                    ├── Compare messagesJson vs lastSyncedMessagesJson
+                                    │
+                                    └── Call only changed callbacks via refs
+```
+
+**`extractFromEditorState(currentMessages: MessageMetadata[])`** — Pure function. Traverses the Lexical tree inside a `state.read()` callback, builds flat text + absolute-offset sections + updated messages. Takes `currentMessages` as parameter for message offset reconstruction. Returns `{ newText, newSections, updatedMessages }`.
+
+**Helper functions** (module-level, used by `extractFromEditorState`):
+- `parseMessageId(msgId)` — splits `"replica_id-value"` string into `{ replica_id, value }`
+- `extractCollapsibleNode(node, runningOffset)` — extracts text, offset, and sections from a `CollapsibleNode` (including recursive `ChildSection` traversal)
+- `processNodeRecursive(node, runningOffset)` — dispatches to the correct handler per node type (`CollapsibleNode`, `ParagraphNode`, `TextNode`, fallback)
+
+**Ref-based callback pattern:**
+
+All callbacks and volatile values are stored in refs. The `useEffect` depends only on `[editor]` — a stable reference that never changes during the component's lifetime. This prevents re-registration of the update listener when downstream state changes, which previously caused debounce timers to be lost mid-cycle.
+
+| Ref | Source | Purpose |
+|-----|--------|---------|
+| `onChatUpdateRef` | `onChatUpdate` from `useChatEditor()` | Text change callback |
+| `onCollapsibleBlocksChangeRef` | `onCollapsibleBlocksChange` from `useChatEditor()` | Blocks change callback |
+| `onMessagesChangeRef` | `onMessagesChange` from `useChatEditor()` | Messages change callback |
+| `messagesRef` | `messages` from `useChatEditor()` | Current messages for offset reconstruction |
+| `lastSyncedText` | Internal | Last synced text string (dedup) |
+| `lastSyncedBlocksJson` | Internal | Last synced blocks JSON (dedup) |
+| `lastSyncedMessagesJson` | Internal | Last synced messages JSON (dedup) |
+
+**Internal dedup:** The plugin compares extracted data against its own JSON-stringified refs before calling callbacks. This makes the plugin self-sufficient — it does not depend on downstream state (e.g., `chatStore.collapsible_blocks`) for equality checks. Only changed data triggers callbacks.
+
+**Idle scheduling with cancellation:** `scheduleExtraction()` uses `requestIdleCallback` when available (with a 2s timeout fallback). If a new Lexical update arrives before the idle callback fires, `cancelPendingIdle()` cancels it. This prevents stale extractions from running when fresher state is available.
+
+**Cleanup:** On unmount, the effect unregisters the Lexical listener, clears the debounce timeout, and cancels any pending idle callback.
+
+**Consumed from `ChatEditorProvider`:** `onChatUpdate`, `onCollapsibleBlocksChange`, `onMessagesChange`, `messages`. Does NOT consume `collapsibleBlocks` — dedup is internal.
+
 ## Providers
 
 ### ChatEditorProvider (`providers/chat-editor-provider.tsx`)
@@ -348,7 +415,7 @@ Editor-scoped React context. Wraps all plugins. Provides:
 - `onChatUpdate`, `onCollapsibleBlocksChange`, `onMessagesChange` — callbacks to parent
 - `worktree?: string` — from chat
 
-Consumed by: `SyncCollapsibleBlocksPlugin`, `StreamingPlugin`, `SlashCommandPlugin`.
+Consumed by: `SyncCollapsibleBlocksPlugin` (callbacks + messages only, not `collapsibleBlocks`), `StreamingPlugin`, `SlashCommandPlugin`.
 
 ### SharedHistoryContent (`providers/shared-history-content.tsx`)
 
@@ -407,7 +474,7 @@ Direct lookup into `lucide-react` by PascalCase name. Falls back to `File` icon 
 
 ### Editor ↔ DB Sync (with Chat component intermediary)
 
-The sync plugin's callbacks pass through the `Chat` component before reaching the store. The `Chat` component adds debounce and dedup to prevent excessive DB writes.
+The sync plugin's callbacks pass through the `Chat` component before reaching the store. The `Chat` component batches all three callback types into a single accumulated update with adaptive debounce.
 
 ```mermaid
 sequenceDiagram
@@ -419,29 +486,23 @@ sequenceDiagram
     participant DB as Database Handler
 
     Ed->>Sync: registerUpdateListener (every change)
-    Sync->>Sync: Extract text, blocks, messages
+    Sync->>Sync: 300ms debounce + requestIdleCallback
+    Sync->>Sync: extractFromEditorState() + internal dedup
     Sync->>Chat: onChatUpdate(text)
-    Note over Chat: 100ms debounce
-    Chat->>CS: updateCurrentChat({ text })
+    Sync->>Chat: onCollapsibleBlocksChange(blocks)
+    Sync->>Chat: onMessagesChange(messages)
+    Note over Chat: Accumulate in pendingUpdatesRef
+    Note over Chat: Single timer: 50ms (draft) / 500ms (saved)
+    Chat->>CS: updateCurrentChat({text, collapsible_blocks, messages})
     CS->>CS: Optimistic local update
     CS->>IPC: database.updateChat(id, updates)
     IPC->>DB: Mutex-locked write
-
-    Sync->>Chat: onCollapsibleBlocksChange(blocks)
-    Note over Chat: JSON.stringify equality check
-    Chat->>CS: updateCurrentChat({ collapsible_blocks })
-    CS->>IPC: database.updateChat(id, updates)
-
-    Sync->>Chat: onMessagesChange(messages)
-    Note over Chat: JSON.stringify equality check
-    Chat->>CS: updateCurrentChat({ messages })
-    CS->>IPC: database.updateChat(id, updates)
 ```
 
-**Debounce/dedup details** (see `app/src/components/chat/chat.tsx`):
-- `onChange` (text): 100ms `setTimeout` debounce. Compares against `chatRef.current.text` to skip redundant updates.
-- `onCollapsibleBlocksChange`: `JSON.stringify` comparison against current `chat.collapsible_blocks`. Skips if identical.
-- `onMessagesChange`: `JSON.stringify` comparison against current `chat.messages`. Skips if identical.
+**Pipeline details:**
+- **Sync plugin** (300ms debounce + idle scheduling + internal JSON dedup): extracts text, blocks, messages from Lexical tree. Only calls callbacks when data actually changed.
+- **Chat component** (batching): accumulates all three callback results into `pendingUpdatesRef`. Single flush timer — 50ms for drafts (fast promotion), 500ms for saved chats (reduced DB writes). Flush on unmount prevents data loss.
+- **Result:** 1 `updateCurrentChat()` call per debounce window instead of 2-3 separate calls.
 
 ### Streaming Flow
 
@@ -518,15 +579,9 @@ messages:              →    MessageBadgeNode (block-level)
 
 ─────────────────────────    ←─────────────────────────────
                              SyncCollapsibleBlocksPlugin
-                             → Chat component (debounce/dedup)
+                             (300ms debounce + idle + dedup)
+                             → Chat component (batching)
                              → chatStore.updateCurrentChat()
-
-text                ←   concatenated getTextContent() of all ParagraphNodes
-                            + CollapsibleNode content
-
-collapsible_blocks  ←   extractCollapsibleNode() with absolute offsets
-
-messages            ←   MessageBadgeNode positions recorded as start offsets
 ```
 
 ## Conventions
@@ -537,7 +592,8 @@ messages            ←   MessageBadgeNode positions recorded as start offsets
 - **Message IDs:** Format `"{replica_id}-{value}"`. Currently `replica_id` is always `0`. The `value` is an incrementing integer. Next ID computed by scanning existing badges and incrementing max.
 - **CollapsibleNode is always inline:** `isInline(): true`. Lives inside ParagraphNodes. Switches from `inline-flex` to `block` display via CSS when expanded (`.is-expanded`).
 - **Content zones are never split at node boundaries:** In `splitZonesAtMessages()`, `NodeZone`s pass through unchanged. Only `TextZone`s get split at message positions. This ensures CollapsibleNodes are always atomic during reconstruction.
-- **Sync plugin callbacks pass through Chat component:** The `Chat` component (`app/src/components/chat/chat.tsx`) sits between the sync plugin and the store, adding 100ms debounce for text changes and `JSON.stringify` equality checks for blocks/messages. This prevents excessive DB writes during rapid edits.
+- **Sync plugin is debounced and idle-scheduled:** Extraction runs after 300ms of calm via `requestIdleCallback` (2s timeout fallback). Callbacks and volatile values are stored in refs so the `useEffect` depends only on `[editor]` — never re-registers. Internal JSON-stringified dedup prevents redundant callback invocations.
+- **Sync plugin callbacks are batched by the Chat component:** The `Chat` component (`app/src/components/chat/chat.tsx`) accumulates all three sync callbacks (text, blocks, messages) into a single `pendingUpdatesRef` and flushes with one `updateCurrentChat()` call. Debounce: 50ms for drafts (fast promotion), 500ms for saved chats (reduced DB writes). Flush on unmount prevents data loss during navigation.
 - **Transient states are never persisted:** `CollapsibleNode` forces `status: 'ready'` in `exportJSON()` and ignores stored status in `importJSON()`. Nodes must never be saved in `loading` or `streaming` states.
 
 ## Current State & Gotchas
@@ -547,5 +603,5 @@ messages            ←   MessageBadgeNode positions recorded as start offsets
 - **`endStreaming` adds +2 to message ID** (assistant gets +1, next user gets +2). This logic is fragile if the message array hasn't been updated by the time `endStreaming` reads it.
 - **MarkdownHighlightPlugin can fight with CodeHighlightPlugin** if a `TextNode` somehow ends up inside a `CodeBlockNode` without being converted to `CodeHighlightNode` first. The `code-highlight` type guard prevents this in practice.
 - **Collapsible folder content editing** (`applyContentChange` in `collapsible-node-component.tsx`) recalculates offsets by splicing the root content string and shifting sibling sections. This is correct but O(n) per edit on the section count. Deep folder hierarchies with many siblings could be slow (unlikely in practice).
-- **The sync plugin runs on every update** (except streaming). For large documents with many collapsible nodes, the `JSON.stringify` comparison for `collapsibleBlocks` could become a bottleneck. Currently mitigated by the `lastSyncedText` ref short-circuit for text changes.
-- **Chat component debounce is 100ms for text but no debounce for blocks/messages.** The `JSON.stringify` equality check in the `Chat` component is the only throttle for `onCollapsibleBlocksChange` and `onMessagesChange`. During rapid edits (e.g., streaming), these callbacks fire on every Lexical update that isn't tagged `streaming`.
+- **Sync plugin internal dedup uses `JSON.stringify`.** For documents with many large collapsible nodes, stringifying the full sections array on every extraction could be noticeable. Mitigated by the 300ms debounce — extraction runs at most ~3 times per second during continuous typing.
+- **`requestIdleCallback` fallback is synchronous.** On environments without `requestIdleCallback`, `scheduleExtraction()` calls the extraction function synchronously inside the debounce timeout. This means the extraction still blocks the main thread briefly, but the 300ms debounce limits frequency.

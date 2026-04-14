@@ -1,11 +1,15 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { useEffect, useRef } from 'react';
 import { useChatEditor } from '@/editor/providers/chat-editor-provider';
-import { $getRoot, LexicalNode, $isTextNode, $isParagraphNode } from 'lexical';
+import { $getRoot, LexicalNode, $isTextNode, $isParagraphNode, EditorState } from 'lexical';
 import { $isMessageBadgeNode } from '@/editor/nodes/message-badge-node';
 import { CollapsibleBlockSection } from '@/types/TCollapsibleBlock';
 import { MessageMetadata } from '@/types/TMessage';
 import { $isCollapsibleNode, CollapsibleNode, ChildSection } from '@/editor/nodes/collapsible-node';
+
+const SYNC_DEBOUNCE_MS = 300;
+const IDLE_TIMEOUT_MS = 2000;
+const HAS_IDLE_CALLBACK = typeof requestIdleCallback === 'function';
 
 function parseMessageId(msgId: string): { replica_id: number; value: number } {
     const parts = msgId.split('-');
@@ -91,6 +95,83 @@ function processNodeRecursive(
     return { text, offset: runningOffset + text.length, sections: [] };
 }
 
+function extractFromEditorState(
+    currentMessages: MessageMetadata[]
+): {
+    newText: string;
+    newSections: CollapsibleBlockSection[];
+    updatedMessages: MessageMetadata[];
+} {
+    let runningOffset = 0;
+    let newText = '';
+    const newSections: CollapsibleBlockSection[] = [];
+    const updatedMessages: MessageMetadata[] = [];
+
+    const messageMap = new Map(
+        currentMessages.map((m) => [`${m.id.replica_id}-${m.id.value}`, m])
+    );
+
+    const children = $getRoot().getChildren();
+
+    for (const node of children) {
+        if ($isMessageBadgeNode(node)) {
+            const msgId = node.__messageId;
+            const originalMsg = messageMap.get(msgId);
+
+            if (originalMsg) {
+                updatedMessages.push({
+                    ...originalMsg,
+                    start: runningOffset
+                });
+            } else {
+                const parsedId = parseMessageId(msgId);
+                updatedMessages.push({
+                    id: parsedId,
+                    start: runningOffset,
+                    metadata: {
+                        role: node.__role,
+                        status: 'Done',
+                        timestamp: { replica_id: 0, value: Date.now() }
+                    }
+                });
+            }
+            continue;
+        }
+
+        if ($isParagraphNode(node)) {
+            const result = processNodeRecursive(node, runningOffset);
+            newText += result.text;
+            newSections.push(...result.sections);
+            runningOffset = result.offset;
+
+            if (node.getNextSibling()) {
+                newText += '\n';
+                runningOffset += 1;
+            }
+        } else {
+            const textContent = node.getTextContent();
+            newText += textContent;
+            runningOffset += textContent.length;
+
+            if (node.getNextSibling()) {
+                newText += '\n';
+                runningOffset += 1;
+            }
+        }
+    }
+
+    newSections.sort((a, b) => {
+        if (a.range.start !== b.range.start) return a.range.start - b.range.start;
+        const sizeA = a.range.end - a.range.start;
+        const sizeB = b.range.end - b.range.start;
+        return sizeB - sizeA;
+    });
+
+    updatedMessages.sort((a, b) => a.start - b.start);
+
+    return { newText, newSections, updatedMessages };
+}
+
 export default function SyncCollapsibleBlocksPlugin() {
     const [editor] = useLexicalComposerContext();
     const {
@@ -98,109 +179,88 @@ export default function SyncCollapsibleBlocksPlugin() {
         onChatUpdate,
         onMessagesChange,
         messages,
-        collapsibleBlocks
     } = useChatEditor();
 
+    const onChatUpdateRef = useRef(onChatUpdate);
+    const onCollapsibleBlocksChangeRef = useRef(onCollapsibleBlocksChange);
+    const onMessagesChangeRef = useRef(onMessagesChange);
+    const messagesRef = useRef(messages);
+
+    useEffect(() => { onChatUpdateRef.current = onChatUpdate; }, [onChatUpdate]);
+    useEffect(() => { onCollapsibleBlocksChangeRef.current = onCollapsibleBlocksChange; }, [onCollapsibleBlocksChange]);
+    useEffect(() => { onMessagesChangeRef.current = onMessagesChange; }, [onMessagesChange]);
+    useEffect(() => { messagesRef.current = messages; }, [messages]);
+
     const lastSyncedText = useRef<string | null>(null);
+    const lastSyncedBlocksJson = useRef<string>('[]');
+    const lastSyncedMessagesJson = useRef<string>('[]');
 
     useEffect(() => {
-        return editor.registerUpdateListener(({ editorState, tags }) => {
+        let syncTimeout: ReturnType<typeof setTimeout> | null = null;
+        let idleHandle: number | null = null;
+        let latestEditorState: EditorState | null = null;
+
+        const cancelPendingIdle = () => {
+            if (idleHandle !== null) {
+                cancelIdleCallback(idleHandle);
+                idleHandle = null;
+            }
+        };
+
+        const scheduleExtraction = (doExtraction: () => void) => {
+            if (HAS_IDLE_CALLBACK) {
+                idleHandle = requestIdleCallback(doExtraction, { timeout: IDLE_TIMEOUT_MS });
+            } else {
+                doExtraction();
+            }
+        };
+
+        const unregister = editor.registerUpdateListener(({ editorState, tags }) => {
             if (tags.has('streaming')) return;
 
-            editorState.read(() => {
-                const root = $getRoot();
-                const children = root.getChildren();
+            latestEditorState = editorState;
 
-                let runningOffset = 0;
-                let newText = '';
-                const newSections: CollapsibleBlockSection[] = [];
-                const updatedMessages: MessageMetadata[] = [];
+            if (syncTimeout) clearTimeout(syncTimeout);
+            cancelPendingIdle();
 
-                const messageMap = new Map(
-                    messages.map((m) => [`${m.id.replica_id}-${m.id.value}`, m])
-                );
+            syncTimeout = setTimeout(() => {
+                if (!latestEditorState) return;
+                const stateToRead = latestEditorState;
+                latestEditorState = null;
 
-                for (const node of children) {
-                    if ($isMessageBadgeNode(node)) {
-                        const msgId = node.__messageId;
-                        const originalMsg = messageMap.get(msgId);
+                scheduleExtraction(() => {
+                    idleHandle = null;
+                    stateToRead.read(() => {
+                        const { newText, newSections, updatedMessages } =
+                            extractFromEditorState(messagesRef.current);
 
-                        if (originalMsg) {
-                            updatedMessages.push({
-                                ...originalMsg,
-                                start: runningOffset
-                            });
-                        } else {
-                            const parsedId = parseMessageId(msgId);
-                            updatedMessages.push({
-                                id: parsedId,
-                                start: runningOffset,
-                                metadata: {
-                                    role: node.__role,
-                                    status: 'Done',
-                                    timestamp: { replica_id: 0, value: Date.now() }
-                                }
-                            });
+                        if (newText !== lastSyncedText.current) {
+                            lastSyncedText.current = newText;
+                            onChatUpdateRef.current(newText);
                         }
-                        continue;
-                    }
 
-                    if ($isParagraphNode(node)) {
-                        const result = processNodeRecursive(node, runningOffset);
-                        newText += result.text;
-                        newSections.push(...result.sections);
-                        runningOffset = result.offset;
-
-                        if (node.getNextSibling()) {
-                            newText += '\n';
-                            runningOffset += 1;
+                        const blocksJson = JSON.stringify(newSections);
+                        if (blocksJson !== lastSyncedBlocksJson.current) {
+                            lastSyncedBlocksJson.current = blocksJson;
+                            onCollapsibleBlocksChangeRef.current(newSections);
                         }
-                    } else {
-                        const textContent = node.getTextContent();
-                        newText += textContent;
-                        runningOffset += textContent.length;
 
-                        if (node.getNextSibling()) {
-                            newText += '\n';
-                            runningOffset += 1;
+                        const messagesJson = JSON.stringify(updatedMessages);
+                        if (messagesJson !== lastSyncedMessagesJson.current) {
+                            lastSyncedMessagesJson.current = messagesJson;
+                            onMessagesChangeRef.current(updatedMessages);
                         }
-                    }
-                }
-
-                newSections.sort((a, b) => {
-                    if (a.range.start !== b.range.start) return a.range.start - b.range.start;
-                    const sizeA = a.range.end - a.range.start;
-                    const sizeB = b.range.end - b.range.start;
-                    return sizeB - sizeA;
-                });
-
-                updatedMessages.sort((a, b) => a.start - b.start);
-
-                if (newText !== lastSyncedText.current) {
-                    lastSyncedText.current = newText;
-                    onChatUpdate(newText);
-                }
-
-                if (
-                    newSections.length !== collapsibleBlocks.length ||
-                    JSON.stringify(newSections) !== JSON.stringify(collapsibleBlocks)
-                ) {
-                    onCollapsibleBlocksChange(newSections);
-                }
-
-                const messagesChanged =
-                    updatedMessages.length !== messages.length ||
-                    updatedMessages.some((m, i) => {
-                        const orig = messages[i];
-                        return !orig || m.start !== orig.start || m.id.value !== orig.id.value;
                     });
-
-                if (messagesChanged) {
-                    onMessagesChange(updatedMessages);
-                }
-            });
+                });
+            }, SYNC_DEBOUNCE_MS);
         });
-    }, [editor, onChatUpdate, onCollapsibleBlocksChange, onMessagesChange, messages, collapsibleBlocks]);
+
+        return () => {
+            unregister();
+            if (syncTimeout) clearTimeout(syncTimeout);
+            cancelPendingIdle();
+        };
+    }, [editor]);
 
     return null;
 }
