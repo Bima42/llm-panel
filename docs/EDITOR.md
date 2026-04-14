@@ -93,92 +93,15 @@ app/src/editor/
 
 ## Nodes
 
-Four custom node types. All registered in `app/src/editor/nodes/index.ts`.
+The document model is built on custom Lexical nodes. Because of their complexity (especially regarding offset management, nested editors, and streaming states), all node documentation has been extracted to a dedicated file.
 
-### CodeBlockNode (`code-block-node.ts`)
-
-**Type:** `ElementNode` — block container for fenced code.
-
-Created by `CodeBlockFencePlugin` when user types opening + closing ` ``` `. Children are `ParagraphNode`s containing `CodeHighlightNode`s. First and last children are the fence lines themselves.
-
-```
-CodeBlockNode (language: "typescript")
-  ├── ParagraphNode → "```typescript"   ← fence line (not highlighted)
-  ├── ParagraphNode → CodeHighlightNode tokens...
-  ├── ParagraphNode → CodeHighlightNode tokens...
-  └── ParagraphNode → "```"             ← fence line (not highlighted)
-```
-
-- `__language: string` — extracted from opening fence (e.g., `"typescript"`, `"python"`)
-- `getTextContent()` joins children with `\n`
-
-### CodeHighlightNode (`code-highlight-node.ts`)
-
-**Type:** `TextNode` — individual syntax-highlighted token inside a CodeBlockNode.
-
-Created by `CodeHighlightPlugin` via Prism.js tokenization. `__highlightType` maps to theme classes in `editor.ts → codeHighlight`.
-
-### CollapsibleNode (`collapsible-node.tsx`)
-
-**Type:** `DecoratorNode` (inline) — the central content node for files, folders, and trees.
-
-This is the most complex node. It stores file/folder content as a flat string with relative-offset metadata, and delegates all rendering to `CollapsibleNodeComponent`.
-
-**Properties:**
-| Property | Type | Description |
-|----------|------|-------------|
-| `__icon` | `string` | Lucide icon name (PascalCase): `"File"`, `"Folder"`, `"GitGraph"` |
-| `__label` | `string` | Node type label: `"file"`, `"folder"`, `"tree"` |
-| `__metadata` | `string` | Display context: file path, folder path + count, etc. |
-| `__content` | `string` | Full fenced markdown content |
-| `__collapsed` | `boolean` | UI state |
-| `__childSections` | `ChildSection[]` | Folder hierarchy with RELATIVE offsets |
-| `__status` | `'loading' \| 'streaming' \| 'ready'` | Runtime state. `getTextContent()` returns `""` unless `ready`. |
-
-**Two modes (determined strictly by data, not status):**
-- **File node:** `__childSections.length === 0`, `__content` = single fenced block. Renders nested Lexical editor.
-- **Folder node:** `__childSections.length > 0`, `__content` = concatenation of all children. Renders recursive `ChildSectionRenderer`.
-
-**Persistence rule:** Transient states (`loading`, `streaming`) are NEVER saved. `exportJSON()` forces `status: 'ready'` and `importJSON()` ignores stored status values to prevent infinite spinners on reload.
-
-**ChildSection interface:**
-```ts
-interface ChildSection {
-    icon: string;
-    label: string;
-    metadata: string;
-    start: number;   // RELATIVE to parent's __content
-    end: number;     // RELATIVE to parent's __content
-    collapsed: boolean;
-    children: ChildSection[];
-}
-```
-
-**Critical offset convention:** ChildSection offsets are always relative to the immediate parent's content substring. To get a child's text: `parentContent.substring(child.start, child.end)`. The DB stores ABSOLUTE offsets. Conversion happens at sync boundaries (`sync-editor-state.ts` and `sync-collapsible-blocks-plugin.tsx`).
-
-**Rendering delegation:**
-`decorate()` returns `<CollapsibleNodeComponent>` which handles:
-- Toggle expand/collapse
-- Nested Lexical editors for file content (blur-only sync)
-- Recursive `ChildSectionRenderer` for folder children
-- Content change propagation with offset recalculation (`applyContentChange()`)
-
-**Nested editor sync strategy (blur-only):**
-1. Keystrokes update a `contentRef` (no re-render, no cursor jumps)
-2. On blur: `parentEditor.update()` writes `contentRef.current` to the node's `__content`
-3. Before collapsing: force-flush current content (safety net)
-
-### MessageBadgeNode (`message-badge-node.tsx`)
-
-**Type:** `DecoratorNode` (block-level despite being a DecoratorNode) — turn delimiter between user and assistant messages.
-
-**Properties:**
-- `__role: MessageRole` — `"user"` or `"assistant"`
-- `__messageId: string` — format `"{replica_id}-{value}"` (e.g., `"0-3"`)
-
-`getTextContent()` returns `""` — badges contribute no text to the document. They only contribute positional metadata (the `start` offset at which they appear in the text stream).
-
-Clicking toggles role between user/assistant. Shows spinner during streaming for the active assistant message.
+**See [`docs/NODES.md`](./NODES.md) for the complete reference on:**
+- `CodeBlockNode` (fenced code blocks)
+- `CodeHighlightNode` (syntax highlighting tokens)
+- `CollapsibleNode` (files, folders, trees, and command outputs)
+- `MessageBadgeNode` (user/assistant turn markers)
+- The offset convention (absolute vs. relative)
+- Node persistence and lifecycle rules
 
 ## Plugins
 

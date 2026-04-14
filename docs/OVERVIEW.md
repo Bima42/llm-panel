@@ -27,7 +27,7 @@ llm-panel/
 
 ## Modules
 
-Eight documented modules. Each has a dedicated doc in `docs/`.
+Nine documented modules. Each has a dedicated doc in `docs/`.
 
 | Module | Path | Doc | Purpose |
 |--------|------|-----|---------|
@@ -35,7 +35,8 @@ Eight documented modules. Each has a dedicated doc in `docs/`.
 | **Design** | `app/src/styles/`, `app/tailwind.config.ts`, `app/src/components/ui/` | `docs/DESIGN.md` | Visual design system: CSS variables, Tailwind config, theme engine, typography, color conventions, component styling patterns |
 | **Stores** | `app/src/stores/`, `app/src/providers/store-provider.tsx` | `docs/STORES.md` | Business logic layer: draft lifecycle, optimistic updates, streaming state, model resolution, invariants |
 | **Agent** | `app/src/agent/` | `docs/AGENT.md` | LLM streaming via OpenRouter, event protocol, tool framework |
-| **Editor** | `app/src/editor/` | `docs/EDITOR.md` | Lexical editor: custom nodes, plugins, DB sync, streaming integration |
+| **Editor** | `app/src/editor/` | `docs/EDITOR.md` | Lexical editor: plugins, DB sync, streaming integration, shortcuts |
+| **Nodes** | `app/src/editor/nodes/` | `docs/NODES.md` | Custom Lexical nodes: CollapsibleNode, MessageBadgeNode, offset conventions, nested editors |
 | **Commands** | `app/src/commands/` + `commands/` | `docs/COMMANDS.md` | Slash command system: two-phase inline dropdown, registry, core commands, custom scripts |
 | **IPC** | `app/src/ipc/` | `docs/IPC.md` | Electron IPC bridge: routing, type inference, streaming relay |
 | **Database** | `app/src/ipc/handlers/database.ts` + `database/` | `docs/DATABASE.md` | JSON file persistence: chats, prompts, settings |

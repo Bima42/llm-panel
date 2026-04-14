@@ -562,7 +562,7 @@ Register in `app/src/commands/core-commands.ts`.
 
 ## Conventions
 
-- **All commands insert `CollapsibleNode`s.** Every command wraps output in `$createCollapsibleNode()` with appropriate icon/label/metadata. No raw text insertion.
+- **All commands insert `CollapsibleNode`s.** Every command wraps output in `$createCollapsibleNode()` with appropriate icon/label/metadata. No raw text insertion. See `docs/NODES.md` for the internal mechanics of this node.
 - **Fenced markdown for content.** Always `` ```ext metadata\ncontent\n``` ``. Universal wrapper for all command output.
 - **Node insertion pattern:** Always `editor.update(() => { const sel = $getSelection(); if (!$isRangeSelection(sel)) return; sel.insertNodes([...]); })`.
 - **Separation of data and insertion.** Handlers return plain data objects (`PreparedInsert`, `PreparedTreeInsert`). The `insertFn` passed to `onSubmit` does Lexical manipulation. IPC calls and `editor.update()` are never mixed.
