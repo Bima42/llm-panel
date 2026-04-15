@@ -9,9 +9,6 @@ import { CollapsibleBlockSection } from '@/types/TCollapsibleBlock';
 import { BaseChat } from '@/types/TChat';
 import { MessageMetadata } from '@/types/TMessage';
 import { syncEditorFromDB } from '@/editor/utils/sync-editor-state';
-import './themes/inline-nodes.css';
-import './themes/inline-collapsible.css';
-import './themes/collapsible-node.css';
 
 interface EditorProps {
     chat: BaseChat;

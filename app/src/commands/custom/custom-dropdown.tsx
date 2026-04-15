@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { CommandDropdownProps } from '@/commands/types';
 import { CommandManifest } from '@/types/TCommand';
-import { $createCollapsibleNode, $isCollapsibleNode } from '@/editor/nodes/collapsible-node';
+import { $createCollapsibleNode, $isCollapsibleNode, wrapInFences } from '@/editor/nodes/collapsible/collapsible-node';
 
 interface CustomDropdownProps extends CommandDropdownProps {
     manifest: CommandManifest;
@@ -75,7 +75,7 @@ export function CustomDropdown({ editor, onSubmit, manifest }: CustomDropdownPro
                 args
             );
 
-            const content = `\`\`\`txt ${metadata}\n${output.trimEnd()}\n\`\`\``;
+            const content = wrapInFences('txt', metadata, output);
 
             editor.update(() => {
                 const node = $getNodeByKey(capturedKey);

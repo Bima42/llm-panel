@@ -1,5 +1,5 @@
 import { FileTreeItem } from '@/types/TFileTree';
-import { ChildSection } from '@/editor/nodes/collapsible-node';
+import { ChildSection, wrapInFences } from '@/editor/nodes/collapsible/collapsible-node';
 
 export interface PreparedInsert {
     icon: string;
@@ -62,10 +62,6 @@ function countFiles(entries: CollectedEntry[]): number {
     return entries.reduce((n, e) => n + (e.kind === 'file' ? 1 : e.totalFiles), 0);
 }
 
-function buildFencedContent(extension: string, relativePath: string, content: string): string {
-    return `\`\`\`${extension} ${relativePath}\n${content.trimEnd()}\n\`\`\``;
-}
-
 interface FolderResult {
     content: string;
     childSections: ChildSection[];
@@ -79,7 +75,7 @@ function buildFolderResult(entries: CollectedEntry[]): FolderResult {
         const start = content.length;
 
         if (entry.kind === 'file') {
-            const fenced = buildFencedContent(entry.extension, entry.relativePath, entry.content);
+            const fenced = wrapInFences(entry.extension, entry.relativePath, entry.content);
             content += fenced;
             childSections.push({
                 icon: 'File',
@@ -137,7 +133,7 @@ export async function prepareFileInsert(
     const relativePath = item.path.replace(worktree, '').replace(/^\//, '');
     const dotParts = relativePath.split('.');
     const extension = dotParts.length > 1 ? dotParts.pop()! : 'txt';
-    const content = buildFencedContent(extension, relativePath, file.content);
+    const content = wrapInFences(extension, relativePath, file.content);
     return { icon: 'File', label: 'file', metadata: relativePath, content, childSections: [] };
 }
 
@@ -155,7 +151,7 @@ export async function* streamFolderContents(
                 const file = await window.electronAPI.system.readFileContent(child.path);
                 const dotParts = relativePath.split('.');
                 const extension = dotParts.length > 1 ? dotParts.pop()! : 'txt';
-                const content = buildFencedContent(extension, relativePath, file.content);
+                const content = wrapInFences(extension, relativePath, file.content);
                 yield { icon: 'File', label: 'file', metadata: relativePath, content, children: [] };
             } catch {
                 // skip unreadable files

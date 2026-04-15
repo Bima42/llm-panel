@@ -6,11 +6,13 @@ import {
     Spread,
     EditorConfig,
     DOMExportOutput,
+    DOMConversionMap,
+    DOMConversionOutput,
     LexicalEditor,
     $applyNodeReplacement
 } from 'lexical';
 import { ReactNode } from 'react';
-import { CollapsibleNodeComponent } from '@/editor/nodes/collapsible-node-component';
+import { CollapsibleNodeComponent } from '@/editor/nodes/collapsible/collapsible-node-component';
 
 export type CollapsibleNodeStatus = 'loading' | 'streaming' | 'ready';
 
@@ -36,6 +38,25 @@ export type SerializedCollapsibleNode = Spread<
     },
     SerializedLexicalNode
 >;
+
+function $convertCollapsibleElement(domNode: HTMLElement): DOMConversionOutput | null {
+    const icon = domNode.getAttribute('data-icon') || 'File';
+    const label = domNode.getAttribute('data-label') || 'file';
+    const metadata = domNode.getAttribute('data-metadata') || '';
+    const content = domNode.getAttribute('data-content') || '';
+    const collapsed = domNode.getAttribute('data-collapsed') !== 'false';
+
+    let childSections: ChildSection[] = [];
+    try {
+        const raw = domNode.getAttribute('data-child-sections');
+        if (raw) childSections = JSON.parse(raw);
+    } catch { /* ignore */ }
+
+    const node = $createCollapsibleNode(
+        icon, label, metadata, content, collapsed, childSections, 'ready'
+    );
+    return { node };
+}
 
 export class CollapsibleNode extends DecoratorNode<ReactNode> {
     __icon: string;
@@ -89,7 +110,7 @@ export class CollapsibleNode extends DecoratorNode<ReactNode> {
 
     createDOM(_config: EditorConfig): HTMLElement {
         const span = document.createElement('span');
-        span.className = 'collapsible-node-wrapper';
+        span.className = 'inline';
         return span;
     }
 
@@ -103,8 +124,25 @@ export class CollapsibleNode extends DecoratorNode<ReactNode> {
         span.setAttribute('data-icon', this.__icon);
         span.setAttribute('data-label', this.__label);
         span.setAttribute('data-metadata', this.__metadata);
+        span.setAttribute('data-content', this.__content);
+        span.setAttribute('data-collapsed', String(this.__collapsed));
+        if (this.__childSections.length > 0) {
+            span.setAttribute('data-child-sections', JSON.stringify(this.__childSections));
+        }
         span.textContent = `${this.__label}: ${this.__metadata}`;
         return { element: span };
+    }
+
+    static importDOM(): DOMConversionMap | null {
+        return {
+            span: (domNode: HTMLElement) => {
+                if (!domNode.hasAttribute('data-lexical-collapsible')) return null;
+                return {
+                    conversion: $convertCollapsibleElement,
+                    priority: 1
+                };
+            }
+        };
     }
 
     static importJSON(serializedNode: SerializedCollapsibleNode): CollapsibleNode {
@@ -226,4 +264,34 @@ export function $isCollapsibleNode(
     node: LexicalNode | null | undefined
 ): node is CollapsibleNode {
     return node instanceof CollapsibleNode;
+}
+
+export function wrapInFences(extension: string, metadata: string, content: string): string {
+    return `\`\`\`${extension} ${metadata}\n${content.trimEnd()}\n\`\`\``;
+}
+
+export function $createFencedCollapsibleNode(
+    icon: string,
+    label: string,
+    metadata: string,
+    extension: string,
+    rawContent: string,
+    collapsed: boolean = true,
+    childSections: ChildSection[] = [],
+    status: CollapsibleNodeStatus = 'ready'
+): CollapsibleNode {
+    const content = wrapInFences(extension, metadata, rawContent);
+    return $createCollapsibleNode(icon, label, metadata, content, collapsed, childSections, status);
+}
+
+export function $createPlainCollapsibleNode(
+    icon: string,
+    label: string,
+    metadata: string,
+    content: string,
+    collapsed: boolean = true,
+    childSections: ChildSection[] = [],
+    status: CollapsibleNodeStatus = 'ready'
+): CollapsibleNode {
+    return $createCollapsibleNode(icon, label, metadata, content, collapsed, childSections, status);
 }

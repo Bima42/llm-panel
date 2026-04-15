@@ -11,7 +11,7 @@ import {
 } from 'lexical';
 import { useEffect } from 'react';
 import { useChatStore, useAgentStore } from '@/providers/store-provider';
-import { isSendMessage, isInsertMessageBadge } from '@/editor/commands/shortcuts';
+import { isSendMessage, isInsertMessageBadge } from '@/editor/shortcuts/shortcuts';
 import { $createMessageBadgeNode, $isMessageBadgeNode } from '@/editor/nodes/message-badge-node';
 
 export default function ShortcutsPlugin() {

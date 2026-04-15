@@ -1,3 +1,5 @@
+import { wrapInFences } from '@/editor/nodes/collapsible/collapsible-node';
+
 export interface PreparedTreeInsert {
     icon: string;
     metadata: string;
@@ -13,6 +15,6 @@ export async function prepareTreeInsert(
     }
 
     const raw = await window.electronAPI.system.readTree(worktree, fileExclusions);
-    const content = `\`\`\`txt ${worktree}\n${raw.trimEnd()}\n\`\`\``;
+    const content = wrapInFences('txt', worktree, raw);
     return { icon: 'GitGraph', metadata: worktree, content };
 }

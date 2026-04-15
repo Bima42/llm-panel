@@ -6,7 +6,7 @@ import {
     RootNode
 } from 'lexical';
 import { $createMessageBadgeNode } from '@/editor/nodes/message-badge-node';
-import { $createCollapsibleNode, ChildSection } from '@/editor/nodes/collapsible-node';
+import { $createCollapsibleNode, ChildSection } from '@/editor/nodes/collapsible/collapsible-node';
 import { CollapsibleBlockSection } from '@/types/TCollapsibleBlock';
 import { MessageMetadata, MessageRole } from '@/types/TMessage';
 import { BaseChat } from '@/types/TChat';

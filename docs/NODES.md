@@ -9,8 +9,11 @@ Five custom Lexical node types that form the document model. These nodes are the
 **Owns:**
 - All custom node class definitions, properties, and serialization contracts
 - Rendering logic for `DecoratorNode` types (inline React components)
-- Nested Lexical editors inside `CollapsibleNode` content
+- Nested Lexical editors inside `CollapsibleNode` content (both file and folder modes)
 - The offset convention governing how content positions are stored and translated
+- Shared helpers for fenced content wrapping (`wrapInFences`)
+- Clipboard DOM serialization/deserialization for `CollapsibleNode`
+- Sync hooks and streaming utility functions for collapsible node rendering
 
 **Does NOT own:**
 - Node creation triggers (owned by plugins: `CodeBlockFencePlugin`, `StreamingPlugin`, `ShortcutsPlugin`, and commands: `FileDropdown`, `TreeDropdown`, `CustomDropdown`)
@@ -27,6 +30,34 @@ Five custom Lexical node types that form the document model. These nodes are the
 ```
 
 All custom nodes must be registered here. Consuming a node type in a plugin without registration throws at runtime.
+
+## Internal Structure
+
+```
+app/src/editor/nodes/
+├── index.ts                                        → Node registration array
+├── code-block-node.ts                              → ElementNode for fenced code blocks
+├── code-highlight-node.ts                          → TextNode for syntax-highlighted tokens
+├── collapsible/
+│   ├── collapsible-node.tsx                        → DecoratorNode class, factories, helpers, DOM conversion
+│   ├── collapsible-node-component.tsx              → React orchestration, recursive rendering, UI primitives
+│   ├── collapsible-node-editor.tsx                 → Nested LexicalComposer for single-file content
+│   ├── collapsible-folder-editor.tsx               → Nested LexicalComposer for folder content (editable)
+│   ├── collapsible-folder-serialize.ts             → Build/extract folder editor state ↔ Lexical tree
+│   ├── collapsible-streaming-utils.ts              → Pure data functions for offset manipulation (streaming)
+│   └── collapsible-sync.ts                        → useDeferredSync + useCleanupPendingSync hooks
+└── message-badge-node.tsx                          → DecoratorNode for user/assistant turn markers
+```
+
+The `collapsible/` subfolder separates seven concerns:
+
+- **`collapsible-node.tsx`** — Lexical node class, serialization, mutator methods, factory functions, `wrapInFences` helper, DOM import/export.
+- **`collapsible-node-component.tsx`** — React component (`CollapsibleNodeComponent`), recursive child section rendering (`CollapsibleChildSection`), UI primitives (`CollapsibleWrapper`, `CollapsibleHeader`, `CollapsibleContent`, `ChildSectionWrapper`), toggle and sync orchestration.
+- **`collapsible-node-editor.tsx`** — Self-contained `LexicalComposer` for editing a single file's content. Used by both top-level file nodes and leaf children during streaming.
+- **`collapsible-folder-editor.tsx`** — Self-contained `LexicalComposer` for editing folder content. Registers `CollapsibleNode` so inline pills render inside the editor. Includes full plugin stack (History, TabIndentation, CodeBlockFence, MarkdownHighlight, CodeHighlight, SlashCommand).
+- **`collapsible-folder-serialize.ts`** — Pure functions: `buildFolderEditorState()` reconstructs a Lexical tree from `content` + `childSections`; `extractFolderEditorState()` reads a Lexical tree and produces `content` + `childSections`.
+- **`collapsible-streaming-utils.ts`** — Pure functions for offset manipulation during streaming: `resolvePathInSections`, `shiftSection`, `applyContentChange`, `toggleAtPath`.
+- **`collapsible-sync.ts`** — Reusable hooks: `useDeferredSync` (blur → setTimeout(50ms) → sync callback) and `useCleanupPendingSync` (clear timeout on unmount).
 
 ---
 
@@ -98,11 +129,16 @@ $isCodeHighlightNode(node): node is CodeHighlightNode
 
 ## CollapsibleNode
 
-**File:** `app/src/editor/nodes/collapsible-node.tsx`
-**Component:** `app/src/editor/nodes/collapsible-node-component.tsx`
+**File:** `app/src/editor/nodes/collapsible/collapsible-node.tsx`
+**Component:** `app/src/editor/nodes/collapsible/collapsible-node-component.tsx`
+**Editor (file):** `app/src/editor/nodes/collapsible/collapsible-node-editor.tsx`
+**Editor (folder):** `app/src/editor/nodes/collapsible/collapsible-folder-editor.tsx`
+**Serialization:** `app/src/editor/nodes/collapsible/collapsible-folder-serialize.ts`
+**Streaming utils:** `app/src/editor/nodes/collapsible/collapsible-streaming-utils.ts`
+**Sync hooks:** `app/src/editor/nodes/collapsible/collapsible-sync.ts`
 **Type:** `DecoratorNode` (inline) — the central content node for files, folders, trees, and all command output.
 
-This is the most complex node. It stores content as a flat string with offset-indexed metadata, streams progressively, and renders through a full React component with nested Lexical editors.
+The most complex node. It stores content as a flat string with offset-indexed metadata, streams progressively, and renders through a full React component with nested Lexical editors.
 
 ### Properties
 
@@ -153,16 +189,21 @@ Determined strictly by data, never by `__status`:
 
 | Mode | Condition | `__content` | Rendering |
 |------|-----------|-------------|-----------|
-| **File** | `__childSections.length === 0` | Single fenced block: `` ```ext path\ncontent\n``` `` | Nested `LexicalComposer` (editable) |
-| **Folder** | `__childSections.length > 0` | Concatenation of all children's fenced blocks | Recursive `ChildSectionRenderer` |
+| **File** | `__childSections.length === 0` | Single fenced block: `` ```ext path\ncontent\n``` `` | `CollapsibleNodeEditor` (nested LexicalComposer, editable) |
+| **Folder** | `__childSections.length > 0` | Concatenation of all children's fenced blocks | Depends on status (see below) |
 
-Folder content format: children concatenated with `\n` separator between entries. Each child is itself a fenced block or another folder's content.
+Folder rendering by status:
+
+| Status | Rendering | Cursor? |
+|--------|-----------|---------|
+| `'streaming'` | `CollapsibleChildSection` — static React components, recursive for subfolders, `CollapsibleNodeEditor` for leaf files | Only in leaf file editors |
+| `'ready'` | `CollapsibleFolderEditor` — nested LexicalComposer with `CollapsibleNode` registered as inline nodes | Full cursor access between pills, free text insertion |
 
 ### Status Lifecycle
 
 ```
 'loading'   → node inserted, data fetch in progress. Shows Loader2 spinner. getTextContent() returns "".
-'streaming' → folder entries being progressively appended. Shows file count badge. node is auto-expanded.
+'streaming' → folder entries being progressively appended. Shows file count badge. Node is auto-expanded.
 'ready'     → normal interactive state. Expand/collapse works. getTextContent() returns __content.
 ```
 
@@ -179,6 +220,32 @@ Folder content format: children concatenated with `\n` separator between entries
 - `importJSON()` always sets `status: 'ready'` and ignores stored status values
 
 This prevents infinite spinners on reload. A node must never be written to DB in `loading` or `streaming` state.
+
+### Clipboard Support (DOM Conversion)
+
+`CollapsibleNode` supports copy-paste via `exportDOM()` and `importDOM()`:
+
+**`exportDOM()`** serializes the full node state into HTML attributes on a `<span>`:
+- `data-lexical-collapsible="true"` — marker for import detection
+- `data-icon`, `data-label`, `data-metadata` — header fields
+- `data-content` — full content string
+- `data-collapsed` — collapsed state as string
+- `data-child-sections` — JSON-serialized `ChildSection[]` (only if non-empty)
+- `textContent` — `${label}: ${metadata}` for plain-text fallback
+
+**`importDOM()`** registers a DOM conversion for `<span>` elements with `data-lexical-collapsible`. The `$convertCollapsibleElement` function parses the attributes and reconstructs a `CollapsibleNode` with `status: 'ready'`. Malformed `data-child-sections` JSON is silently ignored (falls back to empty array).
+
+### Fenced Content Helper
+
+`wrapInFences(extension, metadata, content)` — exported from `collapsible-node.tsx`. Single source of truth for the fenced markdown format used by all commands:
+
+```ts
+export function wrapInFences(extension: string, metadata: string, content: string): string {
+    return `\`\`\`${extension} ${metadata}\n${content.trimEnd()}\n\`\`\``;
+}
+```
+
+All command handlers (`file/handler.ts`, `tree/handler.ts`, `custom-dropdown.tsx`) MUST use this function instead of inline template literals.
 
 ### Mutator Methods
 
@@ -210,60 +277,146 @@ writable.__childSections.push({
 
 First entry: no separator, `start = 0`. Subsequent: `\n` separator, `start` is after the newline.
 
-### Rendering: CollapsibleNodeComponent
+### Rendering Architecture
 
-**File:** `app/src/editor/nodes/collapsible-node-component.tsx`
+Rendering is split across multiple files with clear separation of concerns:
 
-`decorate()` returns `<CollapsibleNodeComponent>` with all node properties passed as props. The component never mutates the node directly — all mutations go through `parentEditor.update(() => { const node = $getNodeByKey(nodeKey); if ($isCollapsibleNode(node)) { node.setX(...); } })`.
+**`collapsible-node-component.tsx`** — UI primitives and orchestration:
 
-**Header rendering:**
-- `isActive = status === 'loading' || status === 'streaming'` → shows `Loader2` spinner, disables toggle
-- Chevron rotates 90° when expanded
-- Streaming folder: shows file count badge `N file(s)` while entries arrive
+| Component | Role |
+|-----------|------|
+| `CollapsibleWrapper` | Outer container. `inline-flex` when collapsed, `block` when expanded. `contentEditable={false}` on the wrapper span. |
+| `CollapsibleHeader` | Clickable header row with chevron, icon, label, metadata, streaming counter. Chevron color changes: `text-zinc-400` when collapsed, `text-zinc-800 dark:text-zinc-200` when expanded. Handles `stopPropagation` on click/keyboard. |
+| `CollapsibleContent` | Content area below header. `block mt-0.5`. Stops click propagation. |
+| `ChildSectionWrapper` | Wrapper for nested child sections during streaming. `block` with no indentation (flat design). |
+| `CollapsibleNodeComponent` | Top-level renderer. Receives all node props from `decorate()`. Manages `contentRef`, `folderEditorRef`, blur sync, toggle, child content changes. |
+| `CollapsibleChildSection` | Recursive renderer for folder children during streaming. Same pattern: `contentRef`, blur sync, toggle. |
 
-**Nested editor sync strategy (file mode — blur-only):**
+**`collapsible-node-editor.tsx`** — `CollapsibleNodeEditor`:
 
-Keystrokes update `contentRef.current` (a React ref — no re-render, no cursor jump). On `blur` of the `ContentEditable`, `syncToParent()` writes `contentRef.current` to the parent `CollapsibleNode.__content`. Before collapsing an open file node, `syncToParent()` is force-called as a safety flush.
+Self-contained `LexicalComposer` for editing a single file's content. Internal theme sets `paragraph: 'm-0 p-0'`. Includes `HistoryPlugin` and `OnChangePlugin`. The `onChange` callback updates a `contentRef` (no re-render). Sync to parent happens on blur via `useDeferredSync`.
+
+**`collapsible-folder-editor.tsx`** — `CollapsibleFolderEditor`:
+
+Self-contained `LexicalComposer` for editing folder content. Registers `CollapsibleNode`, `CodeBlockNode`, and `CodeHighlightNode` so inline collapsible pills render inside the editor. Includes full plugin stack: `HistoryPlugin`, `TabIndentationPlugin`, `CodeBlockFencePlugin`, `MarkdownHighlightPlugin`, `CodeHighlightPlugin`, `SlashCommandPlugin` (wrapped in `CommandsProvider`). Initial state built by `buildFolderEditorState()`. Sync to parent on blur via `useDeferredSync`.
+
+**`collapsible-folder-serialize.ts`** — Serialization functions:
+
+| Function | Purpose |
+|----------|---------|
+| `buildFolderEditorState(content, childSections)` | Reconstructs a Lexical tree from `content` string + `childSections`. Text between sections → `ParagraphNode` + `TextNode`. Each `ChildSection` → `CollapsibleNode` inline. Called as `editorState` callback in `LexicalComposer` config. |
+| `extractFolderEditorState(folderEditor)` | Reads the Lexical tree of a folder editor and produces `{ content, childSections }`. `ParagraphNode` children → text. `CollapsibleNode` → reads `__content`, calculates `start`/`end` offsets, creates `ChildSection`. Called on blur sync and safety flush. |
+
+**`collapsible-streaming-utils.ts`** — Pure data functions:
+
+| Function | Purpose |
+|----------|---------|
+| `resolvePathInSections(sections, path)` | Walks `ChildSection[]` tree by index path, returns target section + absolute start offset within parent content |
+| `shiftSection(section, delta)` | Returns new section with `start` and `end` shifted by `delta` |
+| `applyContentChange(rootContent, sections, path, newContent)` | Splices root content string at resolved position, shifts subsequent sibling offsets by delta |
+| `toggleAtPath(sections, path)` | Returns new sections array with collapsed state toggled at the given path |
+
+**`collapsible-sync.ts`** — Reusable hooks:
+
+| Hook | Purpose |
+|------|---------|
+| `useDeferredSync(contentEditableRef, pendingSyncRef, onSync)` | Attaches `blur` listener to `contentEditableRef`. On blur, checks `relatedTarget` to skip internal focus changes, then calls `onSync()` after 50ms timeout. Used by file editors, folder editors, and child section editors. |
+| `useCleanupPendingSync(pendingSyncRef)` | Clears pending sync timeout on component unmount. |
+
+### Sync Strategies
+
+**File mode — blur-only sync:**
+
+Keystrokes update `contentRef.current` (a React ref — no re-render, no cursor jump). On `blur` of the `ContentEditable`, `useDeferredSync` fires `syncToParent()` which writes `contentRef.current` to the parent `CollapsibleNode.__content` via `parentEditor.update({ tag: 'nested-sync' })`.
 
 ```
 User types → contentRef.current updated (no re-render)
-User clicks away → blur → syncToParent() → parentEditor.update({ tag: 'nested-sync' })
+User clicks away → blur → useDeferredSync → setTimeout(50ms) → syncToParent()
 ```
 
-The `{ tag: 'nested-sync' }` tag distinguishes collapsible content edits from user typing. `SyncCollapsibleBlocksPlugin` does NOT skip this tag — it processes it normally and writes the updated content to DB.
+**Folder mode — blur-only sync:**
 
-**Folder child content edits (`handleChildContentChange`):**
+Same pattern, but `syncToParent()` calls `extractFolderEditorState()` to read the nested Lexical tree and reconstruct `content` + `childSections`, then writes both to the parent node.
 
-When a nested file inside a folder is edited and blurred, `applyContentChange()` recalculates the full content string and section offsets:
+```
+User edits in folder → Lexical state changes internally
+User clicks away → blur → useDeferredSync → setTimeout(50ms) → syncToParent()
+    → extractFolderEditorState(folderEditorRef.current)
+    → parentEditor.update() → node.setContent() + node.setChildSections()
+```
+
+**Toggle collapse — safety flush:**
+
+Before collapsing an open node, `handleToggle` cancels any pending blur sync and performs a synchronous flush:
 
 ```ts
-function applyContentChange(
-    rootContent: string,
-    sections: ChildSection[],
-    path: number[],      // e.g. [0, 2] = sections[0].children[2]
-    newContent: string
-): { content: string; childSections: ChildSection[] }
+// Cancel pending blur sync
+clearTimeout(pendingSyncRef.current);
+
+parentEditor.update(() => {
+    const node = $getNodeByKey(nodeKey);
+    if (!isCurrentlyCollapsed) {
+        if (isFolder && folderEditorRef.current) {
+            // Synchronous extract from folder editor
+            const extracted = extractFolderEditorState(folderEditorRef.current);
+            node.setContent(extracted.content);
+            node.setChildSections(extracted.childSections);
+        } else if (!isFolder) {
+            node.setContent(contentRef.current);
+        }
+    }
+    node.setCollapsed(!isCurrentlyCollapsed);
+});
 ```
 
-`path` indexes into the `ChildSection` tree. The function splices the root content string at the resolved absolute position and shifts all subsequent sibling offsets by the delta `newContent.length - oldLength`. This is O(n) on the number of sibling sections at each depth level.
+This prevents the scroll jump caused by a race condition between blur sync (async) and toggle (sync).
 
-`resolvePathInSections()` walks the path through nested `ChildSection[]` arrays to find the target section and its absolute start offset within the immediate parent's content.
+**Folder child content edits during streaming (`handleChildContentChange`):**
+
+When a nested file inside a streaming folder is edited and blurred, `applyContentChange()` recalculates the full content string and section offsets. `path` indexes into the `ChildSection` tree. The function splices the root content string at the resolved absolute position and shifts all subsequent sibling offsets by the delta `newContent.length - oldLength`. This is O(n) on the number of sibling sections at each depth level.
 
 ### Factories
 
 ```ts
+// Core factory — always available, used for loading/streaming states
 $createCollapsibleNode(
     icon: string,
     label: string,
     metadata: string,
     content: string,
-    collapsed?: boolean,       // default: true
-    childSections?: ChildSection[],  // default: []
-    status?: CollapsibleNodeStatus   // default: 'ready'
+    collapsed?: boolean,           // default: true
+    childSections?: ChildSection[], // default: []
+    status?: CollapsibleNodeStatus  // default: 'ready'
+): CollapsibleNode
+
+// Convenience: wraps rawContent in fences automatically
+// Use for /file, /tree, custom commands when content is known at creation
+$createFencedCollapsibleNode(
+    icon: string,
+    label: string,
+    metadata: string,
+    extension: string,
+    rawContent: string,
+    collapsed?: boolean,
+    childSections?: ChildSection[],
+    status?: CollapsibleNodeStatus
+): CollapsibleNode
+
+// Convenience: no fencing, for plain text content
+$createPlainCollapsibleNode(
+    icon: string,
+    label: string,
+    metadata: string,
+    content: string,
+    collapsed?: boolean,
+    childSections?: ChildSection[],
+    status?: CollapsibleNodeStatus
 ): CollapsibleNode
 
 $isCollapsibleNode(node): node is CollapsibleNode
 ```
+
+`$createFencedCollapsibleNode` calls `wrapInFences(extension, metadata, rawContent)` internally. `$createPlainCollapsibleNode` passes `content` through without modification. Both delegate to `$createCollapsibleNode`.
 
 ---
 
@@ -282,6 +435,25 @@ $isCollapsibleNode(node): node is CollapsibleNode
 | `__messageId` | `string` | Format: `"{replica_id}-{value}"` e.g. `"0-3"`. Currently `replica_id` is always `0`. |
 
 `getTextContent()` returns `""` — badges contribute zero text to the document string. They contribute only position: the character offset in the text string at which this turn begins (tracked in `MessageMetadata.start` by the sync pipeline).
+
+### Structural Invariant
+
+**A `MessageBadgeNode` must always be followed by a `ParagraphNode`.**
+
+This invariant is enforced by `MessageBadgePlugin` (`app/src/editor/plugins/message-badge-plugin/message-badge-plugin.tsx`) via a `registerNodeTransform`. Every time a `MessageBadgeNode` mutates, the transform checks `getNextSibling()` — if it is not a `ParagraphNode`, one is inserted immediately after.
+
+This guarantees the cursor is always accessible below a badge, regardless of how the badge was created (Shift+Enter, streaming, DB reconstruction, or paste).
+
+### Backspace Behavior
+
+The badge and its following `ParagraphNode` form an atomic block from the user's perspective. `MessageBadgePlugin` intercepts `KEY_BACKSPACE_COMMAND` at `COMMAND_PRIORITY_HIGH` when the cursor is at offset 0 of the paragraph immediately following a badge:
+
+| Paragraph state | Backspace action |
+|-----------------|-----------------|
+| **Empty** | Delete the paragraph AND the badge. Cursor moves to end of the node preceding the badge. |
+| **Has text** | Delete only the badge. Text stays in place, cursor remains at offset 0. |
+
+Text is never deleted automatically. Backspace is never blocked.
 
 ### Rendering: MessageBadgeComponent
 
@@ -393,6 +565,7 @@ extractFromEditorState() walks root children:
 | `CollapsibleNode` | `/tree` command | `app/src/commands/core/tree/tree-dropdown.tsx` | User presses Enter in tree dropdown |
 | `CollapsibleNode` | Custom command | `app/src/commands/custom/custom-dropdown.tsx` | User submits custom form |
 | `CollapsibleNode` | DB reconstruction | `app/src/editor/utils/sync-editor-state.ts` | `buildCollapsibleNodeFromSectionNode()` |
+| `CollapsibleNode` | Clipboard paste | `app/src/editor/nodes/collapsible/collapsible-node.tsx` | `importDOM()` detects `data-lexical-collapsible` attribute |
 | `MessageBadgeNode` | `ShortcutsPlugin` | `app/src/editor/plugins/shortcuts-plugin/shortcuts-plugin.tsx` | Shift+Enter |
 | `MessageBadgeNode` | `StreamingPlugin` | `app/src/editor/plugins/streaming-plugin/streaming-plugin.tsx` | Stream start (assistant) and stream end (user) |
 | `MessageBadgeNode` | DB reconstruction | `app/src/editor/utils/sync-editor-state.ts` | `reconstructDocument()` |
@@ -409,6 +582,10 @@ extractFromEditorState() walks root children:
 - **Transient states are write-once from the creation point.** The file/folder/tree command sets `status: 'loading'` or `status: 'streaming'` at node creation, then transitions to `'ready'` via `setStatus()`. No other code should set non-ready statuses.
 - **ChildSection offsets into immediate parent only.** Never compute a grandchild's position by adding grandchild and child offsets to root content. Always re-slice into the child's substring first.
 - **Icon names are Lucide PascalCase strings.** Resolved at render time by `app/src/editor/utils/icon-mapper.tsx`. Invalid names silently fall back to `File`. The string is stored verbatim in `__icon` / `ChildSection.icon`.
+- **`wrapInFences()` is the single source for fenced content formatting.** All code that produces `` ```ext metadata\ncontent\n``` `` strings MUST call `wrapInFences()` from `collapsible-node.tsx`. No inline template literals for this pattern.
+- **Collapsible node styling is Tailwind inline.** All visual styling lives in `collapsible-node-component.tsx` via `cn()`. No external CSS files. The `CollapsibleNodeEditor` and `CollapsibleFolderEditor` internal themes set `paragraph: 'm-0 p-0'` to override Lexical defaults.
+- **Blur sync is centralized via `useDeferredSync`.** All three sync sites (file editor, folder editor, child section editor) use the same hook from `collapsible-sync.ts`. The 50ms timeout and `relatedTarget` check are defined once.
+- **Safety flush before collapse.** `handleToggle` always cancels pending blur sync and performs a synchronous content flush before toggling `collapsed`. This prevents scroll jumps from race conditions between blur and click events.
 
 ---
 
@@ -417,7 +594,9 @@ extractFromEditorState() walks root children:
 - **`$createMessageBadgeNode` missing `$applyNodeReplacement`.** All other custom node factories call it. This inconsistency exists as-is — adding it to `MessageBadgeNode` without testing insertion behavior could introduce subtle Lexical bugs.
 - **Two independent message ID paths can diverge.** `ShortcutsPlugin` and `StreamingPlugin` both generate `"0-{n}"` IDs via different scan methods. If `messages` in `ChatEditorProvider` is stale when streaming ends, `endStreaming` in `streaming-plugin.tsx` may generate a user badge ID that conflicts with an existing badge.
 - **`applyContentChange` is O(n) per sibling section count per depth level.** Editing deeply nested children in large folder nodes with many siblings at each level compounds. Unlikely to be noticeable in practice — folder structures are typically shallow.
-- **`NestedFileEditor` in `CollapsibleNodeComponent` re-mounts on every parent state change** that triggers a new prop for `content`. The internal Lexical editor recreates its state. This is mitigated by the blur-only sync strategy — most edits stay local in `contentRef` and don't trigger parent re-renders.
+- **`CollapsibleNodeEditor` re-mounts on every parent state change** that triggers a new prop for `content`. The internal Lexical editor recreates its state. This is mitigated by the blur-only sync strategy — most edits stay local in `contentRef` and don't trigger parent re-renders.
 - **`appendStreamedEntry` assumes append-only ordering.** It computes `start` from current `__content.length`. Calling it out of order or with retroactive insertions would corrupt offsets. Streaming is always sequential — this is safe as long as streaming is never parallelized.
-- **Folder collapse does not flush child editor content.** `handleToggle` flushes `contentRef` before collapsing a *file* node. For *folder* nodes (which render `ChildSectionRenderer`, not a nested editor directly at root level), no flush occurs. Child file editors inside folders are responsible for flushing on their own blur.
 - **`resolvePathInSections` returns `absoluteStart` relative to the node's `__content`, not absolute document position.** Callers (only `applyContentChange`) use it correctly as a content-relative offset. Do not confuse with DB-level absolute positions.
+- **Streaming folders use static React rendering, not nested editors.** During `status === 'streaming'`, `CollapsibleChildSection` renders children as React components. Only `status === 'ready'` folders get the `CollapsibleFolderEditor` with full cursor access. This means you cannot place a cursor between streaming pills — only between ready pills.
+- **`/file` and `/tree` commands work inside folder editors.** The `CollapsibleFolderEditor` includes `SlashCommandPlugin` wrapped in `CommandsProvider`. New collapsible nodes created inside a folder editor are serialized into the folder's `__content` and `__childSections` on blur sync.
+- **`importDOM` silently ignores malformed `data-child-sections`.** If the JSON parse fails, `childSections` falls back to `[]`, producing a file-mode node instead of a folder. This is intentional — a degraded paste is better than a broken one.

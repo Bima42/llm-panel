@@ -14,8 +14,6 @@ import { MessageRole } from '@/types/TMessage';
 import { useAgentStore } from '@/providers/store-provider';
 import { Loader2 } from 'lucide-react';
 
-// ── Component ─────────────────────────────────────────────────────────────────
-
 interface MessageBadgeComponentProps {
     role: MessageRole;
     messageId: string;
@@ -40,8 +38,8 @@ const MessageBadgeComponent = ({ role, messageId, nodeKey, editor }: MessageBadg
 
     const className =
         role === 'user'
-            ? 'rounded-sm text-xs bg-neutral-100 px-1 font-mono text-neutral-500 border-none'
-            : 'rounded-sm text-xs bg-neutral-100 px-1 font-mono text-blue-600 dark:text-blue-400 border-none';
+            ? 'rounded-sm text-xs bg-neutral-100 pr-1 font-mono text-neutral-500 border-none'
+            : 'rounded-sm text-xs bg-neutral-100 pr-1 font-mono text-blue-600 dark:text-blue-400 border-none';
 
     const roleLabel = role === 'user' ? 'You' : 'Agent';
 

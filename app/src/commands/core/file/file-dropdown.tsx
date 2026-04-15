@@ -10,7 +10,7 @@ import { File, Folder } from 'lucide-react';
 import { toast } from 'sonner';
 import { CommandDropdownProps } from '@/commands/types';
 import { FileTreeItem } from '@/types/TFileTree';
-import { $createCollapsibleNode, $isCollapsibleNode } from '@/editor/nodes/collapsible-node';
+import { $createCollapsibleNode, $isCollapsibleNode } from '@/editor/nodes/collapsible/collapsible-node';
 import { CommandItem } from '@/components/commands/command-item';
 import { CommandList } from '@/components/commands/command-list';
 import { highlightMatch } from '@/components/commands/highlight-match';

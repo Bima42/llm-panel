@@ -5,7 +5,7 @@ import { $getRoot, LexicalNode, $isTextNode, $isParagraphNode, EditorState } fro
 import { $isMessageBadgeNode } from '@/editor/nodes/message-badge-node';
 import { CollapsibleBlockSection } from '@/types/TCollapsibleBlock';
 import { MessageMetadata } from '@/types/TMessage';
-import { $isCollapsibleNode, CollapsibleNode, ChildSection } from '@/editor/nodes/collapsible-node';
+import { $isCollapsibleNode, CollapsibleNode, ChildSection } from '@/editor/nodes/collapsible/collapsible-node';
 
 const SYNC_DEBOUNCE_MS = 300;
 const IDLE_TIMEOUT_MS = 2000;

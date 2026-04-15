@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { $getNodeByKey, $getSelection, $isRangeSelection, KEY_DOWN_COMMAND, COMMAND_PRIORITY_HIGH } from 'lexical';
 import { toast } from 'sonner';
 import { CommandDropdownProps } from '@/commands/types';
-import { $createCollapsibleNode, $isCollapsibleNode } from '@/editor/nodes/collapsible-node';
+import { $createCollapsibleNode, $isCollapsibleNode } from '@/editor/nodes/collapsible/collapsible-node';
 import { prepareTreeInsert } from './handler';
 
 export function TreeDropdown({ editor, worktree, fileExclusions, onSubmit }: CommandDropdownProps) {

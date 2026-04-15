@@ -52,14 +52,14 @@ sequenceDiagram
 ```
 app/src/editor/
 ├── index.tsx                          → Editor component (entry point)
-├── commands/
-│   └── shortcuts.ts                   → Keyboard shortcut detection helpers
 ├── nodes/
 │   ├── index.ts                       → Node registration array
 │   ├── code-block-node.ts             → ElementNode for fenced code blocks
 │   ├── code-highlight-node.ts         → TextNode for syntax-highlighted tokens
-│   ├── collapsible-node.tsx           → DecoratorNode for file/folder content
-│   ├── collapsible-node-component.tsx → React rendering for CollapsibleNode
+│   ├── collapsible/
+│   │   ├── collapsible-node.tsx       → DecoratorNode class, factories, helpers
+│   │   ├── collapsible-node-component.tsx → React orchestration, recursive rendering
+│   │   └── collapsible-node-elements.tsx  → UI primitives (Wrapper, Header, Content, NestedEditor)
 │   └── message-badge-node.tsx         → DecoratorNode for user/assistant turn markers
 ├── plugins/
 │   ├── plugins.tsx                    → Plugin composition (all plugins mounted here)
@@ -79,11 +79,10 @@ app/src/editor/
 ├── providers/
 │   ├── chat-editor-provider.tsx       → Editor-scoped context (chat, messages, callbacks)
 │   └── shared-history-content.tsx     → Shared undo/redo history state
+├── shortcuts/
+│   └── shortcuts.ts                   → Keyboard shortcut detection helpers
 ├── themes/
-│   ├── editor.ts                      → Lexical theme classes (paragraph, text, codeHighlight)
-│   ├── inline-collapsible.css         → Collapsible node styling
-│   ├── collapsible-node.css           → Child section styling
-│   └── inline-nodes.css               → Generic inline node styling
+│   └── editor.ts                      → Lexical theme classes (paragraph, text, codeHighlight)
 └── utils/
     ├── sync-editor-state.ts           → DB → Editor reconstruction
     ├── icon-mapper.tsx                → Lucide icon name → React element
@@ -98,7 +97,7 @@ The document model is built on custom Lexical nodes. Because of their complexity
 **See [`docs/NODES.md`](./NODES.md) for the complete reference on:**
 - `CodeBlockNode` (fenced code blocks)
 - `CodeHighlightNode` (syntax highlighting tokens)
-- `CollapsibleNode` (files, folders, trees, and command outputs)
+- `CollapsibleNode` (files, folders, trees, and command outputs) — split across three files in `nodes/collapsible/`
 - `MessageBadgeNode` (user/assistant turn markers)
 - The offset convention (absolute vs. relative)
 - Node persistence and lifecycle rules
@@ -145,7 +144,7 @@ Keyboard shortcut handler. Registers on `KEY_ENTER_COMMAND` and `KEY_ESCAPE_COMM
 | `Shift + Enter` | Insert MessageBadgeNode after current block | Blocked during streaming |
 | `Esc` | Cancel active stream | Only during streaming |
 
-Shortcut detection in `app/src/editor/commands/shortcuts.ts`. Platform-aware via `IS_APPLE` (Cmd on Mac, Ctrl elsewhere).
+Shortcut detection in `app/src/editor/shortcuts/shortcuts.ts`. Platform-aware via `IS_APPLE` (Cmd on Mac, Ctrl elsewhere).
 
 **Message ID generation for Shift+Enter:** Scans all existing `MessageBadgeNode`s in root, takes max numeric value, increments by 1. Format: `"0-{n}"`.
 
@@ -513,11 +512,12 @@ messages:              →    MessageBadgeNode (block-level)
 - **Streaming updates use `{ tag: 'streaming' }`:** The sync plugin checks `tags.has('streaming')` and skips extraction during streaming for performance. Sync happens after streaming ends.
 - **Nested sync uses `{ tag: 'nested-sync' }`:** Distinguishes collapsible content updates from user edits.
 - **Message IDs:** Format `"{replica_id}-{value}"`. Currently `replica_id` is always `0`. The `value` is an incrementing integer. Next ID computed by scanning existing badges and incrementing max.
-- **CollapsibleNode is always inline:** `isInline(): true`. Lives inside ParagraphNodes. Switches from `inline-flex` to `block` display via CSS when expanded (`.is-expanded`).
+- **CollapsibleNode is always inline:** `isInline(): true`. Lives inside ParagraphNodes. `CollapsibleWrapper` in `collapsible-node-elements.tsx` switches between `inline-flex` (collapsed) and `block` (expanded) via Tailwind classes.
 - **Content zones are never split at node boundaries:** In `splitZonesAtMessages()`, `NodeZone`s pass through unchanged. Only `TextZone`s get split at message positions. This ensures CollapsibleNodes are always atomic during reconstruction.
 - **Sync plugin is debounced and idle-scheduled:** Extraction runs after 300ms of calm via `requestIdleCallback` (2s timeout fallback). Callbacks and volatile values are stored in refs so the `useEffect` depends only on `[editor]` — never re-registers. Internal JSON-stringified dedup prevents redundant callback invocations.
 - **Sync plugin callbacks are batched by the Chat component:** The `Chat` component (`app/src/components/chat/chat.tsx`) accumulates all three sync callbacks (text, blocks, messages) into a single `pendingUpdatesRef` and flushes with one `updateCurrentChat()` call. Debounce: 50ms for drafts (fast promotion), 500ms for saved chats (reduced DB writes). Flush on unmount prevents data loss during navigation.
 - **Transient states are never persisted:** `CollapsibleNode` forces `status: 'ready'` in `exportJSON()` and ignores stored status in `importJSON()`. Nodes must never be saved in `loading` or `streaming` states.
+- **No external CSS for nodes:** All node styling is Tailwind inline in the component/elements files. The only CSS file in `themes/` is `editor.ts` — the Lexical theme config required by the framework for paragraph, text format, and code highlight classes.
 
 ## Current State & Gotchas
 
