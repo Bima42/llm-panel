@@ -1,0 +1,29 @@
+:root {
+    --md-heading: #bc4c00;
+    --md-list: #59636e;
+    --md-code: #0550ae;
+    --code-keyword: #bc4c00;
+    --code-string: #0a3069;
+    --code-function: #6639ba;
+    --code-constant: #0550ae;
+    --code-comment: #59636e;
+    --code-tag: #0550ae;
+    --code-variable: #953800;
+}
+
+.dark {
+    --md-heading: #f47067;
+    --md-list: #9198a1;
+    --md-code: #6cb6ff;
+    --code-keyword: #f47067;
+    --code-string: #96d0ff;
+    --code-function: #dcbdfb;
+    --code-constant: #6cb6ff;
+    --code-comment: #9198a1;
+    --code-tag: #8ddb8c;
+    --code-variable: #f69d50;
+}
+
+.code-block > p {
+    margin-bottom: 0;
+}

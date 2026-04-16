@@ -53,7 +53,7 @@ The `collapsible/` subfolder separates seven concerns:
 
 - **`collapsible-node.tsx`** — Lexical node class, serialization, mutator methods, factory functions, `wrapInFences` helper, DOM import/export.
 - **`collapsible-node-component.tsx`** — React component (`CollapsibleNodeComponent`), recursive child section rendering (`CollapsibleChildSection`), UI primitives (`CollapsibleWrapper`, `CollapsibleHeader`, `CollapsibleContent`, `ChildSectionWrapper`), toggle and sync orchestration.
-- **`collapsible-node-editor.tsx`** — Self-contained `LexicalComposer` for editing a single file's content. Used by both top-level file nodes and leaf children during streaming.
+- **`collapsible-node-editor.tsx`** — Self-contained `LexicalComposer` for editing a single file's content. Registers `CodeBlockNode` and `CodeHighlightNode` so code blocks render with syntax highlighting. Includes `CodeBlockFencePlugin`, `MarkdownHighlightPlugin`, and `CodeHighlightPlugin`. Internal theme merges `editorTheme` with paragraph override (`m-0 p-0`). Sync to parent happens on blur via `useDeferredSync`.
 - **`collapsible-folder-editor.tsx`** — Self-contained `LexicalComposer` for editing folder content. Registers `CollapsibleNode` so inline pills render inside the editor. Includes full plugin stack (History, TabIndentation, CodeBlockFence, MarkdownHighlight, CodeHighlight, SlashCommand).
 - **`collapsible-folder-serialize.ts`** — Pure functions: `buildFolderEditorState()` reconstructs a Lexical tree from `content` + `childSections`; `extractFolderEditorState()` reads a Lexical tree and produces `content` + `childSections`.
 - **`collapsible-streaming-utils.ts`** — Pure functions for offset manipulation during streaming: `resolvePathInSections`, `shiftSection`, `applyContentChange`, `toggleAtPath`.
@@ -110,7 +110,7 @@ $isCodeBlockNode(node): node is CodeBlockNode
 |----------|------|-------------|
 | `__highlightType` | `string \| null \| undefined` | Prism.js token type: `"keyword"`, `"string"`, `"comment"`, etc. |
 
-`__highlightType` maps to CSS classes via `editorTheme.codeHighlight` in `app/src/editor/themes/editor.ts`. Theme class applied via `addClassNamesToElement` in `createDOM` and swapped in `updateDOM`.
+`__highlightType` maps to CSS classes via `editorTheme.codeHighlight` in `app/src/editor/themes/editor.ts`. Theme classes use `text-[var(--code-xxx)]` Tailwind arbitrary values referencing CSS custom properties defined in `app/src/styles/editor.css`. Class applied via `addClassNamesToElement` in `createDOM` and swapped in `updateDOM`.
 
 ### Lifecycle
 
@@ -294,7 +294,7 @@ Rendering is split across multiple files with clear separation of concerns:
 
 **`collapsible-node-editor.tsx`** — `CollapsibleNodeEditor`:
 
-Self-contained `LexicalComposer` for editing a single file's content. Internal theme sets `paragraph: 'm-0 p-0'`. Includes `HistoryPlugin` and `OnChangePlugin`. The `onChange` callback updates a `contentRef` (no re-render). Sync to parent happens on blur via `useDeferredSync`.
+Self-contained `LexicalComposer` for editing a single file's content. Registers `CodeBlockNode` and `CodeHighlightNode` so fenced code blocks render with syntax highlighting inside file content. Includes `CodeBlockFencePlugin`, `MarkdownHighlightPlugin`, and `CodeHighlightPlugin` for full markdown/code support. Internal theme merges `editorTheme` from `app/src/editor/themes/editor.ts` with a paragraph override (`m-0 p-0`) to remove default spacing. Includes `HistoryPlugin` and `OnChangePlugin`. The `onChange` callback updates a `contentRef` (no re-render). Sync to parent happens on blur via `useDeferredSync`.
 
 **`collapsible-folder-editor.tsx`** — `CollapsibleFolderEditor`:
 
@@ -583,7 +583,7 @@ extractFromEditorState() walks root children:
 - **ChildSection offsets into immediate parent only.** Never compute a grandchild's position by adding grandchild and child offsets to root content. Always re-slice into the child's substring first.
 - **Icon names are Lucide PascalCase strings.** Resolved at render time by `app/src/editor/utils/icon-mapper.tsx`. Invalid names silently fall back to `File`. The string is stored verbatim in `__icon` / `ChildSection.icon`.
 - **`wrapInFences()` is the single source for fenced content formatting.** All code that produces `` ```ext metadata\ncontent\n``` `` strings MUST call `wrapInFences()` from `collapsible-node.tsx`. No inline template literals for this pattern.
-- **Collapsible node styling is Tailwind inline.** All visual styling lives in `collapsible-node-component.tsx` via `cn()`. No external CSS files. The `CollapsibleNodeEditor` and `CollapsibleFolderEditor` internal themes set `paragraph: 'm-0 p-0'` to override Lexical defaults.
+- **Collapsible node styling is Tailwind inline.** All visual styling lives in `collapsible-node-component.tsx` via `cn()`. No external CSS files. Nested editors use `editorTheme` from `app/src/editor/themes/editor.ts` merged with paragraph overrides (`m-0 p-0` for file editors, theme defaults for folder editors).
 - **Blur sync is centralized via `useDeferredSync`.** All three sync sites (file editor, folder editor, child section editor) use the same hook from `collapsible-sync.ts`. The 50ms timeout and `relatedTarget` check are defined once.
 - **Safety flush before collapse.** `handleToggle` always cancels pending blur sync and performs a synchronous content flush before toggling `collapsed`. This prevents scroll jumps from race conditions between blur and click events.
 

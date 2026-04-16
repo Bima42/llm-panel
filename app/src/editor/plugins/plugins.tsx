@@ -31,7 +31,7 @@ export default function EditorPlugins() {
                         <ContentEditable
                             id="lexical-editor"
                             autoFocus
-                            className="-z-1 h-screen text-xs font-mono p-1 outline-none border-0"
+                            className="-z-1 h-screen text-xs font-mono p-1 outline-none border-0 text-zinc-700 dark:text-zinc-200"
                         />
                     </div>
                 }
@@ -39,13 +39,11 @@ export default function EditorPlugins() {
                 ErrorBoundary={LexicalErrorBoundary}
             />
 
-            {/* Lexical Plugins */}
             <AutoFocusPlugin defaultSelection={'rootEnd'} />
             <ClearEditorPlugin />
             <HistoryPlugin externalHistoryState={historyState} />
             <TabIndentationPlugin />
 
-            {/* Custom Plugins */}
             <CodeBlockFencePlugin />
             <MarkdownHighlightPlugin />
             <CodeHighlightPlugin />

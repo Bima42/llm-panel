@@ -82,7 +82,7 @@ app/src/editor/
 ├── shortcuts/
 │   └── shortcuts.ts                   → Keyboard shortcut detection helpers
 ├── themes/
-│   └── editor.ts                      → Lexical theme classes (paragraph, text, codeHighlight)
+│   └── editor.ts                      → Lexical theme classes + markdownColors export (CSS variable–backed)
 └── utils/
     ├── sync-editor-state.ts           → DB → Editor reconstruction
     ├── icon-mapper.tsx                → Lucide icon name → React element
@@ -106,9 +106,13 @@ The document model is built on custom Lexical nodes. Because of their complexity
 
 All mounted in `app/src/editor/plugins/plugins.tsx`. Order matters for some transforms.
 
+The `ContentEditable` component in `plugins.tsx` sets base text color: `text-zinc-700 dark:text-zinc-200`. This ensures readable text in both modes outside of syntax-highlighted regions.
+
 ### CodeBlockFencePlugin (`markdown-highlight-plugin/code-block-fence-plugin.tsx`)
 
 Detects when a `ParagraphNode` contains exactly ` ``` ` (closing fence). Looks backward through siblings for a matching opening fence (```` ```language ````). Wraps the range in a `CodeBlockNode`.
+
+Opening fence detection uses `/^```(\w*)(?:\s|$)/` — matches triple backticks followed by an optional language identifier, then either whitespace or end of line. This allows trailing spaces after the language name (e.g., ```` ```typescript   ````).
 
 Also validates existing `CodeBlockNode`s — unwraps them if fence lines are broken.
 
@@ -126,11 +130,27 @@ Transforms `ParagraphNode`s inside `CodeBlockNode`s into `CodeHighlightNode` tok
 
 Live markdown syntax coloring for plain text (outside code blocks). Applies styles/formats via `TextNode` transforms.
 
-**Patterns detected:**
-- `# Heading` → fuchsia-300 + bold (line-level)
-- `- list item` → orange-500 (line start only)
-- `` `inline code` `` → green-500
-- `**bold**` → bold format
+Colors are sourced from `markdownColors` (exported by `app/src/editor/themes/editor.ts`), which maps to CSS custom properties defined in `app/src/styles/editor.css`. This ensures theme-aware colors without hardcoded values in plugin code.
+
+| Pattern | CSS Variable | Style Applied |
+|---------|-------------|---------------|
+| `# Heading` | `--md-heading` | Color + bold (line-level) |
+| `- list item` | `--md-list` | Color (line start only) |
+| `` `inline code` `` | `--md-code` | Color |
+| `**bold**` | — | Bold format (no color) |
+
+**`markdownColors` export** (`app/src/editor/themes/editor.ts`):
+
+```ts
+export const markdownColors = {
+    heading: 'var(--md-heading)',
+    list: 'var(--md-list)',
+    code: 'var(--md-code)',
+    reset: ''
+};
+```
+
+Plugin applies colors via `node.setStyle('color: var(--md-heading)')` and resets via `node.setStyle('')`.
 
 **Transform target:** `TextNode`
 
@@ -517,14 +537,15 @@ messages:              →    MessageBadgeNode (block-level)
 - **Sync plugin is debounced and idle-scheduled:** Extraction runs after 300ms of calm via `requestIdleCallback` (2s timeout fallback). Callbacks and volatile values are stored in refs so the `useEffect` depends only on `[editor]` — never re-registers. Internal JSON-stringified dedup prevents redundant callback invocations.
 - **Sync plugin callbacks are batched by the Chat component:** The `Chat` component (`app/src/components/chat/chat.tsx`) accumulates all three sync callbacks (text, blocks, messages) into a single `pendingUpdatesRef` and flushes with one `updateCurrentChat()` call. Debounce: 50ms for drafts (fast promotion), 500ms for saved chats (reduced DB writes). Flush on unmount prevents data loss during navigation.
 - **Transient states are never persisted:** `CollapsibleNode` forces `status: 'ready'` in `exportJSON()` and ignores stored status in `importJSON()`. Nodes must never be saved in `loading` or `streaming` states.
-- **No external CSS for nodes:** All node styling is Tailwind inline in the component/elements files. The only CSS file in `themes/` is `editor.ts` — the Lexical theme config required by the framework for paragraph, text format, and code highlight classes.
+- **Editor colors use CSS custom properties:** All syntax highlighting and markdown coloring is driven by CSS variables defined in `app/src/styles/editor.css` (see `docs/DESIGN.md` → Editor Colors). The Lexical theme (`app/src/editor/themes/editor.ts`) references these variables via `text-[var(--code-xxx)]` classes and the `markdownColors` export. Plugins consume `markdownColors` — never hardcode color values.
+- **No external CSS for nodes:** All node styling is Tailwind inline in the component/elements files. The only CSS rules are in `app/src/styles/editor.css` (code block layout) and `app/src/styles/styles.css` (collapsible node rule).
 
 ## Current State & Gotchas
 
 - **MessageBadgeNode ID generation is fragile.** `ShortcutsPlugin` scans root children for badges and `StreamingPlugin` uses `messages.reduce()` — two different ID generation paths. They could diverge if messages are manipulated outside these paths. The `"0-{n}"` format with `replica_id=0` suggests a CRDT-like ID scheme that isn't fully utilized yet.
 - **Streaming plugin uses `requestAnimationFrame` batching.** Under heavy token throughput, the `useEffect` on `assistantResponse` fires per chunk but only the latest rAF callback executes. This is intentional for performance but means individual chunks may be merged.
 - **`endStreaming` adds +2 to message ID** (assistant gets +1, next user gets +2). This logic is fragile if the message array hasn't been updated by the time `endStreaming` reads it.
-- **MarkdownHighlightPlugin can fight with CodeHighlightPlugin** if a `TextNode` somehow ends up inside a `CodeBlockNode` without being converted to `CodeHighlightNode` first. The `code-highlight` type guard prevents this in practice.
+- **MarkdownHighlightPlugin can fight with CodeHighlightPlugin** if a `TextNode` somehow ends up inside a `CodeBlockNode` without being converted to `CodeHighlightNode` first. The `code-highlight` type guard prevents this in practice. Both plugins now share the same CSS variable system for colors, so even if a conflict occurs, the visual result is consistent.
 - **Collapsible folder content editing** (`applyContentChange` in `collapsible-node-component.tsx`) recalculates offsets by splicing the root content string and shifting sibling sections. This is correct but O(n) per edit on the section count. Deep folder hierarchies with many siblings could be slow (unlikely in practice).
 - **Sync plugin internal dedup uses `JSON.stringify`.** For documents with many large collapsible nodes, stringifying the full sections array on every extraction could be noticeable. Mitigated by the 300ms debounce — extraction runs at most ~3 times per second during continuous typing.
 - **`requestIdleCallback` fallback is synchronous.** On environments without `requestIdleCallback`, `scheduleExtraction()` calls the extraction function synchronously inside the debounce timeout. This means the extraction still blocks the main thread briefly, but the 300ms debounce limits frequency.

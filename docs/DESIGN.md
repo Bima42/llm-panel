@@ -77,7 +77,9 @@ Tailwind's `dark:` variant responds to the `.dark` class on `<html>`. All dark m
 
 All colors are defined as CSS custom properties using raw RGB triplets (no `rgb()` wrapper). Consumed by Tailwind as `rgb(var(--xxx))`.
 
-**File:** `app/src/styles/styles.css`
+**Files:**
+- `app/src/styles/styles.css` — Neutral scale, semantic tokens, chat-specific tokens
+- `app/src/styles/editor.css` — Editor syntax highlighting and markdown coloring tokens
 
 ### Neutral Scale
 
@@ -130,6 +132,50 @@ All semantic variables reference neutral steps. Because the neutral scale invert
 - `--chat-background` in dark mode is a hardcoded value (`39 39 40`) — not a neutral reference. This is a custom dark gray (#272728) distinct from any neutral step.
 - `--destructive` and `--destructive-hover` are hardcoded RGB values (Tailwind red-500/600/700), not neutral references. They shift darker in dark mode for contrast.
 
+### Editor Colors
+
+Defined in `app/src/styles/editor.css`. Imported at the top of `app/src/styles/styles.css` via `@import './editor.css'`. These variables use hex values (not raw RGB triplets) because they are consumed directly via `var()` in inline styles and `text-[var(--xxx)]` Tailwind classes — not through the `rgb(var(--xxx))` pattern used by the neutral/semantic system.
+
+**Markdown highlight colors** — consumed by `MarkdownHighlightPlugin` via the `markdownColors` export in `app/src/editor/themes/editor.ts`:
+
+| Variable | Light Mode | Dark Mode | Usage |
+|----------|-----------|-----------|-------|
+| `--md-heading` | `#bc4c00` | `#f47067` | Heading markers (`#`, `##`, etc.) |
+| `--md-list` | `#59636e` | `#9198a1` | List markers (`-`, `*`, `+`) |
+| `--md-code` | `#0550ae` | `#6cb6ff` | Inline code backticks |
+
+**Code syntax highlight colors** — consumed by Lexical theme `codeHighlight` classes in `app/src/editor/themes/editor.ts` via `text-[var(--code-xxx)]`:
+
+| Variable | Light Mode | Dark Mode | Usage |
+|----------|-----------|-----------|-------|
+| `--code-keyword` | `#bc4c00` | `#f47067` | Keywords, booleans, constants, atrules, regex, symbols |
+| `--code-string` | `#0a3069` | `#96d0ff` | Strings, chars, inserted text, selectors, attr-values |
+| `--code-function` | `#6639ba` | `#dcbdfb` | Functions, attr-names, builtins |
+| `--code-constant` | `#0550ae` | `#6cb6ff` | Numbers |
+| `--code-comment` | `#59636e` | `#9198a1` | Comments, prologs, doctypes, cdata |
+| `--code-tag` | `#0550ae` | `#8ddb8c` | Tags, deleted text, class-names, properties |
+| `--code-variable` | `#953800` | `#f69d50` | Variables |
+
+**Consumption pattern:**
+
+```tsx
+// Lexical theme codeHighlight classes — applied by Lexical to CodeHighlightNode elements
+// app/src/editor/themes/editor.ts
+codeHighlight: {
+    keyword: 'text-[var(--code-keyword)]',
+    string: 'text-[var(--code-string)]',
+    // ...
+}
+
+// MarkdownHighlightPlugin — inline styles via node.setStyle()
+// app/src/editor/plugins/markdown-highlight-plugin/markdown-highlight-plugin.tsx
+import { markdownColors } from '@/editor/themes/editor';
+// markdownColors.heading → 'var(--md-heading)'
+// Applied as: node.setStyle(`color: ${markdownColors.heading}`)
+```
+
+**Unused GitHub Markdown CSS:** The directory `app/src/styles/github-markdown/` contains GitHub's official markdown CSS files (light, dark, dimmed, high-contrast, colorblind variants). These are NOT imported or consumed anywhere. They are kept as reference in case the project switches to GitHub's markdown rendering in the future. Do not import them unless making that switch.
+
 ### Variable Consumption Pattern
 
 CSS variables are consumed exclusively through Tailwind color tokens. Never reference CSS variables directly in component code.
@@ -144,6 +190,8 @@ CSS variables are consumed exclusively through Tailwind color tokens. Never refe
 // ❌ Wrong — never use raw Tailwind colors
 <div className="bg-gray-100 text-gray-800" />
 ```
+
+**Exception:** Editor color variables (`--md-*` and `--code-*`) are consumed via `var()` directly because they are used in Lexical theme classes (`text-[var(--code-xxx)]`) and inline styles (`node.setStyle('color: var(--md-xxx)')`). This is the only place where CSS variables are referenced directly instead of through Tailwind's `rgb(var(--xxx))` pattern. This exception exists because Lexical applies these classes/styles outside of React's rendering — Tailwind cannot resolve them at build time.
 
 ## Tailwind Configuration
 
@@ -248,7 +296,11 @@ Provides `animate-in`, `animate-out`, and `data-[state=]` animation utilities us
 
 ## Global Styles
 
-**File:** `app/src/styles/styles.css`
+**Files:**
+- `app/src/styles/styles.css` — Main stylesheet: CSS variable definitions, typography base, collapsible rule
+- `app/src/styles/editor.css` — Editor-specific variables (syntax highlighting, markdown colors, code block layout)
+
+`editor.css` is imported at the top of `styles.css` via `@import './editor.css'`. This separation keeps editor-specific tokens isolated from the app-wide design system.
 
 ### Typography Base
 
@@ -264,11 +316,21 @@ body { @apply font-mono; }
 .collapsible-node.is-collapsed > :nth-child(n+3) { display: none !important; }
 ```
 
-Hides all children after the 2nd when a collapsible node is collapsed. This is the only non-Tailwind CSS rule in the app (beyond variable definitions). The `!important` is required to override inline styles from Lexical.
+Hides all children after the 2nd when a collapsible node is collapsed. The `!important` is required to override inline styles from Lexical.
+
+### Code Block Layout Rule
+
+```css
+.code-block > p {
+    margin-bottom: 0;
+}
+```
+
+Removes default paragraph spacing inside `CodeBlockNode` elements. Without this, Lexical's `ParagraphNode` children inside code blocks inherit the theme's `mb-1 last:mb-0` paragraph spacing, creating visual gaps between code lines. Defined in `app/src/styles/editor.css`.
 
 ### No Other Global CSS
 
-All other styling is done via Tailwind utility classes in components. No custom CSS classes, no `@layer components`, no `@apply` in component files.
+All other styling is done via Tailwind utility classes in components. No custom CSS classes, no `@layer components`, no `@apply` in component files. The only non-Tailwind CSS rules are the collapsible node rule, the code block layout rule, and the CSS variable definitions.
 
 ## Typography Conventions
 

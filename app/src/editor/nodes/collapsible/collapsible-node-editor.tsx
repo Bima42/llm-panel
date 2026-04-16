@@ -11,6 +11,12 @@ import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
 import { OnChangePlugin } from '@lexical/react/LexicalOnChangePlugin';
 import { HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin';
 import { cn } from '@/lib/utils';
+import editorTheme from '@/editor/themes/editor';
+import { CodeBlockNode } from '@/editor/nodes/code-block-node';
+import { CodeHighlightNode } from '@/editor/nodes/code-highlight-node';
+import { CodeBlockFencePlugin } from '@/editor/plugins/markdown-highlight-plugin/code-block-fence-plugin';
+import { MarkdownHighlightPlugin } from '@/editor/plugins/markdown-highlight-plugin/markdown-highlight-plugin';
+import { CodeHighlightPlugin } from '@/editor/plugins/markdown-highlight-plugin/code-highlight-plugin';
 
 interface CollapsibleNodeEditorProps {
     namespace: string;
@@ -22,8 +28,8 @@ interface CollapsibleNodeEditorProps {
 export function CollapsibleNodeEditor({ namespace, content, onChange, contentEditableRef }: CollapsibleNodeEditorProps) {
     const config = {
         namespace,
-        nodes: [],
-        theme: { paragraph: 'm-0 p-0' },
+        nodes: [CodeBlockNode, CodeHighlightNode],
+        theme: { ...editorTheme, paragraph: `${editorTheme.paragraph} m-0 p-0` },
         onError: (error: Error) => {
             console.error('[CollapsibleNodeEditor] Error', error);
         },
@@ -56,6 +62,9 @@ export function CollapsibleNodeEditor({ namespace, content, onChange, contentEdi
             />
             <HistoryPlugin />
             <OnChangePlugin onChange={onChange} />
+            <CodeBlockFencePlugin />
+            <MarkdownHighlightPlugin />
+            <CodeHighlightPlugin />
         </LexicalComposer>
     );
 }

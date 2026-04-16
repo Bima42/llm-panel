@@ -3,13 +3,8 @@ import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext
 import { ParagraphNode, $isParagraphNode } from 'lexical';
 import { $createCodeBlockNode, CodeBlockNode, $isCodeBlockNode } from '@/editor/nodes/code-block-node';
 
-// Redéfinition locale suite à la suppression de l'ancien utilitaire
 const FENCES_PATTERN = '```';
 
-/**
- * This Plugin is use only for detecting code block fences (only those wrote by user)
- * It looks backward after detecting a strict fences pattern and will insert a code block.
- */
 export function CodeBlockFencePlugin() {
     const [editor] = useLexicalComposerContext();
 
@@ -24,10 +19,8 @@ export function CodeBlockFencePlugin() {
 
             const text = node.getTextContent();
 
-            // Trigger only on strict closing fence
             if (text !== FENCES_PATTERN) return;
 
-            // Look backwards for opening fence
             const siblings = parent ? parent.getChildren() : [];
             const currentIndex = siblings.findIndex((s) => s.getKey() === node.getKey());
 
@@ -38,8 +31,7 @@ export function CodeBlockFencePlugin() {
                 const sibling = siblings[i];
                 if ($isParagraphNode(sibling)) {
                     const siblingText = sibling.getTextContent();
-                    const regex = new RegExp(`^${FENCES_PATTERN}(\\w*)$`);
-                    const match = siblingText.match(regex);
+                    const match = siblingText.match(/^```(\w*)(?:\s|$)/);
                     if (match) {
                         openingIndex = i;
                         language = match[1] || 'txt';
@@ -49,23 +41,19 @@ export function CodeBlockFencePlugin() {
             }
 
             if (openingIndex !== -1) {
-                // Found a pair - Wrap them.
                 const nodesToWrap = siblings.slice(openingIndex, currentIndex + 1);
                 const codeBlock = $createCodeBlockNode(language);
 
                 const firstNode = siblings[openingIndex];
                 firstNode.insertBefore(codeBlock);
 
-                // Move all identified nodes into the new code block
                 codeBlock.append(...nodesToWrap);
             }
         });
 
-        // Validation Logic (Unwrap if strictness broken)
         const removeValidation = editor.registerNodeTransform(CodeBlockNode, (node) => {
             const children = node.getChildren();
 
-            // Must have at least opening and closing fences
             if (children.length < 2) {
                 unwrapCodeBlock(node);
                 return;
@@ -95,7 +83,6 @@ export function CodeBlockFencePlugin() {
 function unwrapCodeBlock(node: CodeBlockNode) {
     const children = node.getChildren();
 
-    // Move children out before the block, then remove the block
     for (const child of children) {
         node.insertBefore(child);
     }

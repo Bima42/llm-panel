@@ -1,3 +1,5 @@
+@import './editor.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -20,31 +22,29 @@
     --neutral-800: 38 38 38;
     --neutral-900: 23 23 23;
 
-    /* --- Variables Sémantiques (Light Mode) --- */
-    --background: var(--neutral-0);           /* Fond principal de la page */
-    --foreground: var(--neutral-800);         /* Texte & icônes principaux */
+    --background: var(--neutral-0);
+    --foreground: var(--neutral-800);
 
-    --card: var(--neutral-0);                 /* Fond des cartes, dropdowns, dialogs */
-    --card-foreground: var(--neutral-800);    /* Texte dans les cartes */
+    --card: var(--neutral-0);
+    --card-foreground: var(--neutral-800);
     
-    --muted: var(--neutral-100);              /* Fond pour sidebars, sections subtiles */
-    --muted-foreground: var(--neutral-500);   /* Texte secondaire, labels, placeholders */
+    --muted: var(--neutral-100);
+    --muted-foreground: var(--neutral-500);
 
-    --accent: var(--neutral-100);             /* Fond pour survol (hover) & sélection */
-    --accent-foreground: var(--neutral-900);  /* Texte sur les éléments "accent" */
+    --accent: var(--neutral-100);
+    --accent-foreground: var(--neutral-900);
 
-    --secondary: var(--neutral-200);          /* Fond des boutons secondaires (ex: Cancel) */
-    --secondary-hover: var(--neutral-300);    /* État hover des boutons secondaires */
-    --secondary-foreground: var(--neutral-800); /* Texte des boutons secondaires */
+    --secondary: var(--neutral-200);
+    --secondary-hover: var(--neutral-300);
+    --secondary-foreground: var(--neutral-800);
     
-    --border: var(--neutral-200);             /* Bordures & séparateurs */
-    --ring: var(--neutral-400);               /* Couleur pour les anneaux de focus */
+    --border: var(--neutral-200);
+    --ring: var(--neutral-400);
 
-    --destructive: 239 68 68;                 /* Couleur pour actions de suppression (red-500) */
-    --destructive-hover: 220 38 38;           /* État hover des actions destructives (red-600) */
-    --destructive-foreground: var(--neutral-0); /* Texte sur la couleur destructive */
+    --destructive: 239 68 68;
+    --destructive-hover: 220 38 38;
+    --destructive-foreground: var(--neutral-0);
 
-    /* --- SPECIAL: Chat Background (Light fallback) --- */
     --chat-background: var(--neutral-100);
   }
 
@@ -61,7 +61,6 @@
     --neutral-800: 250 250 250;
     --neutral-900: 255 255 255;
 
-    /* --- Variables Sémantiques (Dark Mode) --- */
     --background: var(--neutral-0);
     --foreground: var(--neutral-800);
 
@@ -79,14 +78,12 @@
     --secondary-foreground: var(--neutral-800);
 
     --border: var(--neutral-200);
-    --ring: var(--neutral-500);               /* Couleur pour les anneaux de focus */
+    --ring: var(--neutral-500);
 
-
-    --destructive: 220 38 38;                 /* red-600 */
-    --destructive-hover: 185 28 28;           /* red-700 */
+    --destructive: 220 38 38;
+    --destructive-hover: 185 28 28;
     --destructive-foreground: var(--neutral-900);
 
-    /* --- SPECIAL: Chat Background (Dark Specific #272728) --- */
     --chat-background: 39 39 40;
   }
 }
