@@ -2,7 +2,7 @@
 
 **Path:** `app/src/editor/nodes/`
 
-Five custom Lexical node types that form the document model. These nodes are the most structurally complex component of the codebase — understanding them is prerequisite to touching the editor, sync pipeline, or command system.
+Six custom Lexical node types that form the document model. These nodes are the most structurally complex component of the codebase — understanding them is prerequisite to touching the editor, sync pipeline, or command system.
 
 ## Boundaries
 
@@ -11,22 +11,23 @@ Five custom Lexical node types that form the document model. These nodes are the
 - Rendering logic for `DecoratorNode` types (inline React components)
 - Nested Lexical editors inside `CollapsibleNode` content (both file and folder modes)
 - The offset convention governing how content positions are stored and translated
-- Shared helpers for fenced content wrapping (`wrapInFences`)
-- Clipboard DOM serialization/deserialization for `CollapsibleNode`
+- Shared helpers for fenced content wrapping (`wrapInFences`) and node-paragraph invariants (`$wrapNodeParagraph`)
+- Clipboard DOM serialization/deserialization for `CollapsibleNode` and `ImageNode`
 - Sync hooks and streaming utility functions for collapsible node rendering
 
 **Does NOT own:**
-- Node creation triggers (owned by plugins: `CodeBlockFencePlugin`, `StreamingPlugin`, `ShortcutsPlugin`, and commands: `FileDropdown`, `TreeDropdown`, `CustomDropdown`)
+- Node creation triggers (owned by plugins: `CodeBlockFencePlugin`, `StreamingPlugin`, `ShortcutsPlugin`, `ImagePlugin`, and commands: `FileDropdown`, `TreeDropdown`, `CustomDropdown`)
 - Syntax highlighting logic (owned by `CodeHighlightPlugin`)
 - DB ↔ Editor reconstruction (owned by `sync-editor-state.ts`)
 - Editor → DB extraction (owned by `SyncCollapsibleBlocksPlugin`)
+- Image file I/O and blob URL lifecycle (owned by `use-image-cache.ts` and `app/src/ipc/handlers/images.ts`)
 
 ## Registration
 
 `app/src/editor/nodes/index.ts` — single array passed to `LexicalComposer initialConfig.nodes`:
 
 ```ts
-[HorizontalRuleNode, CodeBlockNode, CodeHighlightNode, CollapsibleNode, MessageBadgeNode]
+[HorizontalRuleNode, CodeBlockNode, CodeHighlightNode, CollapsibleNode, MessageBadgeNode, ImageNode]
 ```
 
 All custom nodes must be registered here. Consuming a node type in a plugin without registration throws at runtime.
@@ -38,14 +39,15 @@ app/src/editor/nodes/
 ├── index.ts                                        → Node registration array
 ├── code-block-node.ts                              → ElementNode for fenced code blocks
 ├── code-highlight-node.ts                          → TextNode for syntax-highlighted tokens
+├── image-node.tsx                                  → DecoratorNode for inline images (paste/drop)
 ├── collapsible/
 │   ├── collapsible-node.tsx                        → DecoratorNode class, factories, helpers, DOM conversion
 │   ├── collapsible-node-component.tsx              → React orchestration, recursive rendering, UI primitives
-│   ├── collapsible-node-editor.tsx                 → Nested LexicalComposer for single-file content
-│   ├── collapsible-folder-editor.tsx               → Nested LexicalComposer for folder content (editable)
-│   ├── collapsible-folder-serialize.ts             → Build/extract folder editor state ↔ Lexical tree
-│   ├── collapsible-streaming-utils.ts              → Pure data functions for offset manipulation (streaming)
-│   └── collapsible-sync.ts                        → useDeferredSync + useCleanupPendingSync hooks
+│   ├── collapsible-node-editor.tsx                  → Nested LexicalComposer for single-file content
+│   ├── collapsible-folder-editor.tsx                → Nested LexicalComposer for folder content (editable)
+│   ├── collapsible-folder-serialize.ts              → Build/extract folder editor state ↔ Lexical tree
+│   ├── collapsible-streaming-utils.ts               → Pure data functions for offset manipulation (streaming)
+│   └── collapsible-sync.ts                         → useDeferredSync + useCleanupPendingSync hooks
 └── message-badge-node.tsx                          → DecoratorNode for user/assistant turn markers
 ```
 
@@ -440,7 +442,7 @@ $isCollapsibleNode(node): node is CollapsibleNode
 
 **A `MessageBadgeNode` must always be followed by a `ParagraphNode`.**
 
-This invariant is enforced by `MessageBadgePlugin` (`app/src/editor/plugins/message-badge-plugin/message-badge-plugin.tsx`) via a `registerNodeTransform`. Every time a `MessageBadgeNode` mutates, the transform checks `getNextSibling()` — if it is not a `ParagraphNode`, one is inserted immediately after.
+This invariant is enforced by `MessageBadgePlugin` (`app/src/editor/plugins/message-badge-plugin/message-badge-plugin.tsx`) via a `registerNodeTransform` that calls the shared `$wrapNodeParagraph` utility from `app/src/editor/utils/wrap-node-paragraph.ts`. Every time a `MessageBadgeNode` mutates, the transform checks `getNextSibling()` — if it is not a `ParagraphNode`, one is inserted immediately after.
 
 This guarantees the cursor is always accessible below a badge, regardless of how the badge was created (Shift+Enter, streaming, DB reconstruction, or paste).
 
@@ -487,7 +489,110 @@ $createMessageBadgeNode(role: MessageRole, messageId: string): MessageBadgeNode
 $isMessageBadgeNode(node): node is MessageBadgeNode
 ```
 
-Note: `$createMessageBadgeNode` does NOT call `$applyNodeReplacement` — unlike the other three custom nodes.
+Note: `$createMessageBadgeNode` does NOT call `$applyNodeReplacement` — unlike the other custom nodes. This is intentional and must not be changed without verifying insertion correctness.
+
+---
+
+## ImageNode
+
+**File:** `app/src/editor/nodes/image-node.tsx`
+**Plugin:** `app/src/editor/plugins/image-plugin/image-plugin.tsx`
+**Cache:** `app/src/editor/providers/use-image-cache.ts`
+**Utils:** `app/src/editor/utils/image-utils.ts`
+**Type:** `DecoratorNode` — inline image rendered from a blob URL backed by a disk file.
+
+`isInline()` returns `false` — block-level. Lives as a direct child of the root node, never inside a `ParagraphNode`.
+
+### Properties
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `__imageId` | `string` | UUID identifying the image file on disk |
+| `__extension` | `ImageExtension` | File extension: `'png'` \| `'jpg'` \| `'webp'` \| `'gif'` |
+| `__width` | `number` | Original pixel width |
+| `__height` | `number` | Original pixel height |
+
+`getTextContent()` returns `""` — images contribute zero text to the document string. They contribute position (the `start` offset tracked in `ChatImage` by the sync pipeline) and metadata (id, extension, dimensions) but no text content.
+
+### ImageExtension Type
+
+```ts
+type ImageExtension = 'png' | 'jpg' | 'webp' | 'gif';
+```
+
+Defined in `app/src/editor/utils/image-utils.ts` alongside MIME mapping helpers:
+
+| Helper | Purpose |
+|--------|---------|
+| `mimeToExtension(mime)` | `'image/png'` → `'png'`, etc. Returns `null` for unsupported types. |
+| `extensionToMime(ext)` | `'png'` → `'image/png'`, etc. Falls back to `'application/octet-stream'`. |
+| `loadImageDimensions(blob)` | Returns `Promise<{ width, height }>` by loading into an `Image` element. |
+
+### Structural Invariant
+
+**An `ImageNode` must always be followed by a `ParagraphNode`.**
+
+Enforced by `ImagePlugin` via `registerNodeTransform(ImageNode, $wrapNodeParagraph)`. Same shared utility as `MessageBadgePlugin` — `app/src/editor/utils/wrap-node-paragraph.ts`.
+
+### Backspace Behavior
+
+`ImagePlugin` intercepts `KEY_BACKSPACE_COMMAND` at `COMMAND_PRIORITY_HIGH` when the cursor is at offset 0 of the paragraph immediately following an `ImageNode`:
+
+| Paragraph state | Backspace action |
+|-----------------|-----------------|
+| **Empty** | Delete the paragraph AND the image. Cursor moves to end of the node preceding the image. |
+| **Has text** | Delete only the image. Text stays in place. |
+
+Same pattern as `MessageBadgeNode`. Text is never deleted automatically.
+
+### Image Insertion Flow
+
+Triggered by paste or drop. Handled entirely by `ImagePlugin` (`app/src/editor/plugins/image-plugin/image-plugin.tsx`):
+
+```
+1. User pastes or drops an image file
+2. ImagePlugin intercepts PASTE_COMMAND or DROP_COMMAND
+3. Determine extension from MIME type via mimeToExtension()
+4. Load dimensions via loadImageDimensions()
+5. Generate UUID
+6. Save to disk: window.electronAPI.images.save(uuid, extension, buffer)
+7. Add to cache: addImageToCache(uuid, blob, extension) → creates blob URL
+8. Insert ImageNode: $createImageNode(uuid, extension, width, height)
+9. $insertNodeToNearestRoot(imageNode) — places at root level
+10. $wrapNodeParagraph ensures following ParagraphNode
+```
+
+Step 6 writes the raw `Uint8Array` to `database/images/{uuid}.{extension}` via IPC. Step 7 creates an in-memory `blob:` URL for immediate rendering. The `ImageNodeComponent` reads from `useChatEditor().imageBlobUrls` to render.
+
+### Rendering: ImageNodeComponent
+
+Three visual states, determined by `useChatEditor()` context:
+
+| State | Condition | Visual |
+|-------|-----------|--------|
+| **Loading** | No blob URL, no error | Pulsing placeholder with `Loader2` spinner, aspect ratio preserved |
+| **Loaded** | Blob URL available | `<img>` with blob URL, `max-width: 240px`, rounded corners |
+| **Error** | `imageLoadErrors.has(imageId)` | Dashed border box with `ImageOff` icon and "Image not available" text |
+
+`useChatEditor()` provides `imageBlobUrls: Map<string, string>` and `imageLoadErrors: Set<string>`. Both are populated by `use-image-cache.ts` (see `docs/EDITOR.md` → use-image-cache for the full lifecycle).
+
+### Clipboard Support (DOM Conversion)
+
+**`exportDOM()`** serializes to a `<span>` with attributes:
+- `data-lexical-image="true"` — marker for import detection
+- `data-image-id`, `data-extension`, `data-width`, `data-height`
+- `textContent` — `"[image]"` for plain-text fallback
+
+**`importDOM()`** registers a DOM conversion for `<span>` elements with `data-lexical-image`. The `$convertImageElement` function parses the attributes and reconstructs an `ImageNode`. Returns `null` if required attributes are missing.
+
+### Factory
+
+```ts
+$createImageNode(imageId: string, extension: ImageExtension, width: number, height: number): ImageNode
+$isImageNode(node): node is ImageNode
+```
+
+Uses `$applyNodeReplacement` — consistent with `CodeBlockNode`, `CodeHighlightNode`, and `CollapsibleNode`, but unlike `MessageBadgeNode`.
 
 ---
 
@@ -496,7 +601,7 @@ Note: `$createMessageBadgeNode` does NOT call `$applyNodeReplacement` — unlike
 ### Document structure in the DB
 
 ```
-chat.text: string                     → flat text, all badges contribute 0 chars
+chat.text: string                     → flat text, badges and images contribute 0 chars
 chat.collapsible_blocks: [{           → flat array, absolute offsets
     range: { start, end },
     icon, label, metadata
@@ -505,6 +610,12 @@ chat.messages: [{                     → flat array
     id: { replica_id, value },
     start,                            → byte offset into chat.text
     metadata: { role, status, ... }
+}]
+chat.images: [{                       → flat array, absolute offsets
+    id,                               → UUID matching disk file name
+    start,                            → byte offset into chat.text
+    extension,                        → 'png' | 'jpg' | 'webp' | 'gif'
+    width, height                     → original pixel dimensions
 }]
 ```
 
@@ -520,14 +631,17 @@ Called once during `LexicalComposer` init via `editorState` config callback.
 2. buildContentZones(text.length, roots)
    Alternating TextZone / NodeZone gaps between root sections
 
-3. splitZonesAtMessages(zones, messages)
-   Cut TextZones at message.start positions. NodeZones are atomic — never split.
+3. splitZonesAtPositions(zones, cutPositions)
+   Cut TextZones at message.start AND image.start positions.
+   NodeZones are atomic — never split.
 
-4. mergeIntoTimeline(zones, messages)
-   Interleave, sorted by position. Messages before content at same position.
+4. mergeIntoTimeline(zones, messages, images)
+   Interleave, sorted by position.
+   Priority at same position: message (0) < image (1) < zone (2).
 
 5. reconstructDocument(root, text, timeline)
    message  → $createMessageBadgeNode() appended to root
+   image    → $createImageNode() appended to root
    node zone → $createCollapsibleNode() via buildCollapsibleNodeFromSectionNode()
                absolute offsets → relative via (child.range.start - parentAbsStart)
                appended inline to current ParagraphNode
@@ -542,16 +656,18 @@ Runs on every non-streaming Lexical update, debounced 300ms + idle-scheduled.
 ```
 extractFromEditorState() walks root children:
   MessageBadgeNode  → updatedMessages entry with start = runningOffset
-  ParagraphNode     → processNodeRecursive():
+  ImageNode          → newImages entry: { id, start: runningOffset, extension, width, height }
+  ParagraphNode      → processNodeRecursive():
       CollapsibleNode → extractCollapsibleNode():
           text = node.__content
-          sections: push root section with absolute range {start: runningOffset, end: runningOffset + text.length}
+          sections: push root section with absolute range
           addChildSections(): recurse into __childSections,
                               absoluteStart = parentAbsStart + child.start
-                              absoluteEnd   = parentAbsStart + child.end
       TextNode → text = node.getTextContent()
   Between top-level nodes: newline appended, runningOffset += 1
 ```
+
+Images are extracted with their `__imageId`, `__extension`, `__width`, `__height` properties and a `start` offset into the flat text. They are sorted by start position before being returned.
 
 ---
 
@@ -569,14 +685,18 @@ extractFromEditorState() walks root children:
 | `MessageBadgeNode` | `ShortcutsPlugin` | `app/src/editor/plugins/shortcuts-plugin/shortcuts-plugin.tsx` | Shift+Enter |
 | `MessageBadgeNode` | `StreamingPlugin` | `app/src/editor/plugins/streaming-plugin/streaming-plugin.tsx` | Stream start (assistant) and stream end (user) |
 | `MessageBadgeNode` | DB reconstruction | `app/src/editor/utils/sync-editor-state.ts` | `reconstructDocument()` |
+| `ImageNode` | `ImagePlugin` | `app/src/editor/plugins/image-plugin/image-plugin.tsx` | Paste image file or drop image file |
+| `ImageNode` | DB reconstruction | `app/src/editor/utils/sync-editor-state.ts` | `reconstructDocument()` |
+| `ImageNode` | Clipboard paste | `app/src/editor/nodes/image-node.tsx` | `importDOM()` detects `data-lexical-image` attribute |
 
 ---
 
 ## Conventions
 
-- **`$applyNodeReplacement` on all factories except `MessageBadgeNode`.** `$createCodeBlockNode`, `$createCodeHighlightNode`, and `$createCollapsibleNode` all call `$applyNodeReplacement`. `$createMessageBadgeNode` does not — this is intentional and must not be changed without verifying insertion correctness.
+- **`$applyNodeReplacement` on all factories except `MessageBadgeNode`.** `$createCodeBlockNode`, `$createCodeHighlightNode`, `$createCollapsibleNode`, and `$createImageNode` all call `$applyNodeReplacement`. `$createMessageBadgeNode` does not — this is intentional and must not be changed without verifying insertion correctness.
+- **`$wrapNodeParagraph` is the shared invariant enforcer.** Both `MessageBadgePlugin` and `ImagePlugin` register `registerNodeTransform` with `$wrapNodeParagraph` from `app/src/editor/utils/wrap-node-paragraph.ts`. Any new block-level `DecoratorNode` that needs a guaranteed trailing `ParagraphNode` must use this utility, not implement its own check.
 - **Type determination by data, never by status.** `CollapsibleNode` file vs folder mode is `__childSections.length === 0` vs `> 0`. No other property determines this. Adding a `type` field would be redundant and a consistency risk.
-- **`getTextContent()` returns `""` for non-ready states.** `CollapsibleNode` with `status !== 'ready'` contributes no text to extraction. `MessageBadgeNode` always contributes `""`. The sync plugin accumulates `runningOffset` based on actual text contribution — badges and loading nodes occupy zero characters.
+- **`getTextContent()` returns `""` for non-content nodes.** `CollapsibleNode` with `status !== 'ready'` contributes no text to extraction. `MessageBadgeNode` and `ImageNode` always contribute `""`. The sync plugin accumulates `runningOffset` based on actual text contribution — badges, images, and loading nodes occupy zero characters.
 - **All `parentEditor.update()` calls from component code use `$getNodeByKey(nodeKey)`.** Never hold a direct node reference across async boundaries or React renders — always re-fetch via `nodeKey` inside an `editor.update()` closure.
 - **Tag streaming updates.** All `editor.update()` calls during streaming use `{ tag: 'streaming' }`. `SyncCollapsibleBlocksPlugin` skips updates with this tag. Nested sync uses `{ tag: 'nested-sync' }` which is NOT skipped.
 - **Transient states are write-once from the creation point.** The file/folder/tree command sets `status: 'loading'` or `status: 'streaming'` at node creation, then transitions to `'ready'` via `setStatus()`. No other code should set non-ready statuses.
@@ -586,6 +706,9 @@ extractFromEditorState() walks root children:
 - **Collapsible node styling is Tailwind inline.** All visual styling lives in `collapsible-node-component.tsx` via `cn()`. No external CSS files. Nested editors use `editorTheme` from `app/src/editor/themes/editor.ts` merged with paragraph overrides (`m-0 p-0` for file editors, theme defaults for folder editors).
 - **Blur sync is centralized via `useDeferredSync`.** All three sync sites (file editor, folder editor, child section editor) use the same hook from `collapsible-sync.ts`. The 50ms timeout and `relatedTarget` check are defined once.
 - **Safety flush before collapse.** `handleToggle` always cancels pending blur sync and performs a synchronous content flush before toggling `collapsed`. This prevents scroll jumps from race conditions between blur and click events.
+- **Image blob URLs are managed by `use-image-cache.ts`.** Never create or revoke blob URLs outside this hook. `addImageToCache` is the only way to add a new image to the runtime cache. Orphan cleanup happens automatically on unmount.
+- **Image dimensions are loaded at insertion time.** `loadImageDimensions()` reads the `naturalWidth` and `naturalHeight` from a temporary `Image` element. These dimensions are stored in `__width` and `__height` and persisted to the DB. They are NOT re-computed on load.
+- **Image file I/O goes through IPC.** `window.electronAPI.images.save()`, `.read()`, `.delete()` — never direct filesystem access from the renderer. Files are stored as `database/images/{uuid}.{extension}`.
 
 ---
 
@@ -600,3 +723,7 @@ extractFromEditorState() walks root children:
 - **Streaming folders use static React rendering, not nested editors.** During `status === 'streaming'`, `CollapsibleChildSection` renders children as React components. Only `status === 'ready'` folders get the `CollapsibleFolderEditor` with full cursor access. This means you cannot place a cursor between streaming pills — only between ready pills.
 - **`/file` and `/tree` commands work inside folder editors.** The `CollapsibleFolderEditor` includes `SlashCommandPlugin` wrapped in `CommandsProvider`. New collapsible nodes created inside a folder editor are serialized into the folder's `__content` and `__childSections` on blur sync.
 - **`importDOM` silently ignores malformed `data-child-sections`.** If the JSON parse fails, `childSections` falls back to `[]`, producing a file-mode node instead of a folder. This is intentional — a degraded paste is better than a broken one.
+- **Image blob URL cleanup is aggressive on unmount.** `use-image-cache.ts` revokes ALL blob URLs and deletes orphaned images when the component unmounts or `chatId` changes. If a user navigates away and back quickly, images may briefly show the loading state while being re-fetched from disk.
+- **`ImageNode` backspace behavior mirrors `MessageBadgeNode`.** Both use the same pattern: empty paragraph → delete both; non-empty paragraph → delete only the block node. This is enforced by separate `KEY_BACKSPACE_COMMAND` handlers in `ImagePlugin` and `MessageBadgePlugin`, both at `COMMAND_PRIORITY_HIGH`. If both a badge and an image are adjacent to the same empty paragraph, only one handler will fire (the first registered).
+- **Image dimensions are stored but not re-validated on load.** If an image file is modified on disk between sessions, the stored `width`/`height` may not match the actual image. The `ImageNodeComponent` uses stored dimensions for layout (`aspect-ratio`, `max-width: 240px`) but the actual rendered image may differ.
+- **`maxImageSizeMB` is read from settings on every save.** `window.electronAPI.images.save()` delegates to `app/src/ipc/handlers/images.ts` which reads `database.getSettings()` to get the limit. This is a filesystem read per image save — acceptable for the expected frequency.

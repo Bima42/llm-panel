@@ -15,6 +15,7 @@ import { CodeHighlightPlugin } from '@/editor/plugins/markdown-highlight-plugin/
 import { CodeBlockFencePlugin } from '@/editor/plugins/markdown-highlight-plugin/code-block-fence-plugin';
 import { CommandsProvider } from '@/commands/commands-provider';
 import MessageBadgePlugin from '@/editor/plugins/message-badge-plugin/message-badge-plugin';
+import ImagePlugin from '@/editor/plugins/image-plugin/image-plugin';
 
 function Placeholder() {
     return <div className="pointer-events-none absolute top-1 left-1 text-muted-foreground opacity-50"></div>;
@@ -50,6 +51,7 @@ export default function EditorPlugins() {
             <ShortcutsPlugin />
             <StreamingPlugin />
             <MessageBadgePlugin />
+            <ImagePlugin />
 
             <CommandsProvider>
                 <SlashCommandPlugin />

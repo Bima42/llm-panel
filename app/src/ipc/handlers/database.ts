@@ -4,6 +4,7 @@ import { SavedChat, CreateChatInput, UpdateChatInput } from '@/types/TChat';
 import { Prompt, CreatePromptInput, UpdatePromptInput } from '@/types/TPrompt';
 import { Settings, DEFAULT_SETTINGS } from '@/types/TSettings';
 import { Mutex } from 'async-mutex';
+import { IMAGES_FOLDER, deleteImages } from './images';
 
 // ============================================================================
 // CONSTANTS
@@ -31,6 +32,7 @@ export async function initialize(): Promise<void> {
     try {
         await fs.mkdir(CHATS_FOLDER, { recursive: true });
         await fs.mkdir(PROMPTS_FOLDER, { recursive: true });
+        await fs.mkdir(IMAGES_FOLDER, { recursive: true });
 
         try {
             await fs.access(SETTINGS_FILE);
@@ -166,6 +168,7 @@ export async function createChat(input: CreateChatInput): Promise<SavedChat> {
             text: input.text ?? '',
             messages: input.messages ?? [],
             collapsible_blocks: input.collapsible_blocks ?? [],
+            images: input.images ?? [],
             fileExclusions: input.fileExclusions.length > 0 ? input.fileExclusions : [...settings.globalFileExclusions],
             createdAt: now,
             updatedAt: now
@@ -183,8 +186,14 @@ export async function createChat(input: CreateChatInput): Promise<SavedChat> {
 }
 
 export async function deleteChat(id: string): Promise<void> {
+    const chat = await getChatById(id);
+    const imagesToDelete = chat?.images?.length
+        ? Array.from(new Map(chat.images.map((img) => [img.id, img])).values())
+        : [];
+
+    const filePath = path.join(CHATS_FOLDER, `${id}.json`);
+
     try {
-        const filePath = path.join(CHATS_FOLDER, `${id}.json`);
         await fs.unlink(filePath);
         console.log(`✅ Chat deleted: ${id}`);
     } catch (error) {
@@ -192,8 +201,15 @@ export async function deleteChat(id: string): Promise<void> {
             console.warn(`⚠️ Chat ${id} already deleted or doesn't exist`);
             return;
         }
-        console.error(`❌ Error deleting chat ${id}:`, error);
         throw error;
+    }
+
+    if (imagesToDelete.length > 0) {
+        try {
+            await deleteImages(imagesToDelete);
+        } catch (error) {
+            console.error(`⚠️ Failed to delete some images for chat ${id}:`, error);
+        }
     }
 }
 

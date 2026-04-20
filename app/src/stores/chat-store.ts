@@ -2,12 +2,14 @@ import { createStore } from 'zustand/vanilla';
 import { SavedChat, DraftChat, CreateChatInput, UpdateChatInput } from '@/types/TChat';
 import { Model as OpenRouterModel } from '@openrouter/sdk/models';
 import { MessageMetadata } from '@/types/TMessage';
-import { exportChatToString } from '@/lib/chat-helpers';
+import { Message } from '@/agent/types/TMessage';
+import { exportChatContent, messagesToText } from '@/ipc/handlers/messages/message-serializer';
+import { countTokens } from '@/lib/token-counter';
 
 const DEFAULT_MODEL_ID = 'anthropic/claude-3.5-sonnet';
+const DEFAULT_MAX_CONTEXT = 128000;
 
 export interface ChatStoreState {
-    // State
     chats: SavedChat[];
     currentChat: SavedChat | null;
     currentDraft: DraftChat | null;
@@ -19,25 +21,24 @@ export interface ChatStoreState {
     isLoadingModels: boolean;
     modelsError: string | null;
 
-    // Actions
     fetchAllChats: () => Promise<void>;
 
-    // Draft Actions
     initDraft: () => Promise<void>;
     updateDraft: (updates: Partial<DraftChat>) => void;
     promoteDraft: () => Promise<string | null>;
 
-    // Chat Actions
     loadChat: (id: string) => Promise<void>;
     createChat: (input: CreateChatInput) => Promise<SavedChat | null>;
     updateCurrentChat: (updates: UpdateChatInput) => Promise<void>;
     deleteChat: (id: string) => Promise<void>;
 
-    // Shared Actions
     setCurrentChat: (chat: SavedChat | null) => void;
     setLLMModel: (modelId: string) => Promise<void>;
     getModel: () => OpenRouterModel | undefined;
-    getText: () => string;
+    getMessages: () => Message[];
+    getTokenCount: () => number;
+    getMaxContext: () => number;
+    hasContent: () => boolean;
     fetchModels: () => Promise<void>;
     selectWorktree: () => Promise<void>;
     reset: () => void;
@@ -104,7 +105,8 @@ export const chatStore = createStore<ChatStoreState>()((set, get) => ({
             fileExclusions: defaultExclusions,
             text: '',
             messages: [generateFirstChatMessage()],
-            collapsible_blocks: []
+            collapsible_blocks: [],
+            images: []
         };
 
         set({ currentDraft: draft, currentChat: null, error: null });
@@ -177,7 +179,6 @@ export const chatStore = createStore<ChatStoreState>()((set, get) => ({
         const currentChat = get().currentChat;
         if (!currentChat) return;
 
-        // Check if the updates erase the first item in messages array. If so, prevent it.
         if (updates.messages && updates.messages.length === 0) {
             updates.messages.push(generateFirstChatMessage());
         }
@@ -240,16 +241,36 @@ export const chatStore = createStore<ChatStoreState>()((set, get) => ({
         return models.find((m) => m.id === activeContext.model);
     },
 
-    getText: () => {
+    getMessages: () => {
         const { currentDraft, currentChat } = get();
-        const text = currentDraft?.text || currentChat?.text || '';
-        const messages = currentDraft?.messages || currentChat?.messages || [];
-        return exportChatToString(text, messages);
+        const active = currentDraft || currentChat;
+        if (!active) return [];
+        return exportChatContent(active.text, active.messages, active.images);
+    },
+
+    getTokenCount: () => {
+        const messages = get().getMessages();
+        return countTokens(messagesToText(messages));
+    },
+
+    getMaxContext: () => {
+        const { currentDraft, currentChat, models } = get();
+        const active = currentDraft || currentChat;
+        if (!active) return DEFAULT_MAX_CONTEXT;
+        const model = models.find((m) => m.id === active.model);
+        return model?.contextLength ?? DEFAULT_MAX_CONTEXT;
+    },
+
+    hasContent: () => {
+        const active = get().currentDraft || get().currentChat;
+        if (!active) return false;
+        if (active.images.length > 0) return true;
+        return active.text.trim().length > 0;
     },
 
     fetchModels: async () => {
         if (get().models.length > 0 || get().isLoadingModels) return;
-    
+
         set({ isLoadingModels: true, modelsError: null });
         try {
             const models = await window.electronAPI.agent.getModels();

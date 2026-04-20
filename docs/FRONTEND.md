@@ -17,10 +17,11 @@ React frontend for the Electron renderer process. Owns the component hierarchy, 
 **Does NOT own:**
 - Store logic/actions — owned by `app/src/stores/` (see `docs/STORES.md`)
 - Visual design system (CSS variables, Tailwind config, theme engine, component styling patterns) — owned by `docs/DESIGN.md`
-- Editor internals (Lexical nodes, plugins, sync) — owned by `app/src/editor/` (see `docs/EDITOR.md`)
+- Editor internals (Lexical tree, nodes, plugins, sync) — owned by `app/src/editor/` (see `docs/EDITOR.md`)
 - Command execution logic — owned by `app/src/commands/` (see `docs/COMMANDS.md`)
 - IPC communication — owned by `app/src/ipc/` (see `docs/IPC.md`)
 - Agent/streaming engine — owned by `app/src/agent/` (see `docs/AGENT.md`)
+- Message serialization — owned by `app/src/ipc/handlers/messages/message-serializer.ts`
 
 ## Bootstrap Chain
 
@@ -151,13 +152,13 @@ Route: `/prompts`. Sidebar + editor layout.
 
 #### Chat (`app/src/components/chat/chat.tsx`)
 
-Wrapper around the Lexical `Editor`. Translates editor sync plugin callbacks into batched store updates. Sits between the sync plugin and `chatStore`, accumulating all three callback types (text, blocks, messages) into a single update per flush window.
+Wrapper around the Lexical `Editor`. Translates editor sync plugin callbacks into batched store updates. Sits between the sync plugin and `chatStore`, accumulating all four callback types (text, blocks, messages, images) into a single update per flush window.
 
 **Batching mechanism:**
 
 | Element | Purpose |
 |---------|---------|
-| `pendingUpdatesRef` | Accumulates `Partial<BaseChat>` from all three callbacks |
+| `pendingUpdatesRef` | Accumulates `Partial<BaseChat>` from all four callbacks |
 | `debounceTimerRef` | Single timer for the flush window |
 | `onChatUpdateRef` | Stores `onChatUpdate` prop in a ref to avoid stale closures |
 | `chatRef` | Stores current `chat` prop for guard checks |
@@ -166,7 +167,7 @@ Wrapper around the Lexical `Editor`. Translates editor sync plugin callbacks int
 
 | Context | Debounce | Rationale |
 |---------|----------|-----------|
-| Draft (`'id' in chat` is false) | 50ms | Fast promotion — `DraftPage.handleChatUpdate()` checks `updates.text !== ''` to trigger `promoteDraft()`. 50ms batches the 3 sync callbacks into a single flush at next macrotask. |
+| Draft (`'id' in chat` is false) | 50ms | Fast promotion — `DraftPage.handleChatUpdate()` checks `updates.text !== ''` to trigger `promoteDraft()`. 50ms batches the 4 sync callbacks into a single flush at next macrotask. |
 | Saved chat (`'id' in chat` is true) | 500ms | Reduces DB writes — the editor manages its own state independently; the store/DB catch up in background. |
 
 **Flush lifecycle:**
@@ -177,13 +178,14 @@ Sync plugin fires callbacks (after its own 300ms debounce + idle scheduling)
     ├── onChatUpdate(text)             → pendingUpdatesRef = {text}
     ├── onCollapsibleBlocksChange(b)   → pendingUpdatesRef = {text, collapsible_blocks}
     ├── onMessagesChange(m)            → pendingUpdatesRef = {text, collapsible_blocks, messages}
+    ├── onImagesChange(i)              → pendingUpdatesRef = {text, collapsible_blocks, messages, images}
     │
     └── Each callback calls scheduleFlush()
             └── Single timer: only the last scheduleFlush() call's timer survives
                     │
                     └── flushUpdates()
                             └── onChatUpdateRef.current(pendingUpdatesRef.current)
-                                    → chatStore.updateCurrentChat({text, collapsible_blocks, messages})
+                                    → chatStore.updateCurrentChat({text, collapsible_blocks, messages, images})
                                     → 1 IPC call → 1 DB write
 ```
 
@@ -196,6 +198,7 @@ Sync plugin fires callbacks (after its own 300ms debounce + idle scheduling)
 | `handleEditorChange(newText)` | `{ ...pending, text: newText }` |
 | `handleCollapsibleBlocksChange(blocks)` | `{ ...pending, collapsible_blocks: blocks }` |
 | `handleMessagesChange(messages)` | `{ ...pending, messages }` |
+| `handleImagesChange(images)` | `{ ...pending, images }` |
 
 Each handler guards against null `chatRef.current` and calls `scheduleFlush()`. No equality checks — dedup is handled by the sync plugin internally.
 
@@ -209,25 +212,22 @@ Top bar. Contains:
 #### Footer (`app/src/components/chat/footer.tsx`)
 
 Bottom bar. Contains:
-- `TokenCounter` — displays token count / context limit using granular store selectors
+- `TokenCounter` — displays token count / context limit using store methods
 - `ModelSelectorDropdown` — model picker
-- Send/Stop button — calls `agentStore.sendMessage()` or shows stop during streaming
+- Send/Stop button — calls `agentStore.sendMessages()` or shows stop during streaming
 
 **TokenCounter component:**
 
-Uses three granular selectors from `chatStore` to minimize re-renders:
+Uses `chatStore` methods for token counting and context limits:
 
-| Selector | Returns | Re-renders on |
-|----------|---------|---------------|
-| `text` | `active?.text ?? ''` | Text content change |
-| `messages` | `active?.messages ?? EMPTY_MESSAGES` | Messages array change |
-| `maxContext` | `model?.contextLength ?? 128000` | Model change |
+```tsx
+const tokenCount = useChatStore((state) => state.getTokenCount());
+const maxContext = useChatStore((state) => state.getMaxContext());
+```
 
-`EMPTY_MESSAGES` is a module-level constant (`const EMPTY_MESSAGES: MessageMetadata[] = []`) providing a stable reference when no chat is active — prevents infinite re-renders from selector returning a new `[]` on each call.
+`getTokenCount()` internally calls `messagesToText()` + `countTokens()` — the O(1) approximation from `app/src/lib/token-counter.ts`.
 
-`exportChatToString(text, messages)` is wrapped in `useMemo([text, messages])` — recomputes only when text or messages change, not on every render.
-
-`useTokenCount(fullText)` wraps `countTokens()` in `useMemo([text])` — uses the O(1) approximation from `app/src/lib/token-counter.ts`.
+`formatTokenCount(count)` formats: `375` → `"375"`, `4600` → `"4.6k"`, `1500000` → `"1.5M"`.
 
 **Send flow from Footer:**
 
@@ -237,10 +237,10 @@ graph TD
     B -->|Yes| C["Return"]
     B -->|No| D{"currentDraft?"}
     D -->|Yes| E["promoteDraft()"]
-    D -->|No| F["getModel() + getText()"]
+    D -->|No| F["getMessages() + getModel()"]
     E --> F
-    F --> G{"model && text?"}
-    G -->|Yes| H["agentStore.sendMessage(text, model)"]
+    F --> G{"model && hasContent()?"}
+    G -->|Yes| H["agentStore.sendMessages(messages, model)"]
     G -->|No| I["Return"]
 ```
 
@@ -311,7 +311,7 @@ Two categories: **Radix wrappers** (thin styling layer over Radix primitives) an
 
 ### Editor ↔ DB Sync (with Chat component intermediary)
 
-The sync plugin's callbacks pass through the `Chat` component before reaching the store. The `Chat` component batches all three callback types into a single accumulated update with adaptive debounce.
+The sync plugin's callbacks pass through the `Chat` component before reaching the store. The `Chat` component batches all four callback types into a single accumulated update with adaptive debounce.
 
 ```mermaid
 sequenceDiagram
@@ -328,17 +328,18 @@ sequenceDiagram
     Sync->>Chat: onChatUpdate(text)
     Sync->>Chat: onCollapsibleBlocksChange(blocks)
     Sync->>Chat: onMessagesChange(messages)
+    Sync->>Chat: onImagesChange(images)
     Note over Chat: Accumulate in pendingUpdatesRef
     Note over Chat: Single timer: 50ms (draft) / 500ms (saved)
-    Chat->>CS: updateCurrentChat({text, collapsible_blocks, messages})
+    Chat->>CS: updateCurrentChat({text, collapsible_blocks, messages, images})
     CS->>CS: Optimistic local update
     CS->>IPC: database.updateChat(id, updates)
     IPC->>DB: Mutex-locked write
 ```
 
 **Pipeline details:**
-- **Sync plugin** (300ms debounce + idle scheduling + internal JSON dedup): extracts text, blocks, messages from Lexical tree. Only calls callbacks when data actually changed. See `docs/EDITOR.md` → SyncCollapsibleBlocksPlugin.
-- **Chat component** (batching): accumulates all three callback results into `pendingUpdatesRef`. Single flush timer — 50ms for drafts (fast promotion), 500ms for saved chats (reduced DB writes). Flush on unmount prevents data loss.
+- **Sync plugin** (300ms debounce + idle scheduling + internal JSON dedup): extracts text, blocks, messages, and images from Lexical tree. Only calls callbacks when data actually changed. See `docs/EDITOR.md` → SyncCollapsibleBlocksPlugin.
+- **Chat component** (batching): accumulates all four callback results into `pendingUpdatesRef`. Single flush timer — 50ms for drafts (fast promotion), 500ms for saved chats (reduced DB writes). Flush on unmount prevents data loss.
 - **Result:** 1 `updateCurrentChat()` call per debounce window instead of separate calls per data type.
 
 ### Draft Promotion
@@ -352,7 +353,7 @@ graph TD
     E --> F["chatStore.promoteDraft()"]
     
     C --> G{"Cmd+Enter or Send button?"}
-    G -->|Yes| H["promoteDraft() then sendMessage()"]
+    G -->|Yes| H["promoteDraft() then sendMessages()"]
     H --> F
 
     C --> I{"Title change?<br>(not 'New Chat')"}
@@ -365,40 +366,14 @@ graph TD
     M --> N["Normal update flow<br>(Chat → chatStore → DB)"]
 ```
 
-### Send Message (Cmd+Enter or Footer button)
+### Send Message
 
-```mermaid
-sequenceDiagram
-    participant Trigger as ShortcutsPlugin / Footer
-    participant CS as chatStore
-    participant AS as agentStore
-    participant IPC as IPC Layer
-    participant Agent as Agent Handler
-    participant SP as StreamingPlugin
+For the full end-to-end send-message flow (user action → agent → streaming → editor), see `docs/OVERVIEW.md` → Send Message.
 
-    Trigger->>CS: promoteDraft() (if draft)
-    CS->>IPC: database.createChat(draft)
-    IPC-->>CS: SavedChat
+The frontend components involved in triggering the flow:
 
-    Trigger->>CS: getText() + getModel()
-    CS-->>Trigger: prompt string + OpenRouterModel
-
-    Trigger->>AS: sendMessage(prompt, model)
-    AS->>IPC: agent.stream(messages, model)
-    IPC->>Agent: create Agent + stream()
-
-    loop Each chunk
-        Agent-->>IPC: yield JSON string
-        IPC-->>AS: agent:stream:chunk event
-        AS->>AS: append to assistantResponse
-        SP->>AS: reads assistantResponse
-        SP->>SP: appends to editor DOM
-    end
-
-    IPC-->>AS: agent:stream:end event
-    AS->>AS: isStreaming = false
-    SP->>SP: detects transition → finalizes editor
-```
+1. **ShortcutsPlugin** (`Cmd+Enter`): `chatStore.promoteDraft()` → `chatStore.getMessages()` + `chatStore.getModel()` → `agentStore.sendMessages(messages, model)`
+2. **Footer** (Send button): Same sequence — `promoteDraft()` → `getMessages()` + `getModel()` → `sendMessages(messages, model)`
 
 ## Store Consumption Patterns
 
@@ -414,18 +389,16 @@ const { currentChat, loadChat, updateCurrentChat } = useChatStore((state) => sta
 const isStreaming = useAgentStore((state) => state.isStreaming);
 ```
 
-**Granular derived selectors** (for components that need computed values without re-rendering on unrelated changes):
+**Method calls** (for derived values that are computed on demand):
 ```tsx
-const text = useChatStore((state) => {
-    const active = state.currentDraft || state.currentChat;
-    return active?.text ?? '';
-});
+const tokenCount = useChatStore((state) => state.getTokenCount());
+const maxContext = useChatStore((state) => state.getMaxContext());
 ```
 
 **Cross-store reads in one component** — `Footer` reads both `chatStore` and `agentStore`:
 ```tsx
-const { sendMessage, isStreaming } = useAgentStore((state) => state);
-const text = useChatStore((state) => { /* granular selector */ });
+const { sendMessages, isStreaming } = useAgentStore((state) => state);
+const hasContent = useChatStore((state) => state.hasContent());
 ```
 
 **No store-to-store direct dependencies** in components. A component reads from multiple stores independently. The one exception is `chatStore.fetchModels()` which calls `window.electronAPI.agent.getModels()` — a cross-domain IPC call. See `docs/STORES.md` → Cross-Store Dependencies.
@@ -456,21 +429,24 @@ The `WindowTitleBar` uses `h-[30px]` fixed height. The rest of the screen is `fl
 
 | Type | File | Key Fields | Consumers |
 |------|------|------------|-----------|
-| `BaseChat` | `TChat.ts` | `name, text, messages, collapsible_blocks, fileExclusions, worktree?, model?` | Editor, chat components, stores |
+| `BaseChat` | `TChat.ts` | `name, text, messages, collapsible_blocks, images, fileExclusions, worktree?, model?` | Editor, chat components, stores |
 | `DraftChat` | `TChat.ts` | Extends `BaseChat` (no `id`, no timestamps) | Draft page, chat store |
 | `SavedChat` | `TChat.ts` | Extends `BaseChat` + `id, createdAt, updatedAt` | Chat page, history, database |
+| `ChatImage` | `TChat.ts` | `id, start, extension, width, height` | Editor sync, database, message serializer |
 | `CreateChatInput` | `TChat.ts` | All `BaseChat` fields optional except `name`, `fileExclusions` | Chat store → database |
 | `UpdateChatInput` | `TChat.ts` | All fields optional | Chat store → database |
 | `MessageMetadata` | `TMessage.ts` | `id: {replica_id, value}, start: number, metadata: {role, status, timestamp}` | Editor sync, database |
 | `MessageRole` | `TMessage.ts` | `'user' \| 'assistant'` | Badge nodes, message handling |
 | `CollapsibleBlockSection` | `TCollapsibleBlock.ts` | `range: {start, end}, icon, label, metadata` | Editor sync, database |
-| `Settings` | `TSettings.ts` | `appearance, globalFileExclusions, openRouterApiKey` | Settings store, theme provider |
+| `Settings` | `TSettings.ts` | `appearance, globalFileExclusions, openRouterApiKey, maxImageSizeMB` | Settings store, theme provider, database |
 | `Prompt` | `TPrompt.ts` | `id, name, content, createdAt, updatedAt` | Prompt store, prompt components |
 | `FileTreeItem` | `TFileTree.ts` | `name, path, type, children?, displayPath?` | File picker, commands |
 | `CommandManifest` | `TCommand.ts` | `name, description, icon, executable, inputs` | Commands module |
 | `RegisteredCommand` | `TCommand.ts` | `type, name, description, icon, manifest?` | Commands registry |
 
 **`BaseChat` is the shared shape** consumed by components that work with both drafts and saved chats. Components receive `BaseChat | SavedChat | null` and check `'id' in chat` when they need to distinguish.
+
+**`ChatImage`** stores image metadata with a `start` offset into the flat text. The `id` is a UUID matching the filename in `database/images/`. The `extension` is an `ImageExtension` (`'png' | 'jpg' | 'webp' | 'gif'`). Width and height are original pixel dimensions stored at insertion time.
 
 ## Shared Utilities
 
@@ -482,12 +458,13 @@ The `WindowTitleBar` uses `h-[30px]` fixed height. The rest of the screen is `fl
 | `countTokens(text)` | `token-counter.ts` | O(1) approximation: `Math.ceil(text.length / 4)`. Returns 0 for empty strings. |
 | `countTokensExact(text)` | `token-counter.ts` | Exact count via `js-tiktoken` (`cl100k_base`, lazy-initialized). Falls back to `countTokens()` on error. |
 | `formatTokenCount(count)` | `token-counter.ts` | Formats: `375` → `"375"`, `4600` → `"4.6k"`, `1500000` → `"1.5M"`. Uses `Math.round` for clean output. |
-| `exportChatToString(text, messages)` | `chat-helpers.ts` | Merges flat text + message metadata → LLM transcript with `USER`/`ASSISTANT` headers |
 | `isToday(date)` | `date.ts` | Date comparison |
 | `isYesterday(date)` | `date.ts` | Date comparison |
 | `isThisWeek(date)` | `date.ts` | Date comparison (week starts Monday) |
 | `formatTime(timestamp)` | `date.ts` | `HH:MM` (24h) |
 | `formatDateTime(timestamp)` | `date.ts` | `DD/MM/YYYY HH:MM` |
+
+**Note:** `exportChatToString()` was previously in `app/src/lib/chat-helpers.ts`. This function has been replaced by `exportChatContent()` and `messagesToText()` in `app/src/ipc/handlers/messages/message-serializer.ts`. The old file no longer exists. Message construction is now owned by the IPC layer, consumed by `chatStore.getMessages()` and `chatStore.getTokenCount()`.
 
 ### `app/src/hooks/`
 
@@ -498,9 +475,9 @@ The `WindowTitleBar` uses `h-[30px]` fixed height. The rest of the screen is `fl
 ## Conventions
 
 - **`<Link>` for navigation.** All in-app navigation uses `<Link to="..." params={...}>` from `@tanstack/react-router`. Programmatic navigation via `useNavigate()` only for redirects (draft promotion).
-- **Batched editor updates via Chat component.** The `Chat` component accumulates all three sync plugin callbacks (text, blocks, messages) into `pendingUpdatesRef` and flushes with a single `updateCurrentChat()` call. Adaptive debounce: 50ms for drafts (fast promotion), 500ms for saved chats (reduced DB writes). Flush on unmount prevents data loss during navigation.
+- **Batched editor updates via Chat component.** The `Chat` component accumulates all four sync plugin callbacks (text, blocks, messages, images) into `pendingUpdatesRef` and flushes with a single `updateCurrentChat()` call. Adaptive debounce: 50ms for drafts (fast promotion), 500ms for saved chats (reduced DB writes). Flush on unmount prevents data loss during navigation.
 - **Debounced prompt auto-save.** `PromptEditor` auto-saves at 500ms. Uses `setTimeout` ref with cleanup.
-- **Granular store selectors.** Components that consume derived state use targeted selectors (e.g., `useChatStore((state) => state.currentDraft?.text ?? '')`) instead of subscribing to the entire store. Module-level constants (e.g., `EMPTY_MESSAGES`) provide stable references for null-case returns.
+- **Granular store selectors.** Components that consume derived state use targeted selectors (e.g., `useChatStore((state) => state.hasContent())`) instead of subscribing to the entire store. Method calls like `getTokenCount()` and `getMaxContext()` are computed on demand.
 - **Loading states via store.** Components read `isLoading` from stores. Display `Loader2` spinner (Lucide) or `LoadingSpinner` component.
 - **Errors via store.** Components read `error` from stores. Display inline. No global error boundary.
 - **Confirmation before delete.** All destructive actions (delete chat, delete prompt) go through `ConfirmationDialog`.
@@ -521,5 +498,6 @@ The `WindowTitleBar` uses `h-[30px]` fixed height. The rest of the screen is `fl
 - **`useTheme` hook in `sonner.tsx` imports from `next-themes`**, not from `app/src/providers/theme-provider.tsx`. The `Toaster` component uses `next-themes`' `useTheme` for its own `theme` prop. This works because `next-themes` defaults to `'system'` when no provider wraps it — the Sonner toaster theme may not always match the app's actual theme. See `docs/DESIGN.md` → Current State & Gotchas.
 - **`FileIgnoreDialog` is mounted per-page** — once in `Navbar` (per-chat exclusions) and once in `FileExclusionsSet` (global exclusions in settings). They're separate instances with separate state.
 - **Window drag region.** `WindowTitleBar` uses `WebkitAppRegion: 'drag'` as inline style (typed as `React.CSSProperties`). Interactive children override with `no-drag`. This is Electron-specific and won't work in a browser context.
-- **`chatStore.getText()` recomputes on every call.** Not memoized. Calls `exportChatToString()` which iterates and slices the full text. Called by `ShortcutsPlugin` (on Cmd+Enter). The `TokenCounter` in Footer no longer calls `getText()` — it uses its own granular selectors + `useMemo`. See `docs/STORES.md` → Current State & Gotchas.
+- **`chatStore.getMessages()` calls `exportChatContent()` on every invocation.** Not memoized. Creates a new `Message[]` array each time. Called by `getTokenCount()` (renders in footer) and by `ShortcutsPlugin` (on Cmd+Enter). The `Footer` component mitigates this by using granular selectors and `useMemo`.
 - **`countTokensExact` uses lazy-initialized tiktoken encoder.** The `js-tiktoken` `cl100k_base` encoder is instantiated on first call and cached in a module-level variable. If never called, the WASM bundle is never loaded. Currently no UI component uses `countTokensExact` — it exists for future use cases requiring precision.
+- **Message construction is owned by the IPC layer.** `exportChatContent()` and `messagesToText()` live in `app/src/ipc/handlers/messages/message-serializer.ts`, not in `app/src/lib/`. This is because message construction needs access to `ChatImage` and `MessageMetadata` types that are closely tied to the IPC/data layer. Components access these functions indirectly through `chatStore.getMessages()` and `chatStore.getTokenCount()`.

@@ -17,8 +17,8 @@ import { $createMessageBadgeNode, $isMessageBadgeNode } from '@/editor/nodes/mes
 export default function ShortcutsPlugin() {
     const [editor] = useLexicalComposerContext();
 
-    const { promoteDraft, currentDraft, getModel, getText } = useChatStore((state) => state);
-    const { sendMessage, isStreaming, cancelStream } = useAgentStore((state) => state);
+    const { promoteDraft, currentDraft, getModel, getMessages, hasContent } = useChatStore((state) => state);
+    const { sendMessages, isStreaming, cancelStream } = useAgentStore((state) => state);
 
     useEffect(() => {
         const removeEnter = editor.registerCommand(
@@ -77,10 +77,8 @@ export default function ShortcutsPlugin() {
                             await promoteDraft();
                         }
                         const model = getModel();
-                        const text = getText();
-
-                        if (model && text?.trim()) {
-                            sendMessage(text, model);
+                        if (model && hasContent()) {
+                            sendMessages(getMessages(), model);
                         }
                     })();
 
@@ -108,7 +106,7 @@ export default function ShortcutsPlugin() {
             removeEnter();
             removeEscape();
         };
-    }, [editor, isStreaming, currentDraft, promoteDraft, getModel, getText, sendMessage, cancelStream]);
+    }, [editor, isStreaming, currentDraft, promoteDraft, getModel, getMessages, hasContent, sendMessages, cancelStream]);
 
     return null;
 }

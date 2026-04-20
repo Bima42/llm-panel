@@ -3,9 +3,15 @@ import { useEffect, useRef } from 'react';
 import { useChatEditor } from '@/editor/providers/chat-editor-provider';
 import { $getRoot, LexicalNode, $isTextNode, $isParagraphNode, EditorState } from 'lexical';
 import { $isMessageBadgeNode } from '@/editor/nodes/message-badge-node';
+import { $isImageNode } from '@/editor/nodes/image-node';
 import { CollapsibleBlockSection } from '@/types/TCollapsibleBlock';
 import { MessageMetadata } from '@/types/TMessage';
-import { $isCollapsibleNode, CollapsibleNode, ChildSection } from '@/editor/nodes/collapsible/collapsible-node';
+import { ChatImage } from '@/types/TChat';
+import {
+    $isCollapsibleNode,
+    CollapsibleNode,
+    ChildSection
+} from '@/editor/nodes/collapsible/collapsible-node';
 
 const SYNC_DEBOUNCE_MS = 300;
 const IDLE_TIMEOUT_MS = 2000;
@@ -77,7 +83,7 @@ function processNodeRecursive(
         let text = '';
         let offset = runningOffset;
         const sections: CollapsibleBlockSection[] = [];
-        node.getChildren().forEach(child => {
+        node.getChildren().forEach((child) => {
             const result = processNodeRecursive(child, offset);
             text += result.text;
             offset = result.offset;
@@ -95,17 +101,17 @@ function processNodeRecursive(
     return { text, offset: runningOffset + text.length, sections: [] };
 }
 
-function extractFromEditorState(
-    currentMessages: MessageMetadata[]
-): {
+function extractFromEditorState(currentMessages: MessageMetadata[]): {
     newText: string;
     newSections: CollapsibleBlockSection[];
     updatedMessages: MessageMetadata[];
+    newImages: ChatImage[];
 } {
     let runningOffset = 0;
     let newText = '';
     const newSections: CollapsibleBlockSection[] = [];
     const updatedMessages: MessageMetadata[] = [];
+    const newImages: ChatImage[] = [];
 
     const messageMap = new Map(
         currentMessages.map((m) => [`${m.id.replica_id}-${m.id.value}`, m])
@@ -135,6 +141,17 @@ function extractFromEditorState(
                     }
                 });
             }
+            continue;
+        }
+
+        if ($isImageNode(node)) {
+            newImages.push({
+                id: node.__imageId,
+                start: runningOffset,
+                extension: node.__extension,
+                width: node.__width,
+                height: node.__height
+            });
             continue;
         }
 
@@ -168,8 +185,9 @@ function extractFromEditorState(
     });
 
     updatedMessages.sort((a, b) => a.start - b.start);
+    newImages.sort((a, b) => a.start - b.start);
 
-    return { newText, newSections, updatedMessages };
+    return { newText, newSections, updatedMessages, newImages };
 }
 
 export default function SyncCollapsibleBlocksPlugin() {
@@ -178,22 +196,36 @@ export default function SyncCollapsibleBlocksPlugin() {
         onCollapsibleBlocksChange,
         onChatUpdate,
         onMessagesChange,
-        messages,
+        onImagesChange,
+        messages
     } = useChatEditor();
 
     const onChatUpdateRef = useRef(onChatUpdate);
     const onCollapsibleBlocksChangeRef = useRef(onCollapsibleBlocksChange);
     const onMessagesChangeRef = useRef(onMessagesChange);
+    const onImagesChangeRef = useRef(onImagesChange);
     const messagesRef = useRef(messages);
 
-    useEffect(() => { onChatUpdateRef.current = onChatUpdate; }, [onChatUpdate]);
-    useEffect(() => { onCollapsibleBlocksChangeRef.current = onCollapsibleBlocksChange; }, [onCollapsibleBlocksChange]);
-    useEffect(() => { onMessagesChangeRef.current = onMessagesChange; }, [onMessagesChange]);
-    useEffect(() => { messagesRef.current = messages; }, [messages]);
+    useEffect(() => {
+        onChatUpdateRef.current = onChatUpdate;
+    }, [onChatUpdate]);
+    useEffect(() => {
+        onCollapsibleBlocksChangeRef.current = onCollapsibleBlocksChange;
+    }, [onCollapsibleBlocksChange]);
+    useEffect(() => {
+        onMessagesChangeRef.current = onMessagesChange;
+    }, [onMessagesChange]);
+    useEffect(() => {
+        onImagesChangeRef.current = onImagesChange;
+    }, [onImagesChange]);
+    useEffect(() => {
+        messagesRef.current = messages;
+    }, [messages]);
 
     const lastSyncedText = useRef<string | null>(null);
     const lastSyncedBlocksJson = useRef<string>('[]');
     const lastSyncedMessagesJson = useRef<string>('[]');
+    const lastSyncedImagesJson = useRef<string>('[]');
 
     useEffect(() => {
         let syncTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -231,7 +263,7 @@ export default function SyncCollapsibleBlocksPlugin() {
                 scheduleExtraction(() => {
                     idleHandle = null;
                     stateToRead.read(() => {
-                        const { newText, newSections, updatedMessages } =
+                        const { newText, newSections, updatedMessages, newImages } =
                             extractFromEditorState(messagesRef.current);
 
                         if (newText !== lastSyncedText.current) {
@@ -249,6 +281,12 @@ export default function SyncCollapsibleBlocksPlugin() {
                         if (messagesJson !== lastSyncedMessagesJson.current) {
                             lastSyncedMessagesJson.current = messagesJson;
                             onMessagesChangeRef.current(updatedMessages);
+                        }
+
+                        const imagesJson = JSON.stringify(newImages);
+                        if (imagesJson !== lastSyncedImagesJson.current) {
+                            lastSyncedImagesJson.current = imagesJson;
+                            onImagesChangeRef.current(newImages);
                         }
                     });
                 });

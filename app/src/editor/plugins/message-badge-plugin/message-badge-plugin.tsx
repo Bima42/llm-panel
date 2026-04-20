@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
-    $createParagraphNode,
     $getSelection,
     $isRangeSelection,
     $isParagraphNode,
@@ -9,17 +8,13 @@ import {
     KEY_BACKSPACE_COMMAND
 } from 'lexical';
 import { $isMessageBadgeNode, MessageBadgeNode } from '@/editor/nodes/message-badge-node';
+import { $wrapNodeParagraph } from '@/editor/utils/wrap-node-paragraph';
 
 export default function MessageBadgePlugin() {
     const [editor] = useLexicalComposerContext();
 
     useEffect(() => {
-        const removeTransform = editor.registerNodeTransform(MessageBadgeNode, (node) => {
-            const next = node.getNextSibling();
-            if (!$isParagraphNode(next)) {
-                node.insertAfter($createParagraphNode());
-            }
-        });
+        const removeTransform = editor.registerNodeTransform(MessageBadgeNode, $wrapNodeParagraph);
 
         const removeBackspace = editor.registerCommand(
             KEY_BACKSPACE_COMMAND,

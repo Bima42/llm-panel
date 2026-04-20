@@ -1,8 +1,8 @@
 # Agent Module
 
-**Path:** `app/src/agent/` (core logic) + `app/src/ipc/handlers/agent.ts` (IPC boundary) + `app/src/stores/agent-store.ts` (frontend state)
+**Path:** `app/src/agent/` (core logic) + `app/src/ipc/handlers/agent.ts` (IPC boundary) + `app/src/ipc/handlers/messages/` (message resolution) + `app/src/stores/agent-store.ts` (frontend state)
 
-LLM streaming engine. Takes a list of messages and a model, streams a completion from OpenRouter via the OpenAI SDK, and delivers chunks to the frontend as JSON-serialized events. Includes a tool execution framework (currently unused — no tools registered).
+LLM streaming engine. Takes a list of structured messages and a model, streams a completion from OpenRouter via the OpenAI SDK, and delivers chunks to the frontend as JSON-serialized events. Includes a tool execution framework (currently unused — no tools registered).
 
 ## Boundaries
 
@@ -13,26 +13,34 @@ LLM streaming engine. Takes a list of messages and a model, streams a completion
 - Model configuration and cost calculation (`ModelConfig`)
 - Agent store (frontend streaming state: `isStreaming`, `assistantResponse`, chunk accumulation)
 - API key validation and model listing (OpenRouter SDK)
+- Message resolution (converting image references to base64 data URLs for LLM consumption)
 
 **Does NOT own:**
 - Model selection UI or persistence — owned by `app/src/stores/chat-store.ts` (`models[]`, `getModel()`, `setLLMModel()`)
 - Editor integration of streamed content — owned by `StreamingPlugin` in `app/src/editor/plugins/streaming-plugin/`
 - System prompt management — currently hardcoded in `app/src/ipc/handlers/agent.ts` as `"You are a helpful assistant."`
-- Message construction from editor text — owned by `app/src/stores/chat-store.ts` (`getText()`) and `app/src/lib/chat-helpers.ts` (`exportChatToString()`)
+- Message construction from editor state — owned by `chatStore.getMessages()` which delegates to `app/src/ipc/handlers/messages/message-serializer.ts`
+- Image file I/O — owned by `app/src/ipc/handlers/images.ts`
 
 ## Architecture Overview
+
+For the full end-to-end send-message flow (user action → agent → streaming → editor), see `docs/OVERVIEW.md` → Send Message.
 
 ```
 Frontend (Renderer)                       Backend (Main Process)
 ─────────────────────                     ──────────────────────
 
-chatStore.getModel()                      
+chatStore.getMessages()                    
        │                                  
        ▼                                  
-agentStore.sendMessage(prompt, model)     
+agentStore.sendMessages(messages, model)   
        │                                  
        │ IPC: agent:stream                
        │──────────────────────────────────→ ipc/handlers/agent.ts → stream()
+       │                                        │
+       │                                        ├── resolveMessages(messages)
+       │                                        │     └── reads image files from disk
+       │                                        │     └── converts ContentPart images to base64 data URLs
        │                                        │
        │                                        ├── createModelConfig(model)
        │                                        │     └── reads API key from settings DB
@@ -72,16 +80,19 @@ app/src/agent/
 │   └── base-tool.ts      → BaseTool: LangChain wrapper, schema gen, invoke
 ├── types/
 │   ├── TEvent.ts         → AgentEvent union: Answer, Tool, Usage, Error
-│   ├── TMessage.ts       → Message types: System, Human, AI, Tool
+│   ├── TMessage.ts       → Message types: System, Human, AI, Tool, ContentPart
 │   ├── TModel.ts         → ModelConfig class with cost calculation
 │   └── TTools.ts         → ToolCall class: parse args, serialize result, toMessage()
 └── agent-ipc.ts          → DEAD CODE (legacy pre-refactor, not imported anywhere)
 
 app/src/ipc/handlers/
-└── agent.ts              → Backend IPC handlers: stream, cancel, validateApiKey, getModels
+├── agent.ts              → Backend IPC handlers: stream, cancel, validateApiKey, getModels
+└── messages/
+    ├── message-resolver.ts  → Resolves image ContentParts to base64 data URLs
+    └── message-serializer.ts → Converts editor state to Message[] (consumed by chatStore)
 
 app/src/stores/
-└── agent-store.ts        → Frontend Zustand store: streaming state, sendMessage, cancelStream
+└── agent-store.ts        → Frontend Zustand store: streaming state, sendMessages, cancelStream
 ```
 
 ## Event Protocol
@@ -110,29 +121,55 @@ interface BaseEvent {
 - Only acts on `type === 'answer'`: appends `event.content` to `assistantResponse`
 - All other event types (`tool`, `usage`, `error`) are stored in `rawChunks` but **not processed** — tool events and usage tracking are not wired to any UI currently
 
+## Message Types
+
+The agent accepts structured `Message[]` arrays, not plain text strings. Messages can contain mixed content (text and images).
+
+```ts
+// app/src/agent/types/TMessage.ts
+
+type ContentPart =
+    | { type: 'text'; text: string }
+    | { type: 'image'; imageId: string; extension: string }
+
+interface Message {
+    role: string;
+    content?: string | null | Record<string, any>[] | ContentPart[];
+    tool_call_id?: string;
+    name?: string;
+    tool_calls?: Record<string, any>[];
+}
+```
+
+**Image resolution:** Before messages reach the LLM, `resolveMessages()` in `app/src/ipc/handlers/messages/message-resolver.ts` converts `ContentPart` entries with `type: 'image'` into `type: 'image_url'` entries with base64 data URLs. This ensures the LLM receives actual image data, not UUID references.
+
+**Message construction:** `chatStore.getMessages()` calls `exportChatContent()` from `app/src/ipc/handlers/messages/message-serializer.ts` to convert editor state (flat text + message metadata + images) into `Message[]`. Each message turn interleaves text and image parts based on offset positions.
+
 ## Streaming Lifecycle
 
 ### 1. Initiation
 
-**Entry:** `agentStore.sendMessage(prompt, model)` in `app/src/stores/agent-store.ts`
+**Entry:** `agentStore.sendMessages(messages, model)` in `app/src/stores/agent-store.ts`
 
 ```
-sendMessage(prompt, model)
+sendMessages(messages, model)
     │
     ├── Guard: if already streaming, return
+    ├── Guard: if !model, log error, return
+    ├── Guard: if !messages || messages.length === 0, log error, return
+    │
     ├── set { isStreaming: true, rawChunks: [], assistantResponse: '' }
-    ├── Create HumanMessage: { role: 'user', content: prompt }
-    ├── set messages = [userMessage]
+    ├── set messages = messages   ← full conversation, not accumulated
     │
     ├── Register IPC listeners:
     │   ├── onStreamChunk → _processStreamChunk
     │   ├── onStreamError → _processStreamError
-    │   └── onStreamEnd   → cleanup listeners + _endStream()
+    │   └── onStreamEnd   → cleanup all 3 listeners + _endStream()
     │
     └── IPC invoke: window.electronAPI.agent.stream(messages, model)
 ```
 
-**Note:** `sendMessage` always sends `[userMessage]` — a single-message array. Multi-turn history is NOT accumulated in the agent store. The `messages` state is overwritten each call, not appended to. The editor's full text (with prior turns) is provided as the `prompt` string by the caller.
+**Note:** `sendMessages` receives the full `Message[]` array constructed by `chatStore.getMessages()`. The agent store does NOT construct messages — it receives them ready to send. Multi-turn context comes from the editor text (the full conversation is in the `Message[]` array), not from the store's message history.
 
 ### 2. Backend Processing
 
@@ -144,13 +181,18 @@ stream(messages, model)
     ├── Abort any previous stream (currentAbortController)
     ├── Create new AbortController
     │
+    ├── resolveMessages(messages)
+    │   ├── For each message, if content is ContentPart[]
+    │   ├── Convert type: 'image' → type: 'image_url' with base64 data URL
+    │   └── Read image files from database/images/ via readImage()
+    │
     ├── createModelConfig(model)
     │   ├── Read settings from DB → get API key
     │   └── Build ModelConfig { model_id, prices, api_key, base_url }
     │
     ├── new Agent({ model: modelConfig, system_prompt: "You are a helpful assistant." })
     │
-    └── for await (chunk of agent.stream(messages, signal))
+    └── for await (chunk of agent.stream(resolvedMessages, signal))
             yield chunk   ←── forwarded to IPC server.ts which sends as events
 ```
 
@@ -200,7 +242,7 @@ After the stream completes, if tool calls were accumulated:
     └── llmModel.stream(conversationHistory) ← second pass with tool results
 ```
 
-**Tool loop depth:** Single. The agent streams once, optionally executes tools, then streams a second time with results. No recursive tool loops.
+**Tool loop depth:** Single. The agent streams once, optionally executes tools, then streams a second time with results. No recursive tool calling.
 
 ### 4. Cancellation
 
@@ -213,14 +255,14 @@ The `AbortSignal` propagates to:
 2. `LLMModel.stream()` — passes `signal` to `client.chat.completions.create()` (OpenAI SDK AbortSignal support) and checks on each chunk
 3. On `AbortError`: LLM catches it, logs "Stream cancelled by user", returns (no error event yielded)
 
-**Frontend side:** `cancelStream()` also immediately sets `isStreaming: false` (doesn't wait for the IPC end event).
+**Frontend side:** `cancelStream()` also immediately sets `isStreaming = false` (doesn't wait for the backend end event).
 
 ### 5. End
 
 When the generator exhausts (or errors):
 1. `server.ts` sends `agent:stream:end` event
 2. Frontend `onStreamEnd` listener fires → cleans up all three listeners → calls `_endStream()`
-3. `_endStream()` sets `isStreaming: false`
+3. `_endStream()` sets `isStreaming = false`
 4. `StreamingPlugin` (editor module) detects `isStreaming` transition `true→false` → finalizes editor content
 
 ## Core Classes
@@ -332,13 +374,54 @@ Two execution paths per tool:
 
 Error handling: tool not found → `ToolEvent(status: 'error')` + `ErrorEvent`. Exception during invoke → same pattern.
 
+## Message Resolution
+
+### resolveMessages (`app/src/ipc/handlers/messages/message-resolver.ts`)
+
+Called in `server.ts` before passing messages to the agent. Converts image references to base64 data URLs.
+
+```ts
+async function resolveMessages(messages: Message[]): Promise<Message[]>
+```
+
+For each message:
+- If `content` is not a `ContentPart[]`, pass through unchanged
+- If `content` is a `ContentPart[]`, process each part:
+  - `type: 'text'` → pass through
+  - `type: 'image'` → read image file from disk via `readImage()`, convert to base64 data URL, return `{ type: 'image_url', image_url: { url } }`
+
+**Dependency:** `readImage` from `app/src/ipc/handlers/images.ts` for disk reads. `extensionToMime` from `app/src/editor/utils/image-utils.ts` for MIME type resolution.
+
+### exportChatContent (`app/src/ipc/handlers/messages/message-serializer.ts`)
+
+Called by `chatStore.getMessages()` to construct the `Message[]` array from editor state.
+
+```ts
+function exportChatContent(
+    text: string,
+    messages: MessageMetadata[],
+    images: ChatImage[] = []
+): Message[]
+```
+
+For each message turn (sorted by `start` position):
+1. Extract the text slice for this turn: `text.slice(turnStart, turnEnd)`
+2. Find images whose `start` falls within this turn's range
+3. Interleave text and image parts:
+   - Text before each image → `{ type: 'text', text }`
+   - Each image → `{ type: 'image', imageId, extension }`
+   - Remaining text after last image → `{ type: 'text', text }`
+4. If no images in this turn, fall back to a single text part or plain string
+
+**Utility:** `messagesToText(messages: Message[]): string` — flattens `Message[]` into plain text by joining all `type: 'text'` parts. Used by `chatStore.getTokenCount()` for token counting.
+
 ## IPC Boundary
 
 ### Backend Handlers (`app/src/ipc/handlers/agent.ts`)
 
 | Export | Signature | Purpose |
 |--------|-----------|---------|
-| `stream` | `(messages, model) → AsyncGenerator<string>` | Start streaming. Creates Agent per-call. |
+| `stream` | `(messages, model) → AsyncGenerator<string>` | Start streaming. Creates Agent per-call. Resolves images before streaming. |
 | `cancel` | `() → void` | Aborts current AbortController |
 | `validateApiKey` | `(apiKey) → { success, error? }` | Tests key via `OpenRouter.credits.getCredits()` |
 | `getModels` | `() → OpenRouterModel[]` | Lists all models via `OpenRouter.models.list()` |
@@ -361,7 +444,7 @@ Error handling: tool not found → `ToolEvent(status: 'error')` + `ErrorEvent`. 
 
 ## Frontend Store (`app/src/stores/agent-store.ts`)
 
-Zustand vanilla store. Consumed by editor plugins via `useAgentStore()` from `app/src/providers/store-provider.ts`.
+Zustand vanilla store. Consumed by editor plugins via `useAgentStore()` from `app/src/providers/store-provider.tsx`.
 
 | State | Type | Purpose |
 |-------|------|---------|
@@ -373,7 +456,7 @@ Zustand vanilla store. Consumed by editor plugins via `useAgentStore()` from `ap
 
 | Action | Purpose |
 |--------|---------|
-| `sendMessage(prompt, model)` | Start new stream. Registers IPC listeners, invokes stream. |
+| `sendMessages(messages, model)` | Start new stream. Registers IPC listeners, invokes stream. |
 | `cancelStream()` | IPC cancel + immediate `isStreaming = false` |
 | `_processStreamChunk(chunk)` | Parse JSON, accumulate answer content |
 | `_processStreamError(error)` | Log only (no UI error state) |
@@ -403,7 +486,10 @@ User sends message:
     │           activeChat = currentDraft || currentChat
     │           default model: 'anthropic/claude-3.5-sonnet'
     │
-    └── agentStore.sendMessage(prompt, resolvedModel)
+    ├── chatStore.getMessages()
+    │       └── exportChatContent(text, messages, images) → Message[]
+    │
+    └── agentStore.sendMessages(messages, model)
 ```
 
 **Model persistence:** Each chat stores `model?: string` (the model ID). `chatStore.setLLMModel(modelId)` updates the active chat/draft. `chatStore.getModel()` resolves the ID to the full `OpenRouterModel` object from the cached list.
@@ -419,11 +505,11 @@ agentStore.streamingMessageId → set by plugin, read by MessageBadgeNode
 ```
 
 The `ShortcutsPlugin` (`app/src/editor/plugins/shortcuts-plugin/shortcuts-plugin.tsx`) triggers the flow:
-1. `Cmd+Enter` → reads `chatStore.getText()` + `chatStore.getModel()`
-2. Calls `agentStore.sendMessage(text, model)`
+1. `Cmd+Enter` → reads `chatStore.getMessages()` + `chatStore.getModel()`
+2. Calls `agentStore.sendMessages(messages, model)`
 3. `StreamingPlugin` reacts to `isStreaming` transition and handles editor insertion
 
-See `docs/EDITOR.md` → Streaming Flow / StreamingPlugin for the editor-side lifecycle.
+See `docs/EDITOR.md` → Streaming Flow for the editor-side lifecycle.
 
 ## Conventions
 
@@ -433,6 +519,8 @@ See `docs/EDITOR.md` → Streaming Flow / StreamingPlugin for the editor-side li
 - **System prompt is hardcoded.** `"You are a helpful assistant."` in `app/src/ipc/handlers/agent.ts → stream()`. Not configurable per-chat despite prompts infrastructure existing elsewhere.
 - **Tool loop is single-depth.** Agent streams → optionally executes tools → streams once more with results. No recursive tool calling.
 - **Price conversion at IPC boundary.** OpenRouter returns per-token pricing strings. `createModelConfig()` in `app/src/ipc/handlers/agent.ts` converts to per-million-token floats via `parseFloat(price) * 1_000_000`.
+- **Image resolution happens before streaming.** `resolveMessages()` in `server.ts` converts `ContentPart` image references to base64 data URLs before passing messages to the agent. The LLM never sees UUID references — only actual image data.
+- **Message construction happens in chatStore.** `chatStore.getMessages()` calls `exportChatContent()` which interleaves text and image parts per message turn. The agent store receives the fully constructed `Message[]` array.
 
 ## Current State & Gotchas
 
@@ -440,7 +528,9 @@ See `docs/EDITOR.md` → Streaming Flow / StreamingPlugin for the editor-side li
 - **No tools are registered.** The entire tool framework (`ToolsEngine`, `BaseTool`, tool call loop in `Agent`) exists but `Agent` is always constructed with `tools = []`. Tool events will never be emitted in current state.
 - **`rawChunks` are stored but unused.** The agent store accumulates all JSON chunks in `rawChunks[]` but nothing reads them. No usage/cost display, no tool status UI.
 - **Error events are logged, not surfaced.** `_processStreamError` only calls `console.error`. No error state in the store, no toast, no UI feedback for stream errors. The `agent:stream:error` IPC event from `server.ts` is only sent on unhandled exceptions (the generator itself yields `ErrorEvent` as regular chunks, which are parsed but not acted upon).
-- **`sendMessage` overwrites messages, doesn't accumulate.** `messages` state is set to `[userMessage]` on each call. Multi-turn context comes from the editor text (the full conversation is in `prompt`), not from the store's message history.
-- **Cancel race condition.** `cancelStream()` sets `isStreaming = false` immediately. The backend end event arrives later and calls `_endStream()` which sets `isStreaming = false` again. Harmless but redundant. If `sendMessage` is called between cancel and the backend end event, the end listener from the previous stream could fire and clear the new stream's state — though the listener cleanup in `onStreamEnd` mitigates this.
+- **`sendMessages` overwrites `messages` array.** `set({ messages })` on every call. The full conversation context comes from `chatStore.getMessages()`, not accumulated in the agent store. The `messages` state is effectively unused after the IPC call — nothing reads it.
+- **Cancel race condition.** `cancelStream()` sets `isStreaming = false` immediately. The backend end event arrives later and calls `_endStream()` which sets `isStreaming = false` again. Harmless but redundant. If `sendMessages` is called between cancel and the backend end event, the end listener from the previous stream could fire and clear the new stream's state — though the listener cleanup in `onStreamEnd` mitigates this.
 - **`fetchModels` is in the agent IPC namespace** (`window.electronAPI.agent.getModels()`) but the result is stored in `chatStore.models`. This cross-store dependency is wired through the root route (`__root.tsx` calls `chatStore.fetchModels()` which calls the agent IPC channel).
 - **No retry logic.** A failed stream is terminal. No automatic retry on network errors or rate limits.
+- **`resolveMessages` reads images from disk synchronously within the IPC handler.** For chats with many images, this could be slow. Currently acceptable because image counts per message are typically low.
+- **`message-serializer.ts` has a cross-module import.** It imports `ImageExtension` and `extensionToMime` from `app/src/editor/utils/image-utils.ts`, creating a dependency from the IPC layer to the editor module. See `docs/IPC.md` → Gotchas for details.

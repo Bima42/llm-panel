@@ -1,35 +1,10 @@
-import { useMemo } from 'react';
 import { SimpleButton } from '@/components/ui/simple-button';
 import { ArrowUp, ChevronDown, Square } from 'lucide-react';
 import { ModelSelectorDropdown } from './model-selector-dropdown';
 import { useChatStore, useAgentStore } from '@/providers/store-provider';
-import { useTokenCount } from '@/hooks/use-token-count';
 import { formatTokenCount } from '@/lib/token-counter';
-import { exportChatToString } from '@/lib/chat-helpers';
-import { MessageMetadata } from '@/types/TMessage';
 
-const EMPTY_MESSAGES: MessageMetadata[] = [];
-
-const TokenCounter = () => {
-    const text = useChatStore((state) => {
-        const active = state.currentDraft || state.currentChat;
-        return active?.text ?? '';
-    });
-
-    const messages = useChatStore((state) => {
-        const active = state.currentDraft || state.currentChat;
-        return active?.messages ?? EMPTY_MESSAGES;
-    });
-
-    const maxContext = useChatStore((state) => {
-        const active = state.currentDraft || state.currentChat;
-        if (!active) return 128000;
-        const model = state.models.find((m) => m.id === active.model);
-        return model?.contextLength ?? 128000;
-    });
-
-    const fullText = useMemo(() => exportChatToString(text, messages), [text, messages]);
-    const tokenCount = useTokenCount(fullText);
+const TokenCounter = ({ tokenCount, maxContext }: { tokenCount: number; maxContext: number }) => {
     const isNearLimit = tokenCount > maxContext * 0.9;
 
     return (
@@ -40,11 +15,11 @@ const TokenCounter = () => {
 };
 
 export const Footer = () => {
-    const { currentChat, currentDraft, promoteDraft, getModel, getText } = useChatStore((state) => state);
-    const { sendMessage, isStreaming } = useAgentStore((state) => state);
+    const { currentDraft, promoteDraft, getModel, getMessages, hasContent, getTokenCount, getMaxContext } = useChatStore((state) => state);
+    const { sendMessages, isStreaming } = useAgentStore((state) => state);
 
     const activeModel = getModel();
-    const hasText = !!(currentDraft?.text || currentChat?.text);
+    const canSend = hasContent();
 
     const handleSend = async () => {
         if (isStreaming) return;
@@ -53,17 +28,15 @@ export const Footer = () => {
             await promoteDraft();
         }
         const model = getModel();
-        const text = getText();
-
-        if (model && text) {
-            sendMessage(text, model);
+        if (model && hasContent()) {
+            sendMessages(getMessages(), model);
         }
     };
 
     return (
         <div className="w-full bg-background border-t border-border px-4 py-1.5">
             <div className="flex items-center justify-end gap-3">
-                <TokenCounter />
+                <TokenCounter tokenCount={getTokenCount()} maxContext={getMaxContext()} />
 
                 <ModelSelectorDropdown>
                     <SimpleButton
@@ -91,7 +64,7 @@ export const Footer = () => {
                             ? 'text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20'
                             : 'text-secondary-foreground hover:bg-secondary-hover'
                     }`}
-                    disabled={!hasText && !isStreaming}
+                    disabled={!canSend && !isStreaming}
                     onClick={handleSend}
                 />
             </div>

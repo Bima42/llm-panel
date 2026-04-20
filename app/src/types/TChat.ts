@@ -1,19 +1,27 @@
 import { MessageMetadata } from './TMessage';
 import { CollapsibleBlockSection } from './TCollapsibleBlock';
+import { ImageExtension } from '@/editor/utils/image-utils';
+
+export interface ChatImage {
+    id: string;
+    start: number;
+    extension: ImageExtension;
+    width: number;
+    height: number;
+}
 
 export interface BaseChat {
     name: string;
     text: string;
     messages: MessageMetadata[];
     collapsible_blocks: CollapsibleBlockSection[];
+    images: ChatImage[];
     fileExclusions: string[];
     worktree?: string;
     model?: string;
 }
 
-export interface DraftChat extends BaseChat {
-    // Draft chat has no id
-}
+export interface DraftChat extends BaseChat {}
 
 export interface SavedChat extends BaseChat {
     id: string;
@@ -28,6 +36,7 @@ export interface CreateChatInput {
     text?: string;
     messages?: MessageMetadata[];
     collapsible_blocks?: CollapsibleBlockSection[];
+    images?: ChatImage[];
     fileExclusions: string[];
     worktree?: string;
     model?: string;
@@ -38,6 +47,7 @@ export interface UpdateChatInput {
     text?: string;
     messages?: MessageMetadata[];
     collapsible_blocks?: CollapsibleBlockSection[];
+    images?: ChatImage[];
     fileExclusions?: string[];
     worktree?: string;
     model?: string;

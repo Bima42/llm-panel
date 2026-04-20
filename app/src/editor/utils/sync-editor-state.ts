@@ -7,41 +7,22 @@ import {
 } from 'lexical';
 import { $createMessageBadgeNode } from '@/editor/nodes/message-badge-node';
 import { $createCollapsibleNode, ChildSection } from '@/editor/nodes/collapsible/collapsible-node';
+import { $createImageNode } from '@/editor/nodes/image-node';
 import { CollapsibleBlockSection } from '@/types/TCollapsibleBlock';
 import { MessageMetadata, MessageRole } from '@/types/TMessage';
-import { BaseChat } from '@/types/TChat';
+import { BaseChat, ChatImage } from '@/types/TChat';
 
-// ── Section hierarchy ─────────────────────────────────────────────────────
-
-/**
- * A section enriched with its direct children, forming a tree.
- * Root sections have no parent; folder sections have file children.
- */
 interface SectionNode {
     section: CollapsibleBlockSection;
     children: SectionNode[];
 }
 
-/**
- * Converts a flat list of CollapsibleBlockSection into a hierarchy tree.
- *
- * Algorithm:
- * 1. Sort by start asc, then size desc (larger sections = parents come first
- *    when they share the same start offset).
- * 2. Walk the sorted list with a stack. For each section:
- *    - Pop the stack until the top contains the current section.
- *    - The remaining top is the direct parent (or the section is a root).
- *
- * This matches the sort order used by the sync plugin when saving to DB
- * (primary: start asc, secondary: size desc).
- */
 function buildSectionHierarchy(sections: CollapsibleBlockSection[]): SectionNode[] {
     if (sections.length === 0) return [];
 
     const sorted = [...sections].sort((a, b) => {
         if (a.range.start !== b.range.start) return a.range.start - b.range.start;
-        // Larger range first → parents before children at the same start offset
-        return (b.range.end - b.range.start) - (a.range.end - a.range.start);
+        return b.range.end - b.range.start - (a.range.end - a.range.start);
     });
 
     const roots: SectionNode[] = [];
@@ -50,7 +31,6 @@ function buildSectionHierarchy(sections: CollapsibleBlockSection[]): SectionNode
     for (const section of sorted) {
         const node: SectionNode = { section, children: [] };
 
-        // Pop stack entries that don't contain this section
         while (
             stack.length > 0 &&
             stack[stack.length - 1].section.range.end < section.range.end
@@ -70,17 +50,10 @@ function buildSectionHierarchy(sections: CollapsibleBlockSection[]): SectionNode
     return roots;
 }
 
-// ── Zone building ─────────────────────────────────────────────────────────
-
 type TextZone = { type: 'text'; start: number; end: number };
 type NodeZone = { type: 'node'; start: number; end: number; sectionNode: SectionNode };
 type Zone = TextZone | NodeZone;
 
-/**
- * Splits the document text into alternating text gaps and node zones.
- * Only ROOT-level sections are used here — nested children are handled
- * recursively by buildCollapsibleNodeFromSectionNode().
- */
 function buildContentZones(textLength: number, roots: SectionNode[]): Zone[] {
     const zones: Zone[] = [];
     let cursor = 0;
@@ -103,23 +76,20 @@ function buildContentZones(textLength: number, roots: SectionNode[]): Zone[] {
     return zones;
 }
 
-/**
- * Splits text zones at message boundary positions so messages can be
- * interleaved with content. Node zones are never split (they're atomic).
- */
-function splitZonesAtMessages(zones: Zone[], messages: MessageMetadata[]): Zone[] {
-    const cuts = new Set(messages.map(m => m.start));
+function splitZonesAtPositions(zones: Zone[], positions: number[]): Zone[] {
+    if (positions.length === 0) return zones;
+
+    const cuts = new Set(positions);
     const result: Zone[] = [];
 
     for (const zone of zones) {
-        // Node zones are atomic — never split
         if (zone.type !== 'text') {
             result.push(zone);
             continue;
         }
 
         const innerCuts = [...cuts]
-            .filter(pos => pos > zone.start && pos < zone.end)
+            .filter((pos) => pos > zone.start && pos < zone.end)
             .sort((a, b) => a - b);
 
         if (innerCuts.length === 0) {
@@ -138,42 +108,45 @@ function splitZonesAtMessages(zones: Zone[], messages: MessageMetadata[]): Zone[
     return result;
 }
 
-// ── Timeline ──────────────────────────────────────────────────────────────
-
 type DocItem =
     | { kind: 'message'; position: number; msg: MessageMetadata }
+    | { kind: 'image'; position: number; image: ChatImage }
     | { kind: 'zone'; position: number; zone: Zone };
 
-/**
- * Merges zones and messages into a single sorted timeline.
- * When two items share the same position, messages come first (they act
- * as headers placed before the content that follows them).
- */
-function mergeIntoTimeline(zones: Zone[], messages: MessageMetadata[]): DocItem[] {
+function priorityOf(item: DocItem): number {
+    switch (item.kind) {
+        case 'message':
+            return 0;
+        case 'image':
+            return 1;
+        case 'zone':
+            return 2;
+    }
+}
+
+function mergeIntoTimeline(
+    zones: Zone[],
+    messages: MessageMetadata[],
+    images: ChatImage[]
+): DocItem[] {
     const items: DocItem[] = [
-        ...messages.map(msg => ({ kind: 'message' as const, position: msg.start, msg })),
-        ...zones.map(zone => ({ kind: 'zone' as const, position: zone.start, zone })),
+        ...messages.map((msg) => ({ kind: 'message' as const, position: msg.start, msg })),
+        ...images.map((image) => ({ kind: 'image' as const, position: image.start, image })),
+        ...zones.map((zone) => ({ kind: 'zone' as const, position: zone.start, zone }))
     ];
 
     return items.sort((a, b) => {
         if (a.position !== b.position) return a.position - b.position;
-        return a.kind === 'message' ? -1 : 1;
+        return priorityOf(a) - priorityOf(b);
     });
 }
 
-// ── CollapsibleNode builder ───────────────────────────────────────────────
-
-/**
- * Builds an inline CollapsibleNode (DecoratorNode) from a SectionNode.
- * Extracts the fenced Markdown substring and recalculates relative offsets.
- */
 function buildCollapsibleNodeFromSectionNode(sectionNode: SectionNode, text: string) {
     const { section, children } = sectionNode;
     const content = text.substring(section.range.start, section.range.end);
 
-    // Build childSections with RELATIVE offsets (relative to this node's content)
     function buildChildSections(nodes: SectionNode[], parentAbsStart: number): ChildSection[] {
-        return nodes.map(child => ({
+        return nodes.map((child) => ({
             icon: child.section.icon,
             label: child.section.label,
             metadata: child.section.metadata,
@@ -194,21 +167,10 @@ function buildCollapsibleNodeFromSectionNode(sectionNode: SectionNode, text: str
     );
 }
 
-// ── Document reconstruction ───────────────────────────────────────────────
-
-/**
- * Rebuilds the full Lexical tree from the sorted timeline.
- *
- * Three kinds of items:
- * - Messages    → MessageBadgeNode, block-level, appended directly to root
- * - Node zones  → CollapsibleNode,  INLINE, appended to the current ParagraphNode
- * - Text zones  → ParagraphNodes,   one per line, accumulated until flush
- */
 function reconstructDocument(root: RootNode, text: string, items: DocItem[]) {
     let paragraph = $createParagraphNode();
     let hasContent = false;
 
-    // Flush the current paragraph to root if it has content
     const flush = () => {
         if (hasContent) {
             root.append(paragraph);
@@ -218,33 +180,40 @@ function reconstructDocument(root: RootNode, text: string, items: DocItem[]) {
     };
 
     for (const item of items) {
-        // ── Message badge ─────────────────────────────────────────────────
         if (item.kind === 'message') {
             flush();
             const id = `${item.msg.id.replica_id}-${item.msg.id.value}`;
+            root.append($createMessageBadgeNode(item.msg.metadata.role as MessageRole, id));
+            continue;
+        }
+
+        if (item.kind === 'image') {
+            flush();
             root.append(
-                $createMessageBadgeNode(item.msg.metadata.role as MessageRole, id)
+                $createImageNode(
+                    item.image.id,
+                    item.image.extension,
+                    item.image.width,
+                    item.image.height
+                )
             );
             continue;
         }
 
         const { zone } = item;
 
-        // ── Node zone → CollapsibleNode (inline, goes into current paragraph)
         if (zone.type === 'node') {
             paragraph.append(buildCollapsibleNodeFromSectionNode(zone.sectionNode, text));
             hasContent = true;
             continue;
         }
 
-        // ── Text zone → ParagraphNodes, one per line ──────────────────────
         const lines = text.substring(zone.start, zone.end).split('\n');
         for (let i = 0; i < lines.length; i++) {
             if (lines[i].length > 0) {
                 paragraph.append($createTextNode(lines[i]));
                 hasContent = true;
             }
-            // Create a new paragraph for each line break, even empty lines
             if (i < lines.length - 1) {
                 root.append(paragraph);
                 paragraph = $createParagraphNode();
@@ -255,18 +224,17 @@ function reconstructDocument(root: RootNode, text: string, items: DocItem[]) {
 
     flush();
 
-    // Always ensure there's a trailing writable paragraph after the last block.
     const last = root.getLastChild();
+    const lastType = last?.getType();
     const needsTrailing =
         root.getChildrenSize() === 0 ||
-        last?.getType() === 'message-badge';
+        lastType === 'message-badge' ||
+        lastType === 'image';
 
     if (needsTrailing) {
         root.append($createParagraphNode());
     }
 }
-
-// ── Entry point ───────────────────────────────────────────────────────────
 
 export function syncEditorFromDB(editor: LexicalEditor, chat: BaseChat) {
     editor.update(() => {
@@ -277,20 +245,19 @@ export function syncEditorFromDB(editor: LexicalEditor, chat: BaseChat) {
             (a, b) => a.range.start - b.range.start
         );
         const messages = [...(chat.messages || [])].sort((a, b) => a.start - b.start);
+        const images = [...(chat.images || [])].sort((a, b) => a.start - b.start);
 
-        // 1. Resolve flat sections into a parent/child hierarchy
         const roots = buildSectionHierarchy(sections);
-
-        // 2. Build content zones from root-level sections only
         const zones = buildContentZones(chat.text.length, roots);
 
-        // 3. Split text zones at message boundary positions
-        const splitZones = splitZonesAtMessages(zones, messages);
+        const cutPositions = [
+            ...messages.map((m) => m.start),
+            ...images.map((img) => img.start)
+        ];
+        const splitZones = splitZonesAtPositions(zones, cutPositions);
 
-        // 4. Merge zones and messages into one sorted timeline
-        const timeline = mergeIntoTimeline(splitZones, messages);
+        const timeline = mergeIntoTimeline(splitZones, messages, images);
 
-        // 5. Reconstruct the Lexical tree
         reconstructDocument(root, chat.text, timeline);
     });
 }

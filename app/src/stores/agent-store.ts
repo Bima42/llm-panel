@@ -1,6 +1,6 @@
 import { createStore } from 'zustand/vanilla';
 import { AgentEvent } from '@/agent/types/TEvent';
-import { HumanMessage, Message } from '@/agent/types/TMessage';
+import { Message } from '@/agent/types/TMessage';
 import { Model as OpenRouterModel } from '@openrouter/sdk/models';
 
 export interface AgentStoreState {
@@ -10,8 +10,7 @@ export interface AgentStoreState {
     isStreaming: boolean;
     streamingMessageId: string | null;
 
-    // Actions
-    sendMessage: (prompt: string, model: OpenRouterModel) => void;
+    sendMessages: (messages: Message[], model: OpenRouterModel) => void;
     cancelStream: () => void;
     _processStreamChunk: (chunk: string) => void;
     _processStreamError: (error: string) => void;
@@ -51,19 +50,26 @@ export const agentStore = createStore<AgentStoreState>()((set, get) => ({
         set({ isStreaming: false });
     },
 
-    sendMessage: (prompt, model) => {
+    sendMessages: (messages, model) => {
         if (get().isStreaming) return;
 
         if (!model) {
-            console.error('Cannot send message: No model provided.');
+            console.error('Cannot send messages: No model provided.');
             set({ isStreaming: false });
             return;
         }
 
-        set({ isStreaming: true, rawChunks: [], assistantResponse: '' });
-        const userMessage: HumanMessage = { role: 'user', content: prompt };
-        const currentMessages = [userMessage];
-        set({ messages: currentMessages });
+        if (!messages || messages.length === 0) {
+            console.error('Cannot send messages: Empty conversation.');
+            return;
+        }
+
+        set({
+            isStreaming: true,
+            rawChunks: [],
+            assistantResponse: '',
+            messages
+        });
 
         const cleanupChunk = window.electronAPI.agent.onStreamChunk(get()._processStreamChunk);
         const cleanupError = window.electronAPI.agent.onStreamError(get()._processStreamError);
@@ -73,7 +79,7 @@ export const agentStore = createStore<AgentStoreState>()((set, get) => ({
             cleanupEnd();
             get()._endStream();
         });
-        window.electronAPI.agent.stream(currentMessages, model);
+        window.electronAPI.agent.stream(messages, model);
     },
 
     cancelStream: () => {

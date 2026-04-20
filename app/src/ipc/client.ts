@@ -3,7 +3,6 @@ import { ElectronAPI } from './types';
 
 export function exposeIPC(): void {
     const api: ElectronAPI = {
-        // --- SYSTEM ---
         system: {
             openDirectory: () => ipcRenderer.invoke('sys:openDirectory'),
             getInitialSystemTheme: () => ipcRenderer.invoke('sys:theme:get'),
@@ -19,20 +18,14 @@ export function exposeIPC(): void {
                 ipcRenderer.invoke('file:readTree', folderPath, fileExclusions)
         },
 
-        // --- DATABASE ---
         database: {
-            // Settings
             getSettings: () => ipcRenderer.invoke('db:getSettings'),
             updateSettings: (s) => ipcRenderer.invoke('db:updateSettings', s),
-
-            // Chats
             getAllChats: () => ipcRenderer.invoke('db:getAllChats'),
             getChatById: (id) => ipcRenderer.invoke('db:getChatById', id),
             createChat: (input) => ipcRenderer.invoke('db:createChat', input),
             updateChat: (id, up) => ipcRenderer.invoke('db:updateChat', id, up),
             deleteChat: (id) => ipcRenderer.invoke('db:deleteChat', id),
-
-            // Prompts
             getAllPrompts: () => ipcRenderer.invoke('db:getAllPrompts'),
             getPromptById: (id) => ipcRenderer.invoke('db:getPromptById', id),
             createPrompt: (input) => ipcRenderer.invoke('db:createPrompt', input),
@@ -40,15 +33,11 @@ export function exposeIPC(): void {
             deletePrompt: (id) => ipcRenderer.invoke('db:deletePrompt', id)
         },
 
-        // --- AGENT ---
         agent: {
-            // Methods
             stream: (msgs, model) => ipcRenderer.invoke('agent:stream', msgs, model),
             cancel: () => ipcRenderer.invoke('agent:cancel'),
             validateApiKey: (key) => ipcRenderer.invoke('agent:validateApiKey', key),
             getModels: () => ipcRenderer.invoke('agent:getModels'),
-
-            // Events
             onStreamChunk: (callback) => {
                 const handler = (_: any, chunk: string) => callback(chunk);
                 ipcRenderer.on('agent:stream:chunk', handler);
@@ -66,15 +55,22 @@ export function exposeIPC(): void {
             }
         },
 
-        // --- COMMANDS ---
         commands: {
             getRegistry: () => ipcRenderer.invoke('commands:getRegistry'),
             execute: (executable, args, cwd) => ipcRenderer.invoke('commands:execute', executable, args, cwd),
-            executeCustom: (commandName, executable, args) => 
+            executeCustom: (commandName, executable, args) =>
                 ipcRenderer.invoke('commands:executeCustom', commandName, executable, args)
+        },
+
+        images: {
+            save: (uuid, extension, buffer) =>
+                ipcRenderer.invoke('images:save', uuid, extension, buffer),
+            read: (uuid, extension) =>
+                ipcRenderer.invoke('images:read', uuid, extension),
+            delete: (entries) =>
+                ipcRenderer.invoke('images:delete', entries)
         }
     };
 
-    // Expose the API to the renderer process
     contextBridge.exposeInMainWorld('electronAPI', api);
 }

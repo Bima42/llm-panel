@@ -1,4 +1,4 @@
-import { BaseChat, Chat as TChat } from '@/types/TChat';
+import { BaseChat, Chat as TChat, ChatImage } from '@/types/TChat';
 import Editor from '@/editor';
 import { useCallback, useRef, useEffect } from 'react';
 import { CollapsibleBlockSection } from '@/types/TCollapsibleBlock';
@@ -16,8 +16,12 @@ export const Chat = ({ chat, onChatUpdate }: ChatProps) => {
     const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
     const onChatUpdateRef = useRef(onChatUpdate);
 
-    useEffect(() => { chatRef.current = chat; }, [chat]);
-    useEffect(() => { onChatUpdateRef.current = onChatUpdate; }, [onChatUpdate]);
+    useEffect(() => {
+        chatRef.current = chat;
+    }, [chat]);
+    useEffect(() => {
+        onChatUpdateRef.current = onChatUpdate;
+    }, [onChatUpdate]);
 
     const isSavedChat = chat && 'id' in chat;
     const DEBOUNCE_MS = isSavedChat ? 500 : 50;
@@ -43,23 +47,41 @@ export const Chat = ({ chat, onChatUpdate }: ChatProps) => {
         };
     }, [flushUpdates]);
 
-    const handleEditorChange = useCallback((newText: string) => {
-        if (!chatRef.current) return;
-        pendingUpdatesRef.current = { ...pendingUpdatesRef.current, text: newText };
-        scheduleFlush();
-    }, [scheduleFlush]);
+    const handleEditorChange = useCallback(
+        (newText: string) => {
+            if (!chatRef.current) return;
+            pendingUpdatesRef.current = { ...pendingUpdatesRef.current, text: newText };
+            scheduleFlush();
+        },
+        [scheduleFlush]
+    );
 
-    const handleCollapsibleBlocksChange = useCallback((blocks: CollapsibleBlockSection[]) => {
-        if (!chatRef.current) return;
-        pendingUpdatesRef.current = { ...pendingUpdatesRef.current, collapsible_blocks: blocks };
-        scheduleFlush();
-    }, [scheduleFlush]);
+    const handleCollapsibleBlocksChange = useCallback(
+        (blocks: CollapsibleBlockSection[]) => {
+            if (!chatRef.current) return;
+            pendingUpdatesRef.current = { ...pendingUpdatesRef.current, collapsible_blocks: blocks };
+            scheduleFlush();
+        },
+        [scheduleFlush]
+    );
 
-    const handleMessagesChange = useCallback((messages: MessageMetadata[]) => {
-        if (!chatRef.current) return;
-        pendingUpdatesRef.current = { ...pendingUpdatesRef.current, messages };
-        scheduleFlush();
-    }, [scheduleFlush]);
+    const handleMessagesChange = useCallback(
+        (messages: MessageMetadata[]) => {
+            if (!chatRef.current) return;
+            pendingUpdatesRef.current = { ...pendingUpdatesRef.current, messages };
+            scheduleFlush();
+        },
+        [scheduleFlush]
+    );
+
+    const handleImagesChange = useCallback(
+        (images: ChatImage[]) => {
+            if (!chatRef.current) return;
+            pendingUpdatesRef.current = { ...pendingUpdatesRef.current, images };
+            scheduleFlush();
+        },
+        [scheduleFlush]
+    );
 
     if (!chat) {
         return null;
@@ -75,6 +97,7 @@ export const Chat = ({ chat, onChatUpdate }: ChatProps) => {
                         onChange={handleEditorChange}
                         onCollapsibleBlocksChange={handleCollapsibleBlocksChange}
                         onMessagesChange={handleMessagesChange}
+                        onImagesChange={handleImagesChange}
                     />
                 </div>
             </ScrollArea>
