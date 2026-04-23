@@ -1,11 +1,14 @@
-/**
- * Represents an item in the file tree (file or folder).
- * Used by the File Picker modal.
- */
+export interface FileContent {
+    path: string;
+    name: string;
+    extension: string;
+    content: string;
+}
+
 export interface FileTreeItem {
     name: string;
     path: string;
     type: 'file' | 'folder';
     children?: FileTreeItem[];
-    displayPath?: string;  // Used for search/display (e.g., "src/components/Button.tsx")
+    displayPath?: string;
 }

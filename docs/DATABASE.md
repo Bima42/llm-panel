@@ -2,11 +2,11 @@
 
 **Path:** `app/src/ipc/handlers/database.ts` (logic) + `database/` (storage on disk)
 
-JSON file-based persistence layer. Each entity is a single JSON file on disk. No external database — the filesystem IS the database. Chats and prompts are individual files in dedicated folders. Settings is a single shared file. Images are stored as binary files in a dedicated folder.
+JSON file-based persistence layer. Each entity is a single JSON file on disk. No external database — the filesystem IS the database. Chats are individual files in a dedicated folder. Settings is a single shared file. Images are stored as binary files in a dedicated folder.
 
 ## Owns
 
-- All filesystem reads/writes for persisted data (chats, prompts, settings, images)
+- All filesystem reads/writes for persisted data (chats, settings, images)
 - Folder structure initialization at startup
 - Mutex-based write locking for concurrent chat updates
 - Default settings generation
@@ -22,17 +22,14 @@ database/
 │   ├── {uuid}.png
 │   ├── {uuid}.jpg
 │   └── ...
-├── chats/
-│   ├── {uuid}.json             → One file per saved chat
-│   └── ...
-└── prompts/
-    ├── {uuid}.json             → One file per saved prompt
+└── chats/
+    ├── {uuid}.json             → One file per saved chat
     └── ...
 ```
 
 **Location:** `path.join(__dirname, '../../../database')` from `app/src/ipc/handlers/database.ts`. Resolves to `llm-panel/database/` at project root — parallel to `app/` and `commands/`.
 
-**All four folders are created at startup** by `initialize()` via `fs.mkdir({ recursive: true })`. If `settings.json` doesn't exist, it's written with `DEFAULT_SETTINGS`.
+**All three folders are created at startup** by `initialize()` via `fs.mkdir({ recursive: true })`. If `settings.json` doesn't exist, it's written with `DEFAULT_SETTINGS`.
 
 ## The Coupling Invariant
 
@@ -73,16 +70,6 @@ Handled by `app/src/ipc/handlers/images.ts`. Image binary data lives in `databas
 | `readImage(uuid, extension)` | Read from disk. Returns `Buffer`. Throws on `ENOENT`. |
 | `deleteImages(entries)` | Delete each `{id}.{extension}` file. Silently skips `ENOENT` per file. |
 
-### Prompts
-
-| Function | Behavior |
-|----------|----------|
-| `getAllPrompts()` | Same skip-on-error pattern as chats. |
-| `getPromptById(id)` | Returns `null` on `ENOENT`. |
-| `createPrompt(input)` | Generate UUID, add timestamps, write. |
-| `updatePrompt(id, updates)` | Read existing → merge → overwrite. No mutex (unlike chats). |
-| `deletePrompt(id)` | Silent on `ENOENT`. |
-
 ## Mutex Pattern (Chat Updates)
 
 Chat updates use a per-ID mutex from `async-mutex` to prevent concurrent writes. This matters because the editor's sync plugin fires updates frequently.
@@ -92,22 +79,20 @@ Chat updates use a per-ID mutex from `async-mutex` to prevent concurrent writes.
 - Lock cleaned up from map when no longer held (`!lock.isLocked()` → `chatLocks.delete(id)`)
 - Temp file cleaned up in `finally` block
 
-**Prompts do NOT use mutexes.** Edited less frequently (single user action, no continuous sync).
-
 ## Conventions
 
-- **One entity = one JSON file.** No multi-entity files. No array-of-chats files. Each chat and prompt is `{uuid}.json`.
+- **One entity = one JSON file.** No multi-entity files. No array-of-chats files. Each chat is `{uuid}.json`.
 - **Full replacement on settings update.** `updateSettings(settings)` receives the complete object. Frontend merges partials before calling.
-- **Partial merge on chat/prompt update.** `updateChat` and `updatePrompt` spread `...existing, ...updates`. Only provided fields are overwritten.
+- **Partial merge on chat update.** `updateChat` spreads `...existing, ...updates`. Only provided fields are overwritten.
 - **`updatedAt` is set server-side** for chats (inside `updateChat`). Frontend also sets it optimistically for immediate UI feedback, but the server value is authoritative.
 - **File exclusions inheritance.** `createChat` reads `globalFileExclusions` from settings and applies them to new chats when `input.fileExclusions` is empty.
-- **`ENOENT` is not an error for reads.** `getChatById` and `getPromptById` return `null`. `deleteChat` and `deletePrompt` log a warning and return normally.
-- **`getAllChats`/`getAllPrompts` are fault-tolerant.** Individual parse failures are logged and skipped — a single corrupt file does not break the entire list.
+- **`ENOENT` is not an error for reads.** `getChatById` returns `null`. `deleteChat` logs a warning and returns normally.
+- **`getAllChats` is fault-tolerant.** Individual parse failures are logged and skipped — a single corrupt file does not break the entire list.
 
 ## Current State & Gotchas
 
 - **No schema validation on read.** JSON files are cast directly to TypeScript types. Corrupted or manually edited files with wrong shapes produce runtime errors downstream, not at the database layer.
-- **No migration system.** If `Settings`, `SavedChat`, or `Prompt` shapes change, existing files on disk are not migrated. Old files load with missing fields. The `DEFAULT_SETTINGS` fallback in `getSettings()` partially mitigates this for settings.
+- **No migration system.** If `Settings` or `SavedChat` shapes change, existing files on disk are not migrated. Old files load with missing fields. The `DEFAULT_SETTINGS` fallback in `getSettings()` partially mitigates this for settings.
 - **Settings read on every `createChat` and every `images.save`.** Both are filesystem reads per operation. Not a performance issue in practice.
 - **Mutex map grows unbounded.** `chatLocks` entries are deleted when a lock is released, but entries persist for the duration of rapid successive updates. No periodic cleanup.
 - **Temp file cleanup is best-effort.** The `finally` block in `updateChat` tries to delete the temp file but swallows errors. Orphaned `.tmp` files could accumulate on repeated crashes.

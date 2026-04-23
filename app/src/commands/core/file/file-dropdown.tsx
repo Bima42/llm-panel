@@ -1,203 +1,64 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-    $getNodeByKey,
-    $getSelection,
-    $isRangeSelection,
-    KEY_DOWN_COMMAND,
-    COMMAND_PRIORITY_HIGH,
-} from 'lexical';
+import { useCallback, useMemo } from 'react';
 import { File, Folder } from 'lucide-react';
 import { toast } from 'sonner';
 import { CommandDropdownProps } from '@/commands/types';
 import { FileTreeItem } from '@/types/TFileTree';
-import { $createCollapsibleNode, $isCollapsibleNode } from '@/editor/nodes/collapsible/collapsible-node';
-import { CommandItem } from '@/components/commands/command-item';
-import { CommandList } from '@/components/commands/command-list';
-import { highlightMatch } from '@/components/commands/highlight-match';
-import { flattenFileTree, prepareFileInsert, streamFolderContents, countFilesInSections } from './handler';
-import { filterFiles, getTopLevelItems } from './search';
+import { CommandList } from '@/commands/components/command-list';
+import { CommandItem } from '@/commands/components/command-item';
+import { highlightMatch } from '@/commands/components/highlight-match';
+import { useFileTree } from '@/commands/lib/use-file-tree';
+import { useDropdownNav } from '@/commands/lib/use-dropdown-nav';
+import { insertFileNode, insertFolderNode } from '@/commands/lib/insert-nodes';
+import { flattenFileTree, getTopLevelFiles, searchFiles } from '@/commands/lib/file-search';
 
 export function FileDropdown({ query, editor, worktree, fileExclusions, onSubmit }: CommandDropdownProps) {
-    const [tree, setTree] = useState<FileTreeItem[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [selectedIndex, setSelectedIndex] = useState(0);
+    const { tree, isLoading } = useFileTree(worktree, fileExclusions);
 
-    const selectedItemRef = useRef<HTMLDivElement | null>(null);
-
-    useEffect(() => {
-        if (!worktree || worktree === '/no/worktree/selected') {
-            setIsLoading(false);
-            return;
-        }
-
-        let cancelled = false;
-        setIsLoading(true);
-        setTree([]);
-
-        window.electronAPI.system.readFileTree(worktree, fileExclusions)
-            .then((loaded) => {
-                if (!cancelled) setTree(loaded);
-            })
-            .catch((err: unknown) => {
-                if (!cancelled) console.error('[FileDropdown] Failed to load file tree:', err);
-            })
-            .finally(() => {
-                if (!cancelled) setIsLoading(false);
-            });
-
-        return () => { cancelled = true; };
-    }, [worktree, fileExclusions]);
-
-    const topLevel = useMemo(() => getTopLevelItems(tree), [tree]);
-    const flatFiles = useMemo(() => flattenFileTree(tree), [tree]);
-
-    const filtered = useMemo(() => {
-        if (!query.trim()) return topLevel;
-        return filterFiles(flatFiles, query);
-    }, [topLevel, flatFiles, query]);
-
-    useEffect(() => {
-        setSelectedIndex(0);
-    }, [query]);
-
-    useEffect(() => {
-        selectedItemRef.current?.scrollIntoView({ block: 'nearest' });
-    }, [selectedIndex]);
+    const items = useMemo(() => {
+        if (!query.trim()) return getTopLevelFiles(tree);
+        return searchFiles(flattenFileTree(tree), query, { fields: ['name', 'path'] });
+    }, [tree, query]);
 
     const handleSelect = useCallback(async (item: FileTreeItem) => {
         if (!worktree) return;
-
-        const relativePath = item.path.replace(worktree, '').replace(/^\//, '');
-        const icon = item.type === 'folder' ? 'Folder' : 'File';
-        const label = item.type === 'folder' ? 'folder' : 'file';
-
-        const capturedKey = await new Promise<string | null>((resolve) => {
-            onSubmit(() => {
-                const sel = $getSelection();
-                if (!$isRangeSelection(sel)) {
-                    resolve(null);
-                    return;
-                }
-                const node = $createCollapsibleNode(icon, label, relativePath, '', true, [], 'loading');
-                sel.insertNodes([node]);
-                resolve(node.getKey());
-            });
-        });
-
-        if (!capturedKey) return;
-
         try {
-            if (item.type === 'file') {
-                const prepared = await prepareFileInsert(item, worktree);
-                editor.update(() => {
-                    const node = $getNodeByKey(capturedKey);
-                    if (!$isCollapsibleNode(node)) return;
-                    node.setContent(prepared.content);
-                    node.setMetadata(prepared.metadata);
-                    node.setStatus('ready');
-                });
-            } else {
-                editor.update(() => {
-                    const node = $getNodeByKey(capturedKey);
-                    if (!$isCollapsibleNode(node)) return;
-                    node.setStatus('streaming');
-                    node.setCollapsed(false);
-                }, { tag: 'streaming' });
-
-                for await (const entry of streamFolderContents(item, worktree)) {
-                    editor.update(() => {
-                        const node = $getNodeByKey(capturedKey);
-                        if (!$isCollapsibleNode(node)) return;
-                        node.appendStreamedEntry(
-                            entry.icon, entry.label, entry.metadata,
-                            entry.content, entry.children
-                        );
-                    }, { tag: 'streaming' });
-                }
-
-                editor.update(() => {
-                    const node = $getNodeByKey(capturedKey);
-                    if (!$isCollapsibleNode(node)) return;
-                    const totalFiles = countFilesInSections(node.__childSections);
-                    if (totalFiles === 0) {
-                        node.remove();
-                        return;
-                    }
-                    node.setMetadata(`${relativePath} (${totalFiles} file${totalFiles !== 1 ? 's' : ''})`);
-                    node.setStatus('ready');
-                    node.setCollapsed(true);
-                });
-            }
-            toast.success(`Inserted ${relativePath}`);
+            if (item.type === 'file') await insertFileNode(editor, onSubmit, item, worktree);
+            else await insertFolderNode(editor, onSubmit, item, worktree, { icon: 'Folder', label: 'folder' });
         } catch (error) {
-            editor.update(() => {
-                const node = $getNodeByKey(capturedKey);
-                if ($isCollapsibleNode(node)) node.remove();
-            });
-            toast.error(error instanceof Error ? error.message : 'Failed to insert file');
+            toast.error(error instanceof Error ? error.message : 'Failed to insert');
         }
     }, [editor, worktree, onSubmit]);
 
-    const filteredRef = useRef(filtered);
-    filteredRef.current = filtered;
-    const selectedIndexRef = useRef(selectedIndex);
-    selectedIndexRef.current = selectedIndex;
-    const handleSelectRef = useRef(handleSelect);
-    handleSelectRef.current = handleSelect;
+    const { selectedIndex, setSelectedIndex, selectedItemRef } = useDropdownNav(editor, items, handleSelect, query);
 
-    useEffect(() => {
-        const unregister = editor.registerCommand(
-            KEY_DOWN_COMMAND,
-            (event: KeyboardEvent) => {
-                if (event.key === 'ArrowDown') {
-                    event.preventDefault();
-                    setSelectedIndex((i) => Math.min(i + 1, filteredRef.current.length - 1));
-                    return true;
-                }
-                if (event.key === 'ArrowUp') {
-                    event.preventDefault();
-                    setSelectedIndex((i) => Math.max(i - 1, 0));
-                    return true;
-                }
-                if (event.key === 'Enter') {
-                    event.preventDefault();
-                    const item = filteredRef.current[selectedIndexRef.current];
-                    if (item) handleSelectRef.current(item);
-                    return true;
-                }
-                return false;
-            },
-            COMMAND_PRIORITY_HIGH
+    if (!worktree || worktree === '/no/worktree/selected') {
+        return (
+            <div className="px-2 py-3 text-xs text-muted-foreground">
+                No worktree selected. Set a worktree in settings.
+            </div>
         );
-
-        return () => { unregister(); };
-    }, [editor]);
+    }
 
     return (
         <CommandList
             isLoading={isLoading}
             loadingMessage="Loading files…"
-            isEmpty={filtered.length === 0}
+            isEmpty={items.length === 0}
             emptyMessage="No files found"
             maxHeight={280}
         >
-            {filtered.map((item, i) => {
-                const isSelected = selectedIndex === i;
-                const FileIcon = item.type === 'folder' ? Folder : File;
-
-                return (
-                    <CommandItem
-                        key={`${item.path}-${i}`}
-                        ref={isSelected ? selectedItemRef : undefined}
-                        isSelected={isSelected}
-                        icon={<FileIcon size={12} />}
-                        label={highlightMatch(item.name, query)}
-                        description={item.displayPath ? highlightMatch(item.displayPath, query) : undefined}
-                        onClick={() => handleSelect(item)}
-                        onMouseEnter={() => setSelectedIndex(i)}
-                    />
-                );
-            })}
+            {items.map((item, i) => (
+                <CommandItem
+                    key={item.path}
+                    ref={i === selectedIndex ? selectedItemRef : undefined}
+                    isSelected={i === selectedIndex}
+                    icon={item.type === 'folder' ? <Folder size={12} /> : <File size={12} />}
+                    label={highlightMatch(item.name, query)}
+                    description={item.displayPath ? highlightMatch(item.displayPath, query) : undefined}
+                    onClick={() => handleSelect(item)}
+                    onMouseEnter={() => setSelectedIndex(i)}
+                />
+            ))}
         </CommandList>
     );
 }

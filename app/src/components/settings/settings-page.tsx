@@ -5,7 +5,7 @@ import { SimpleButton } from '@/components/ui/simple-button';
 import { AppearanceSwitcher } from './appearance-switcher';
 import { OpenRouterApiKeyManager } from './api-key';
 import { FileExclusionsSet } from './file-ignore';
-
+import { SkillsPathPicker } from './skills-path-picker';
 
 export function SettingsPage() {
   const { theme, setTheme } = useTheme();
@@ -32,6 +32,8 @@ export function SettingsPage() {
         />
         
         <OpenRouterApiKeyManager />
+        
+        <SkillsPathPicker />
         
         <FileExclusionsSet />
       </main>

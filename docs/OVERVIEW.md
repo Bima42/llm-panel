@@ -11,7 +11,7 @@ llm-panel/
 │   ├── editor/      → Lexical editor: nodes, plugins, sync
 │   ├── commands/    → Slash command system: core + custom
 │   ├── ipc/         → IPC bridge: routing, type inference, message handlers
-│   ├── stores/      → Zustand stores (agent, chat, settings, prompts)
+│   ├── stores/      → Zustand stores (agent, chat, settings)
 │   ├── providers/   → React context providers (store, theme)
 │   ├── components/  → UI components (pages, features, primitives)
 │   ├── routes/      → TanStack Router file-based routes
@@ -20,7 +20,7 @@ llm-panel/
 │   ├── hooks/       → React hooks
 │   └── styles/      → Global CSS + CSS variable theme
 ├── commands/        → Custom command scripts (user-defined)
-├── database/        → JSON file storage (chats, prompts, settings)
+├── database/        → JSON file storage (chats, settings)
 │   └── images/      → Binary image files ({uuid}.{png|jpg|webp|gif})
 └── docs/            → Architecture documentation
 ```
@@ -73,14 +73,13 @@ graph TD
 
 ## Global State
 
-Four Zustand vanilla stores created with `createStore()` from `zustand/vanilla` at module level. Exposed via `app/src/providers/store-provider.tsx`. Consumed via `useXxxStore(selector)`.
+Three Zustand vanilla stores created with `createStore()` from `zustand/vanilla` at module level. Exposed via `app/src/providers/store-provider.tsx`. Consumed via `useXxxStore(selector)`.
 
 | Store | File | Hook | Domain |
 |-------|------|------|--------|
 | `agentStore` | `app/src/stores/agent-store.ts` | `useAgentStore()` | Streaming state, `sendMessages()`, `cancelStream()` |
 | `chatStore` | `app/src/stores/chat-store.ts` | `useChatStore()` | Chat CRUD, draft lifecycle, model list/selection, message construction |
 | `settingsStore` | `app/src/stores/settings-store.ts` | `useSettingsStore()` | Settings CRUD, API key validation |
-| `promptStore` | `app/src/stores/prompt-store.ts` | `usePromptStore()` | Prompt CRUD |
 
 Cross-store dependency: `chatStore.fetchModels()` calls `window.electronAPI.agent.getModels()`. Model list lives in chat store; resolved model passed to `agentStore.sendMessages()`. No other cross-store IPC calls.
 
@@ -165,7 +164,6 @@ sequenceDiagram
 | `/chat/$id` | `app/src/routes/chat.$id.tsx` | `ChatPage` |
 | `/chats` | `app/src/routes/chats.tsx` | `ChatHistoryPage` |
 | `/settings` | `app/src/routes/settings.tsx` | `SettingsPage` |
-| `/prompts` | `app/src/routes/prompts.tsx` | `PromptsPage` |
 
 `/` and `/draft` render the same `DraftPage`. `app/src/routes/__root.tsx` provides the layout shell (`WindowTitleBar`, `Toaster`) and triggers `chatStore.fetchModels()` on mount.
 
@@ -191,10 +189,10 @@ sequenceDiagram
 | `CreateChatInput`, `UpdateChatInput` | `app/src/types/TChat.ts` | Chat creation and update payloads |
 | `MessageMetadata`, `MessageRole` | `app/src/types/TMessage.ts` | Message turn markers with byte offsets |
 | `CollapsibleBlockSection` | `app/src/types/TCollapsibleBlock.ts` | Collapsible node ranges with absolute byte offsets |
-| `Settings` | `app/src/types/TSettings.ts` | App settings (appearance, API key, file exclusions, image size limit) |
-| `Prompt`, `CreatePromptInput`, `UpdatePromptInput` | `app/src/types/TPrompt.ts` | Prompt data models |
+| `Settings` | `app/src/types/TSettings.ts` | App settings (appearance, API key, file exclusions, image size limit, skills path) |
 | `CommandManifest`, `RegisteredCommand`, `CommandInput` | `app/src/types/TCommand.ts` | Custom command schema |
-| `FileTreeItem` | `app/src/types/TFileTree.ts` | Recursive file tree structure for `/file` command |
+| `FileTreeItem` | `app/src/types/TFileTree.ts` | Recursive file tree structure for file-based commands |
+| `FileContent` | `app/src/types/TFileTree.ts` | File read result (path, name, extension, content) |
 
 ## Shared Utilities
 

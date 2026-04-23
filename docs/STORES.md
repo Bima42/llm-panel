@@ -4,7 +4,6 @@
 - `app/src/stores/chat-store.ts` — chat lifecycle, drafts, models, message construction
 - `app/src/stores/agent-store.ts` — streaming state, IPC listener orchestration
 - `app/src/stores/settings-store.ts` — settings CRUD, API key validation
-- `app/src/stores/prompt-store.ts` — prompt CRUD
 - `app/src/stores/store-utils.ts` — `asyncAction` helper (unused)
 - `app/src/providers/store-provider.tsx` — React bridge (context + selector hooks)
 
@@ -16,7 +15,7 @@ Business logic layer between UI components and the IPC backend. Each store owns 
 
 Stores are created with `createStore()` from `zustand/vanilla` — **not** `create()` from `zustand`. They exist as module-level singletons, independent of React. This means store state and actions are accessible outside the React tree (e.g., in tests or from other stores).
 
-React components access stores through `app/src/providers/store-provider.tsx`, which wraps all four store instances in a React context and exposes typed selector hooks.
+React components access stores through `app/src/providers/store-provider.tsx`, which wraps all three store instances in a React context and exposes typed selector hooks.
 
 **Consumption pattern:**
 ```tsx
@@ -104,12 +103,6 @@ Unlike the chat store, the settings store **does rollback** on IPC failure:
 
 `setApiKey(apiKey)` composes two actions: `validateApiKey(apiKey)` first (tests against OpenRouter API), then `updateSettings({ openRouterApiKey: apiKey })` only on success. The `OpenRouterApiKeyManager` component (`app/src/components/settings/api-key.tsx`) calls `validateApiKey` directly and handles `updateSettings` itself on blur.
 
-## Prompt Store (`app/src/stores/prompt-store.ts`)
-
-Simple CRUD store. No complex lifecycle logic.
-
-Optimistic local merge with `updatedAt: Date.now()` set client-side. No rollback on failure (same pattern as chat store). The `PromptEditor` component auto-saves on 500ms debounce via its own `useEffect`.
-
 ## Conventions
 
 - **Optimistic-first updates.** `updateCurrentChat` and `updateSettings` apply changes locally before the IPC call. Only `settingsStore` implements rollback on failure.
@@ -129,4 +122,4 @@ Optimistic local merge with `updatedAt: Date.now()` set client-side. No rollback
 - **`chatStore.getMessages()` calls `exportChatContent()` on every invocation.** Not memoized. Creates a new `Message[]` array each time. Called by `getTokenCount()` (renders in footer) and by `ShortcutsPlugin` (on Cmd+Enter). The `Footer` component mitigates this by using granular selectors and `useMemo`.
 - **`hasContent()` checks `images.length > 0` as a content indicator.** An empty chat with only an image pasted is considered "has content" and can be sent. This is intentional — image-only messages are valid.
 - **`getTokenCount()` and `getMaxContext()` are not memoized.** Each call recomputes. The `Footer` component wraps its own `useMemo` around these values to prevent unnecessary re-renders.
-- **`store-utils.ts` exports `asyncAction` but it is unused.** None of the four stores use it. Each store manages `isLoading` manually.
+- **`store-utils.ts` exports `asyncAction` but it is unused.** None of the three stores use it. Each store manages `isLoading` manually.

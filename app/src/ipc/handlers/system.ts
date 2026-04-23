@@ -4,11 +4,10 @@ import { BrowserWindow, dialog, nativeTheme } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { DirectoryResult } from '../types';
-import { FileContent, FileTreeItem } from '@/editor/plugins/slash-command-plugin/options/file-option';
+import { FileContent, FileTreeItem } from '@/types/TFileTree';
 
 const execAsync = promisify(exec);
 
-// Declarations for Vite-injected variables
 declare const MAIN_WINDOW_VITE_DEV_SERVER_URL: string;
 declare const MAIN_WINDOW_VITE_NAME: string;
 
@@ -18,9 +17,6 @@ export interface SystemEvents {
     onSystemThemeChange: (callback: (isDark: boolean) => void) => () => void;
 }
 
-/**
- * Creates or restores the main application window.
- */
 export async function createMainWindow(): Promise<BrowserWindow> {
     if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.focus();
@@ -36,35 +32,28 @@ export async function createMainWindow(): Promise<BrowserWindow> {
             symbolColor: '#ffffff',
             height: 30
         },
-        // ---------------------------------
         webPreferences: {
             preload: path.join(__dirname, 'preload.js')
         }
     });
 
-    // Theme handling
     nativeTheme.on('updated', () => {
         if (mainWindow && !mainWindow.isDestroyed()) {
             mainWindow.webContents.send('sys:theme:updated', nativeTheme.shouldUseDarkColors);
         }
     });
 
-    // Load content
     if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
         mainWindow.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
     } else {
         mainWindow.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`));
     }
 
-    // DevTools
     mainWindow.webContents.openDevTools();
 
     return mainWindow;
 }
 
-/**
- * Opens a directory selection dialog and returns the file list.
- */
 export async function openDirectory(): Promise<DirectoryResult> {
     const { canceled, filePaths } = await dialog.showOpenDialog({
         properties: ['openDirectory']
@@ -85,17 +74,10 @@ export async function openDirectory(): Promise<DirectoryResult> {
     return { path: '', files: [] };
 }
 
-/**
- * Returns the current system theme state.
- */
 export async function getInitialSystemTheme(): Promise<boolean> {
     return nativeTheme.shouldUseDarkColors;
 }
 
-/**
- * Reads the content of a specific file and returns metadata.
- * @param filePath - The absolute path to the file.
- */
 export async function readFileContent(filePath: string): Promise<FileContent> {
     try {
         const content = await fs.readFile(filePath, 'utf-8');
@@ -119,11 +101,6 @@ export async function readFileContent(filePath: string): Promise<FileContent> {
     }
 }
 
-/**
- * Recursively reads a directory and returns a tree structure.
- * @param folderPath - The absolute path to the directory to read.
- * @param fileExclusions - An array of file or folder names to exclude.
- */
 export async function readFileTree(folderPath: string, fileExclusions: string[] = []): Promise<FileTreeItem[]> {
     try {
         const dirents = await fs.readdir(folderPath, { withFileTypes: true });
@@ -133,21 +110,18 @@ export async function readFileTree(folderPath: string, fileExclusions: string[] 
             const isDirectory = dirent.isDirectory();
 
             for (const exclusion of fileExclusions) {
-                // 1. Folder exclusion with trailing slash (e.g., "node_modules/", ".git/")
                 if (exclusion.endsWith('/')) {
                     const folderName = exclusion.slice(0, -1);
                     if (isDirectory && name === folderName) {
                         return false;
                     }
                 }
-                // 2. Glob extension pattern (e.g., "*.log", "*.sql")
                 else if (exclusion.startsWith('*.')) {
-                    const ext = exclusion.slice(1); // ".log"
+                    const ext = exclusion.slice(1);
                     if (name.endsWith(ext)) {
                         return false;
                     }
                 }
-                // 3. Exact match (e.g., ".gitignore", "Thumbs.db")
                 else if (name === exclusion) {
                     return false;
                 }
@@ -186,11 +160,6 @@ export async function readFileTree(folderPath: string, fileExclusions: string[] 
     }
 }
 
-/**
- * Executes the `tree` command and returns raw output.
- * @param folderPath - The absolute path to the directory.
- * @param fileExclusions - Patterns to exclude (e.g., ['node_modules', '*.log', '.git']).
- */
 export async function readTree(folderPath: string, fileExclusions: string[] = []): Promise<string> {
     const args: string[] = [];
 

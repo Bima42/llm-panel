@@ -1,6 +1,7 @@
 import { Command } from './types';
 import { fileCommand } from './core/file';
 import { treeCommand } from './core/tree';
+import { skillCommand } from './core/skill';
 
 /**
  * Centralized list of all Core Commands.
@@ -16,5 +17,6 @@ import { treeCommand } from './core/tree';
  */
 export const CORE_COMMANDS: Command[] = [
     fileCommand,
-    treeCommand
+    treeCommand,
+    skillCommand
 ];

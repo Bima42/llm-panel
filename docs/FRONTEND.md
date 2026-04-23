@@ -9,7 +9,7 @@ React frontend for the Electron renderer process. Owns the component hierarchy, 
 - Application bootstrap and provider tree (`renderer.tsx`, `StoreProvider`, `ThemeProvider`)
 - All page-level and feature-level React components (behavior, data flow)
 - Routing structure (TanStack Router file-based routes)
-- Store consumption hooks (`useChatStore`, `useAgentStore`, etc.)
+- Store consumption hooks (`useChatStore`, `useAgentStore`, `useSettingsStore`)
 - Shared type definitions consumed across modules (`app/src/types/`)
 - Shared utility functions (`app/src/lib/`) and hooks (`app/src/hooks/`)
 
@@ -30,7 +30,7 @@ app/index.html (#app)
 
 ## StoreProvider (`app/src/providers/store-provider.tsx`)
 
-Bridges Zustand vanilla stores (module-level singletons, `createStore()` from `zustand/vanilla`) to React via context. Exposes `useChatStore`, `useAgentStore`, `useSettingsStore`, `usePromptStore` — each accepts a selector. Only selected state changes trigger re-renders. Never subscribe to entire state.
+Bridges Zustand vanilla stores (module-level singletons, `createStore()` from `zustand/vanilla`) to React via context. Exposes `useChatStore`, `useAgentStore`, `useSettingsStore` — each accepts a selector. Only selected state changes trigger re-renders. Never subscribe to entire state.
 
 `resetAllStores()`: calls each store's reset action. Not wired to any UI trigger.
 
@@ -45,7 +45,6 @@ File-based via TanStack Router. Route tree auto-generated into `app/src/routeTre
 | `/chat/$id` | `app/src/routes/chat.$id.tsx` | `ChatPage` |
 | `/chats` | `app/src/routes/chats.tsx` | `ChatHistoryPage` |
 | `/settings` | `app/src/routes/settings.tsx` | `SettingsPage` |
-| `/prompts` | `app/src/routes/prompts.tsx` | `PromptsPage` |
 
 `/` and `/draft` render the same `DraftPage`. Navigation: `<Link>` for declarative, `useNavigate()` only for programmatic redirects (draft promotion → `/chat/$id`).
 
@@ -65,11 +64,7 @@ Groups chats by Today / Yesterday / This Week / All via `app/src/lib/date.ts` he
 
 ### SettingsPage (`app/src/components/settings/settings-page.tsx`)
 
-Three sections composed vertically: `AppearanceSwitcher` (Radix Tabs), `OpenRouterApiKeyManager`, `FileExclusionsSet` (opens `FileIgnoreDialog`).
-
-### PromptsPage (`app/src/components/prompts/prompts-page.tsx`)
-
-Sidebar + editor layout. `PromptEditor` auto-saves on 500ms debounce via `useEffect` with `setTimeout` ref cleanup. `PromptList` is searchable and sortable.
+Four sections composed vertically: `AppearanceSwitcher` (Radix Tabs), `OpenRouterApiKeyManager`, `SkillsPathPicker`, `FileExclusionsSet` (opens `FileIgnoreDialog`).
 
 ## Chat Component (`app/src/components/chat/chat.tsx`)
 
@@ -103,12 +98,11 @@ Every page: `h-full flex flex-col bg-background`. `WindowTitleBar` (`app/src/com
 
 - **Chat/Draft pages:** Navbar + Chat (ScrollArea) + Footer
 - **History / Settings:** Header + scrollable content. No footer.
-- **Prompts:** Sidebar + main editor area. No top navbar, no footer.
 
 ## Conventions
 
 - **`<Link>` for all in-app navigation.** `useNavigate()` only for redirects (draft promotion).
-- **Confirmation before delete.** All destructive actions (delete chat, delete prompt) go through `ConfirmationDialog`.
+- **Confirmation before delete.** All destructive actions (delete chat) go through `ConfirmationDialog`.
 - **Sonner for toasts.** Position: `top-center`. Custom Lucide icons per variant.
 - **Loading via store `isLoading`.** Display `LoadingSpinner` or `Loader2`. No global error boundary — errors displayed inline from store `error` field.
 - **Radix for all interactive primitives.** Dialogs, dropdowns, tooltips, tabs, scroll areas — never custom implementations. Radix manages accessibility and keyboard navigation.

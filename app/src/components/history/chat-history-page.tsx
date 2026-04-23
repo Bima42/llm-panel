@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, MouseEvent } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Chat } from '@/types/TChat';
+import { SavedChat } from '@/types/TChat';
 import { Home, Loader2, Trash2 } from 'lucide-react';
 import { isToday, isYesterday, isThisWeek, formatTime, formatDateTime } from '@/lib/date';
 import { DeleteChatDialog } from '../dialog/dialog-delete-chat';
@@ -9,9 +9,9 @@ import { SimpleButton } from '../ui/simple-button';
 import { useChatStore } from '@/providers/store-provider';
 
 interface ChatItemProps {
-  chat: Chat;
+  chat: SavedChat;
   groupName: string;
-  onDeleteRequest: (chat: Chat) => void;
+  onDeleteRequest: (chat: SavedChat) => void;
 }
 
 const ChatItem = ({ chat, groupName, onDeleteRequest }: ChatItemProps) => {
@@ -47,10 +47,10 @@ const ChatItem = ({ chat, groupName, onDeleteRequest }: ChatItemProps) => {
 };
 
 interface ChatListProps {
-  groupedChats: Record<string, Chat[]>;
+  groupedChats: Record<string, SavedChat[]>;
   allChatsCount: number;
   searchTerm: string;
-  onDeleteRequest: (chat: Chat) => void;
+  onDeleteRequest: (chat: SavedChat) => void;
 }
 
 const ChatList = ({ groupedChats, allChatsCount, searchTerm, onDeleteRequest }: ChatListProps) => (
@@ -86,7 +86,7 @@ const ChatList = ({ groupedChats, allChatsCount, searchTerm, onDeleteRequest }: 
 
 export function ChatHistoryPage() {
   const [searchTerm, setSearchTerm] = useState('');
-  const [chatToDelete, setChatToDelete] = useState<Chat | null>(null);
+  const [chatToDelete, setChatToDelete] = useState<SavedChat | null>(null);
   
   const { chats, isLoading, error, fetchAllChats, deleteChat } = useChatStore((state) => state);
 
@@ -101,11 +101,11 @@ export function ChatHistoryPage() {
   };
 
   const groupedChats = useMemo(() => {
-    const filteredChats = chats.filter((chat) =>
+    const filteredChats = (chats as SavedChat[]).filter((chat) =>
       chat.name.toLowerCase().includes(searchTerm.toLowerCase())
     );
 
-    const groups: Record<string, Chat[]> = {
+    const groups: Record<string, SavedChat[]> = {
       Today: [],
       Yesterday: [],
       'This Week': [],

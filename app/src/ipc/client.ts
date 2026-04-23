@@ -25,12 +25,7 @@ export function exposeIPC(): void {
             getChatById: (id) => ipcRenderer.invoke('db:getChatById', id),
             createChat: (input) => ipcRenderer.invoke('db:createChat', input),
             updateChat: (id, up) => ipcRenderer.invoke('db:updateChat', id, up),
-            deleteChat: (id) => ipcRenderer.invoke('db:deleteChat', id),
-            getAllPrompts: () => ipcRenderer.invoke('db:getAllPrompts'),
-            getPromptById: (id) => ipcRenderer.invoke('db:getPromptById', id),
-            createPrompt: (input) => ipcRenderer.invoke('db:createPrompt', input),
-            updatePrompt: (id, up) => ipcRenderer.invoke('db:updatePrompt', id, up),
-            deletePrompt: (id) => ipcRenderer.invoke('db:deletePrompt', id)
+            deleteChat: (id) => ipcRenderer.invoke('db:deleteChat', id)
         },
 
         agent: {

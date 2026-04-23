@@ -10,3 +10,4 @@ app/src/secrets.ts
 .cursor-workspaces/
 instructions/
 .llm/
+DS_store

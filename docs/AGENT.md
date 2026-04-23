@@ -9,7 +9,6 @@
 - `app/src/agent/types/TMessage.ts` — Message types (System, Human, AI, Tool, ContentPart)
 - `app/src/agent/types/TModel.ts` — ModelConfig with cost calculation
 - `app/src/agent/types/TTools.ts` — ToolCall: arg accumulation, result serialization
-- `app/src/agent/agent-ipc.ts` — DEAD CODE (not imported anywhere)
 - `app/src/ipc/handlers/agent.ts` — IPC boundary: instantiates Agent, manages AbortController, converts prices
 
 LLM streaming engine. Receives a ready-to-send `Message[]` and a `ModelConfig`, emits a stream of JSON-serialized `AgentEvent`.
@@ -68,6 +67,5 @@ The complete infrastructure (`ToolsEngine`, `BaseTool`, tool call loop) exists b
 
 ## Current State & Gotchas
 
-- **`app/src/agent/agent-ipc.ts` is dead code.** Uses channel `'agent:stream:start'` (vs current `'agent:stream'`), imports a non-existent module. Safe to delete.
 - **No tools are registered.** The framework exists but is not used.
 - **`usage` event not displayed.** Costs are calculated and emitted but the frontend stores them in `rawChunks` without displaying them.

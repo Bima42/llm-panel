@@ -3,6 +3,7 @@ export interface Settings {
   globalFileExclusions: string[];
   openRouterApiKey: string | null;
   maxImageSizeMB: number;
+  skillsPath: string | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -19,5 +20,6 @@ export const DEFAULT_SETTINGS: Settings = {
       '*.sql'
   ],
   openRouterApiKey: null,
-  maxImageSizeMB: 10
+  maxImageSizeMB: 10,
+  skillsPath: null
 };

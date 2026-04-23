@@ -4,7 +4,7 @@
 - `app/src/ipc/client.ts` — preload script: builds ElectronAPI object, exposes via contextBridge
 - `app/src/ipc/server.ts` — main process: registers all ipcMain.handle() routes
 - `app/src/ipc/types.ts` — type inference engine: ElectronAPI derived from handler signatures
-- `app/src/ipc/handlers/database.ts` — JSON file CRUD: settings, chats, prompts (see `docs/DATABASE.md`)
+- `app/src/ipc/handlers/database.ts` — JSON file CRUD: settings, chats (see `docs/DATABASE.md`)
 - `app/src/ipc/handlers/system.ts` — window management, native dialogs, OS theme, filesystem reads
 - `app/src/ipc/handlers/agent.ts` — LLM streaming: AbortController, model config, price conversion (see `docs/AGENT.md`)
 - `app/src/ipc/handlers/images.ts` — binary image file I/O: save, read, delete

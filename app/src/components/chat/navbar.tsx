@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { SimpleButton } from '@/components/ui/simple-button';
 import { EditableText } from '@/components/ui/editable-text';
-import { Ban, Plus, List, Code, Settings } from 'lucide-react';
+import { Ban, Plus, List, Settings } from 'lucide-react';
 import { ChatHistoryDropdown } from '@/components/history/chat-history-dropdown';
 import { Link } from '@tanstack/react-router';
 import { useChatStore } from '@/providers/store-provider';
@@ -82,15 +82,6 @@ export const Navbar = ({ chat, onTitleChange }: NavbarProps) => {
             </Link>
 
             <ChatHistoryButton />
-
-            <Link to="/prompts">
-              <SimpleButton
-                icon={Code}
-                label="Prompts library"
-                className="text-secondary-foreground hover:bg-secondary-hover"
-                size="sm"
-              />
-            </Link>
 
             <Link to="/settings">
               <SimpleButton

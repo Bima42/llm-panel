@@ -178,6 +178,7 @@ Extraction pipeline (Editor → DB): `docs/EDITOR.md` → SyncCollapsibleBlocksP
 | `CodeBlockNode` | `CodeBlockFencePlugin` | `markdown-highlight-plugin/code-block-fence-plugin.tsx` | Closing ` ``` ` after matching opening fence |
 | `CodeHighlightNode` | `CodeHighlightPlugin` | `markdown-highlight-plugin/code-highlight-plugin.tsx` | `ParagraphNode` inside `CodeBlockNode` (except fence lines) |
 | `CollapsibleNode` | `/file` command | `app/src/commands/core/file/file-dropdown.tsx` | File/folder selected |
+| `CollapsibleNode` | `/skill` command | `app/src/commands/core/skill/skill-dropdown.tsx` | Skill folder selected |
 | `CollapsibleNode` | `/tree` command | `app/src/commands/core/tree/tree-dropdown.tsx` | Enter pressed |
 | `CollapsibleNode` | Custom command | `app/src/commands/custom/custom-dropdown.tsx` | Form submitted |
 | `CollapsibleNode` | DB reconstruction | `app/src/editor/utils/sync-editor-state.ts` | `LexicalComposer` init |

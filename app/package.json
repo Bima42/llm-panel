@@ -11,6 +11,7 @@
         "publish": "electron-forge publish",
         "lint": "eslint --ext .ts,.tsx .",
         "format": "prettier --write .",
+        "build": "tsc --noEmit",
         "test": "vitest run -c ./config/vite.main.config.ts"
     },
     "keywords": [],

@@ -45,7 +45,6 @@ export function TreeDropdown({ editor, worktree, fileExclusions, onSubmit }: Com
                 node.setMetadata(prepared.metadata);
                 node.setStatus('ready');
             });
-            toast.success('Tree structure inserted');
         } catch (error: unknown) {
             editor.update(() => {
                 const node = $getNodeByKey(capturedKey);

@@ -33,6 +33,15 @@ interface CollectedFolder {
 
 type CollectedEntry = CollectedFile | CollectedFolder;
 
+interface FolderResult {
+    content: string;
+    childSections: ChildSection[];
+}
+
+function countFiles(entries: CollectedEntry[]): number {
+    return entries.reduce((n, e) => n + (e.kind === 'file' ? 1 : e.totalFiles), 0);
+}
+
 async function collectFolderContents(item: FileTreeItem, worktree: string): Promise<CollectedEntry[]> {
     const entries: CollectedEntry[] = [];
     if (!item.children) return entries;
@@ -58,15 +67,6 @@ async function collectFolderContents(item: FileTreeItem, worktree: string): Prom
     return entries;
 }
 
-function countFiles(entries: CollectedEntry[]): number {
-    return entries.reduce((n, e) => n + (e.kind === 'file' ? 1 : e.totalFiles), 0);
-}
-
-interface FolderResult {
-    content: string;
-    childSections: ChildSection[];
-}
-
 function buildFolderResult(entries: CollectedEntry[]): FolderResult {
     let content = '';
     const childSections: ChildSection[] = [];
@@ -84,7 +84,7 @@ function buildFolderResult(entries: CollectedEntry[]): FolderResult {
                 start,
                 end: content.length,
                 collapsed: true,
-                children: []
+                children: [],
             });
         } else {
             const sub = buildFolderResult(entry.children);
@@ -97,7 +97,7 @@ function buildFolderResult(entries: CollectedEntry[]): FolderResult {
                 start,
                 end: content.length,
                 collapsed: true,
-                children: sub.childSections
+                children: sub.childSections,
             });
         }
 
@@ -107,18 +107,6 @@ function buildFolderResult(entries: CollectedEntry[]): FolderResult {
     });
 
     return { content, childSections };
-}
-
-export function flattenFileTree(items: FileTreeItem[], basePath: string = ''): FileTreeItem[] {
-    const flat: FileTreeItem[] = [];
-    for (const item of items) {
-        const displayPath = basePath ? `${basePath}/${item.name}` : item.name;
-        flat.push({ ...item, displayPath });
-        if (item.children) {
-            flat.push(...flattenFileTree(item.children, displayPath));
-        }
-    }
-    return flat;
 }
 
 export async function prepareFileInsert(

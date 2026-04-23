@@ -1,7 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { SavedChat, CreateChatInput, UpdateChatInput } from '@/types/TChat';
-import { Prompt, CreatePromptInput, UpdatePromptInput } from '@/types/TPrompt';
 import { Settings, DEFAULT_SETTINGS } from '@/types/TSettings';
 import { Mutex } from 'async-mutex';
 import { IMAGES_FOLDER, deleteImages } from './images';
@@ -12,7 +11,6 @@ import { IMAGES_FOLDER, deleteImages } from './images';
 
 const APP_DATA_PATH = path.join(__dirname, '../../../database');
 const CHATS_FOLDER = path.join(APP_DATA_PATH, 'chats');
-const PROMPTS_FOLDER = path.join(APP_DATA_PATH, 'prompts');
 const SETTINGS_FILE = path.join(APP_DATA_PATH, 'settings.json');
 
 // ============================================================================
@@ -31,7 +29,6 @@ function getLock(id: string): Mutex {
 export async function initialize(): Promise<void> {
     try {
         await fs.mkdir(CHATS_FOLDER, { recursive: true });
-        await fs.mkdir(PROMPTS_FOLDER, { recursive: true });
         await fs.mkdir(IMAGES_FOLDER, { recursive: true });
 
         try {
@@ -210,108 +207,5 @@ export async function deleteChat(id: string): Promise<void> {
         } catch (error) {
             console.error(`⚠️ Failed to delete some images for chat ${id}:`, error);
         }
-    }
-}
-
-// ============================================================================
-// PROMPTS
-// ============================================================================
-
-export async function getAllPrompts(): Promise<Prompt[]> {
-    try {
-        const files = await fs.readdir(PROMPTS_FOLDER);
-        const jsonFiles = files.filter((file) => file.endsWith('.json'));
-
-        const prompts: Prompt[] = [];
-        for (const file of jsonFiles) {
-            try {
-                const filePath = path.join(PROMPTS_FOLDER, file);
-                const data = await fs.readFile(filePath, 'utf-8');
-                const prompt = JSON.parse(data) as Prompt;
-                prompts.push(prompt);
-            } catch (error) {
-                console.error(`❌ Error reading prompt file ${file}:`, error);
-            }
-        }
-
-        return prompts;
-    } catch (error) {
-        console.error('❌ Error getting all prompts:', error);
-        throw error;
-    }
-}
-
-export async function getPromptById(id: string): Promise<Prompt | null> {
-    try {
-        const filePath = path.join(PROMPTS_FOLDER, `${id}.json`);
-        const data = await fs.readFile(filePath, 'utf-8');
-        return JSON.parse(data) as Prompt;
-    } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-            return null;
-        }
-        console.error(`❌ Error reading prompt ${id}:`, error);
-        throw error;
-    }
-}
-
-export async function createPrompt(input: CreatePromptInput): Promise<Prompt> {
-    try {
-        const id = crypto.randomUUID();
-        const now = Date.now();
-
-        const prompt: Prompt = {
-            id,
-            ...input,
-            createdAt: now,
-            updatedAt: now
-        };
-
-        const filePath = path.join(PROMPTS_FOLDER, `${id}.json`);
-        await fs.writeFile(filePath, JSON.stringify(prompt, null, 2), 'utf-8');
-
-        console.log(`✅ Prompt created: ${id}`);
-        return prompt;
-    } catch (error) {
-        console.error('❌ Error creating prompt:', error);
-        throw error;
-    }
-}
-
-export async function updatePrompt(id: string, updates: UpdatePromptInput): Promise<void> {
-    try {
-        const prompt = await getPromptById(id);
-        if (!prompt) {
-            throw new Error(`Prompt ${id} not found`);
-        }
-
-        const updatedPrompt: Prompt = {
-            ...prompt,
-            ...updates,
-            updatedAt: Date.now()
-        };
-
-        const filePath = path.join(PROMPTS_FOLDER, `${id}.json`);
-        await fs.writeFile(filePath, JSON.stringify(updatedPrompt, null, 2), 'utf-8');
-
-        console.log(`✅ Prompt updated: ${id}`);
-    } catch (error) {
-        console.error(`❌ Error updating prompt ${id}:`, error);
-        throw error;
-    }
-}
-
-export async function deletePrompt(id: string): Promise<void> {
-    try {
-        const filePath = path.join(PROMPTS_FOLDER, `${id}.json`);
-        await fs.unlink(filePath);
-        console.log(`✅ Prompt deleted: ${id}`);
-    } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-            console.warn(`⚠️ Prompt ${id} already deleted or doesn't exist`);
-            return;
-        }
-        console.error(`❌ Error deleting prompt ${id}:`, error);
-        throw error;
     }
 }

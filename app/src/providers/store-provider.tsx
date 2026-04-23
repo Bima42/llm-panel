@@ -4,14 +4,12 @@ import type { StoreApi } from 'zustand';
 import { AgentStoreState, agentStore } from '@/stores/agent-store';
 import { ChatStoreState, chatStore } from '@/stores/chat-store';
 import { SettingsStoreState, settingsStore } from '@/stores/settings-store';
-import { PromptStoreState, promptStore } from '@/stores/prompt-store';
 
 // Store Context Interface
 interface StoreContextValue {
   agentStore: StoreApi<AgentStoreState>;
   chatStore: StoreApi<ChatStoreState>;
   settingsStore: StoreApi<SettingsStoreState>;
-  promptStore: StoreApi<PromptStoreState>;
   resetAllStores: () => void;
 }
 
@@ -24,12 +22,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     agentStore,
     chatStore,
     settingsStore,
-    promptStore,
     resetAllStores: () => {
       agentStore.getState().resetConversation();
       chatStore.getState().reset();
       settingsStore.getState().reset();
-      promptStore.getState().reset();
     },
   });
 
@@ -65,13 +61,4 @@ export function useSettingsStore<T>(selector: (state: SettingsStoreState) => T):
     throw new Error('useSettingsStore must be used within a StoreProvider');
   }
   return useStore(store.settingsStore, selector);
-}
-
-// Hook to use Prompt Store
-export function usePromptStore<T>(selector: (state: PromptStoreState) => T): T {
-  const store = useContext(StoreContext);
-  if (!store) {
-    throw new Error('usePromptStore must be used within a StoreProvider');
-  }
-  return useStore(store.promptStore, selector);
 }

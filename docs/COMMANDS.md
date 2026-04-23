@@ -1,7 +1,7 @@
 # Commands Module
 
 **Path:**
-- `app/src/commands/` (frontend) — command definitions, registry, core implementations, custom command factory
+- `app/src/commands/` (frontend) — command definitions, registry, core implementations, shared lib, custom command factory
 - `app/src/ipc/handlers/commands-registry.ts` — backend: filesystem discovery of custom commands
 - `app/src/ipc/handlers/command-executor.ts` — backend: child process execution
 
@@ -11,10 +11,10 @@ Slash command system. Users type `/` in the editor to trigger a two-phase typeah
 
 - Command registry (loading, caching, merging core + custom)
 - Command type definitions (`app/src/commands/types.ts`)
-- Core command implementations (`/file`, `/tree`) with their dropdown components and data handlers
+- Core command implementations (`/file`, `/skill`, `/tree`) with their dropdown components
+- Shared dropdown UI components and reusable logic hooks
 - Custom command factory and inline dropdown
 - `CommandsProvider` (React context providing `createContext` factory)
-- Shared command UI components (`app/src/components/commands/`)
 - Backend: filesystem discovery of custom commands, child process execution
 
 ## Architecture: Two-Phase Typeahead
@@ -46,12 +46,20 @@ app/src/commands/
 ├── commands-provider.tsx        → React context: createContext factory
 ├── commands-registry.ts         → Registry loader (core + custom), caching
 ├── core-commands.ts             → Array of all core Command objects
+├── components/                  → Shared UI: CommandMenu, CommandList, CommandItem, highlightMatch
+├── lib/
+│   ├── file-search.ts           → flattenFileTree, getTopLevelFiles, getTopLevelFolders, searchFiles
+│   ├── file-insert.ts           → prepareFileInsert, streamFolderContents, countFilesInSections
+│   ├── insert-nodes.ts          → captureNodeKey, insertFileNode, insertFolderNode
+│   ├── use-file-tree.ts         → async file tree loading with cancellation
+│   └── use-dropdown-nav.ts      → keyboard navigation (KEY_DOWN_COMMAND, selectedIndex, scrollIntoView)
 ├── core/
-│   ├── file/                    → /file: search, select, insert file or folder content
+│   ├── file/
 │   │   ├── index.tsx            → fileCommand definition (DropdownComponent: FileDropdown)
-│   │   ├── file-dropdown.tsx    → Inline dropdown: file search, keyboard nav, selection
-│   │   ├── handler.ts           → prepareFileInsert(), flattenFileTree(), folder assembly
-│   │   └── search.ts            → filterFiles(), getTopLevelItems()
+│   │   └── file-dropdown.tsx    → Inline dropdown: file search, keyboard nav, file/folder insertion
+│   ├── skill/
+│   │   ├── index.ts             → skillCommand definition (DropdownComponent: SkillDropdown)
+│   │   └── skill-dropdown.tsx   → Inline dropdown: top-level folders only, reads skillsPath from settings
 │   └── tree/
 │       ├── index.tsx            → treeCommand definition (DropdownComponent: TreeDropdown)
 │       ├── tree-dropdown.tsx    → Inline dropdown: worktree display, Enter to insert
@@ -60,8 +68,6 @@ app/src/commands/
     ├── index.tsx                → createCustomCommand() factory (closure over manifest)
     └── custom-dropdown.tsx      → Inline dropdown: dynamic form from manifest.inputs
 
-app/src/components/commands/     → Shared UI: CommandMenu, CommandList, CommandItem, highlightMatch
-
 commands/                        → Project root, NOT in app/src/
 └── {name}/                      → Each subfolder = one custom command
     ├── manifest.json            → REQUIRED: name, description, icon, executable, inputs
@@ -69,6 +75,20 @@ commands/                        → Project root, NOT in app/src/
 ```
 
 **Critical rule:** Custom command folder name MUST equal `manifest.name`. Backend validation rejects mismatches.
+
+## Shared Dropdown Infrastructure
+
+All filterable dropdowns (`/file`, `/skill`) compose the same set of building blocks rather than duplicating logic.
+
+**`lib/use-file-tree.ts`** — async loading hook. Calls `window.electronAPI.system.readFileTree(path, exclusions)`, manages `tree` and `isLoading` state, cancelled flag on cleanup. Short-circuits on falsy or `'/no/worktree/selected'` paths.
+
+**`lib/use-dropdown-nav.ts`** — keyboard navigation hook. Manages `selectedIndex`, resets on `query` change, scrolls selected item into view. Registers `KEY_DOWN_COMMAND` at `COMMAND_PRIORITY_HIGH` via stable refs — ArrowUp, ArrowDown, Enter. Returns `{ selectedIndex, setSelectedIndex, selectedItemRef }`.
+
+**`lib/file-search.ts`** — pure search utilities over `FileTreeItem[]`. `flattenFileTree` flattens recursively with `displayPath` injection. `getTopLevelFiles` / `getTopLevelFolders` return the first level only. `searchFiles(items, query, { fields, maxResults })` performs regex case-insensitive matching, configurable on `'name'` and/or `'path'` fields, capped at 200 results.
+
+**`lib/file-insert.ts`** — data preparation. `prepareFileInsert(item, basePath)` reads a file via IPC and returns fenced markdown content. `streamFolderContents(item, basePath)` is an `AsyncGenerator` that yields one `StreamedEntry` per child (files individually, subfolders assembled recursively). `countFilesInSections(sections)` counts leaf nodes recursively.
+
+**`lib/insert-nodes.ts`** — Lexical node lifecycle. `captureNodeKey` inserts a `CollapsibleNode` in `'loading'` status via `onSubmit` and returns its key. `insertFileNode` and `insertFolderNode` orchestrate the full lifecycle: create node → fetch/stream data → `editor.update()` to set content and status. On any failure: `node.remove()` then re-throw. No toasts — callers handle error display.
 
 ## Registry System
 
@@ -84,13 +104,23 @@ Two-tier registry: backend discovers custom commands from filesystem, frontend m
 
 **Files:** `app/src/commands/core/file/`
 
-**Progressive loading UX:** Empty query → top-level tree items only. Typed query → full flattened tree searched. Avoids overwhelming the user with hundreds of files on open.
+**Progressive loading UX:** Empty query → top-level tree items only (`getTopLevelFiles`). Typed query → full flattened tree searched (`flattenFileTree` + `searchFiles` on `['name', 'path']`). Avoids overwhelming the user with hundreds of files on open.
 
-**Handler** (`handler.ts`): `prepareFileInsert(item, worktree)` performs all IPC calls and data assembly. Contains NO editor manipulation. Returns `PreparedInsert` with fenced markdown content via `wrapInFences()`.
-
-**Search** (`search.ts`): `getTopLevelItems(tree)` for empty query, `filterFiles(files, query, maxResults=200)` for typed queries. Regex match on `item.name` and `item.displayPath`.
+**Data preparation** (`lib/file-insert.ts`): `prepareFileInsert` and `streamFolderContents` perform all IPC calls and data assembly with NO editor manipulation. `wrapInFences()` produces fenced markdown content.
 
 **Folder content:** Concatenation of all children's fenced blocks separated by `\n`. `ChildSection` offsets are relative to immediate parent.
+
+**No worktree guard:** If `worktree` is absent or `'/no/worktree/selected'`, the dropdown renders an inline message instead of the list.
+
+### `/skill` — Insert a skill folder
+
+**Files:** `app/src/commands/core/skill/`
+
+Inserts a folder from the configured skills directory. Reads `skillsPath` from `useSettingsStore` — not a prop. If `skillsPath` is not configured, renders an inline message directing the user to Settings.
+
+**Top-level folders only.** `getTopLevelFolders` filters `type === 'folder'` on the first level. Search (`searchFiles` on `['name']`) operates on that same top-level list — subfolders are never surfaced as selectable items. The inserted content is still fully recursive via `insertFolderNode`.
+
+**CollapsibleNode** is created with icon `'Library'` and label `'skill'` to distinguish skill insertions from generic folder insertions.
 
 ### `/tree` — Insert project structure
 
@@ -127,7 +157,7 @@ Custom commands let users define their own CLI tools as slash commands without w
 }
 ```
 
-- `executable` — the CLI command to run (e.g., `"python3 crawl.py"`). Receives inputs as `--key value` args
+- `executable` — the CLI command to run. Receives inputs as `--key value` args
 - `inputs` — array of form fields. Each has `key` (CLI arg name), `label` (display), `type` (`text` | `select` | `checkbox`), and optional `required`, `default`, `options` (for `select`)
 - Script convention: exit 0 = success (stdout used), non-zero = error (stderr shown via toast)
 
@@ -142,10 +172,11 @@ Custom commands let users define their own CLI tools as slash commands without w
 
 - **All commands insert `CollapsibleNode`s.** Every command wraps output in `$createCollapsibleNode()`. No raw text insertion.
 - **Fenced markdown for content.** Always via `wrapInFences()` from `app/src/editor/nodes/collapsible/collapsible-node.tsx`. Never inline template literals.
-- **Separation of data and insertion.** Handlers return plain data objects (`PreparedInsert`, `PreparedTreeInsert`). The `insertFn` passed to `onSubmit` does Lexical manipulation. IPC calls and `editor.update()` are never mixed.
-- **`DropdownComponent`s own their state.** Loading, filtering, selection, error — all managed locally inside the component.
-- **Keyboard handlers at `COMMAND_PRIORITY_HIGH`.** `DropdownComponent`s that intercept ArrowUp/Down/Enter register at high priority to prevent the typeahead from consuming these events.
+- **Separation of data and insertion.** `lib/file-insert.ts` returns plain data. `lib/insert-nodes.ts` handles all Lexical manipulation. IPC calls and `editor.update()` are never mixed.
+- **`DropdownComponent`s own their state.** Loading, filtering, selection — managed locally via `lib/` hooks. State is local to the component even when extraction is delegated to hooks.
+- **Keyboard handlers at `COMMAND_PRIORITY_HIGH`.** Via `use-dropdown-nav.ts`. Prevents the typeahead from consuming ArrowUp/Down/Enter.
 - **`DropdownComponent`s render inside `CommandMenu`.** They do not provide their own border, shadow, or background.
+- **No toasts on success in `lib/insert-nodes.ts`.** Insertion functions are silent on success. Callers (`handleSelect` in dropdowns) add `toast.error` on failure if needed.
 - **Custom command CWD resolved server-side.** Via `resolveCustomCommandCwd()` in `commands-registry.ts`. Frontend never builds filesystem paths.
 - **Custom command metadata from first input.** The first input's value is used as the `metadata` field of the CollapsibleNode header.
 - **Error display:** Command execution errors use `toast` from `sonner`. `CustomDropdown` only displays synchronous validation errors (missing required fields) inline before submission.
@@ -155,6 +186,5 @@ Custom commands let users define their own CLI tools as slash commands without w
 - **Registry cached once per session.** Adding a custom command to `commands/` requires app restart. `clearRegistryCache()` exists but is not wired to any UI.
 - **`commands:executeCustom` uses `shell: true`.** The `executable` field and input values from `manifest.json` are passed to a shell without sanitization. Local desktop app, but inputs are user-controlled strings.
 - **`crawl` depth param is declared but not implemented** in `crawl.py`. Reserved for future use.
-- **`FileDropdown` loads the entire file tree on mount.** For very large worktrees, the IPC call could be slow. The `filterFiles` cap at 200 results mitigates rendering cost but not the initial load.
+- **`FileDropdown` loads the entire file tree on mount.** For very large worktrees, the IPC call could be slow. The `searchFiles` cap at 200 results mitigates rendering cost but not the initial load.
 - **`CustomDropdown` focus leaves the editor.** When the user clicks into form inputs, the editor loses focus but the typeahead stays open because the trigger text still exists. `Escape` in the form calls `editor.focus()` to return focus; a second `Escape` closes the typeahead natively.
-- **`FileTreeItem` imported from two paths.** `@/types/TFileTree` (commands module) and a path inside the slash command plugin options. Should be unified.

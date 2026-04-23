@@ -30,12 +30,6 @@ export function registerIPC(): void {
     ipcMain.handle('db:updateChat', (_, id, up) => db.updateChat(id, up));
     ipcMain.handle('db:deleteChat', (_, id) => db.deleteChat(id));
 
-    ipcMain.handle('db:getAllPrompts', () => db.getAllPrompts());
-    ipcMain.handle('db:getPromptById', (_, id) => db.getPromptById(id));
-    ipcMain.handle('db:createPrompt', (_, input) => db.createPrompt(input));
-    ipcMain.handle('db:updatePrompt', (_, id, up) => db.updatePrompt(id, up));
-    ipcMain.handle('db:deletePrompt', (_, id) => db.deletePrompt(id));
-
     ipcMain.handle('agent:stream', async (event, msgs, model) => {
         try {
             const resolvedMessages = await resolveMessages(msgs);
