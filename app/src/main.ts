@@ -19,11 +19,11 @@ app.whenReady().then(async () => {
   setupNativeThemeListener();
   setupApplicationMenu();
 
-  createMainWindow();
+  await createMainWindow();
 
-  app.on("activate", () => {
+  app.on("activate", async () => {
     if (BrowserWindow.getAllWindows().length === 0) {
-      createMainWindow();
+      await createMainWindow();
     }
   });
 });
