@@ -31,12 +31,12 @@ llm-panel/
 |--------|------|-----|------|
 | **Frontend** | `app/src/components/`, `app/src/providers/`, `app/src/routes/` | `FRONTEND.md` | Bootstrap, routing, component hierarchy, store consumption |
 | **Design** | `app/src/styles/`, `app/tailwind.config.ts`, `app/src/components/ui/` | `DESIGN.md` | CSS variables, Tailwind config, theme engine, styling patterns |
-| **Stores** | `app/src/stores/`, `app/src/providers/store-provider.tsx` | `STORES.md` | Business logic, draft lifecycle, optimistic updates, message construction |
-| **Agent** | `app/src/agent/` | `AGENT.md` | LLM streaming via OpenRouter, event protocol, tool framework |
+| **Stores** | `app/src/stores/`, `app/src/providers/store-provider.tsx` | `STORES.md` | Business logic, draft lifecycle, optimistic updates, message construction, model resolution |
+| **Agent** | `app/src/agent/` | `AGENT.md` | LLM streaming, event protocol, tool framework |
 | **Editor** | `app/src/editor/` | `EDITOR.md` | Plugins, DB sync, streaming integration, image cache |
 | **Nodes** | `app/src/editor/nodes/` | `NODES.md` | Custom Lexical nodes, offset conventions, nested editors |
 | **Commands** | `app/src/commands/` + `commands/` | `COMMANDS.md` | Slash command system, two-phase typeahead, registry |
-| **IPC** | `app/src/ipc/` | `IPC.md` | Electron IPC bridge, type inference, message serialization |
+| **IPC** | `app/src/ipc/` | `IPC.md` | Electron IPC bridge, type inference, message serialization, model config dispatch |
 | **Database** | `app/src/ipc/handlers/database.ts` + `database/` | `DATABASE.md` | JSON file persistence, CRUD, image file I/O |
 
 ## Module Dependencies
@@ -79,9 +79,11 @@ Three Zustand vanilla stores created with `createStore()` from `zustand/vanilla`
 |-------|------|------|--------|
 | `agentStore` | `app/src/stores/agent-store.ts` | `useAgentStore()` | Streaming state, `sendMessages()`, `cancelStream()` |
 | `chatStore` | `app/src/stores/chat-store.ts` | `useChatStore()` | Chat CRUD, draft lifecycle, model list/selection, message construction |
-| `settingsStore` | `app/src/stores/settings-store.ts` | `useSettingsStore()` | Settings CRUD, API key validation |
+| `settingsStore` | `app/src/stores/settings-store.ts` | `useSettingsStore()` | Settings CRUD, API key validation, custom models CRUD, favorite toggling |
 
-Cross-store dependency: `chatStore.fetchModels()` calls `window.electronAPI.agent.getModels()`. Model list lives in chat store; resolved model passed to `agentStore.sendMessages()`. No other cross-store IPC calls.
+Cross-store dependencies:
+- `chatStore.fetchModels()` calls `window.electronAPI.agent.getModels()`. Model list lives in chat store; resolved model passed to `agentStore.sendMessages()`.
+- `chatStore.getModel()` and `getMaxContext()` resolve the active model ID against `chatStore.models` (OpenRouter) first, then fall back to `settingsStore.getState().settings.customModels`. Direct access to the vanilla store singleton — no React dependency required.
 
 ## Cross-Module Flows
 
@@ -91,12 +93,13 @@ Triggered by Cmd+Enter in `ShortcutsPlugin` (`app/src/editor/plugins/shortcuts-p
 
 1. `chatStore.promoteDraft()` — if draft exists: `window.electronAPI.database.createChat(draft)` → navigate to `/chat/$id`
 2. `chatStore.getMessages()` → `exportChatContent(text, messages, images)` (`app/src/ipc/handlers/messages/message-serializer.ts`) → `Message[]` with interleaved text and image `ContentPart[]`
-3. `chatStore.getModel()` → resolves active model ID → `OpenRouterModel`
-4. `agentStore.sendMessages(messages, model)` — registers IPC listeners (chunk / error / end) → `window.electronAPI.agent.stream(messages, model)`
+3. `chatStore.getModel()` → resolves active `Model` (OpenRouter or custom — see Model Selection flow)
+4. `agentStore.sendMessages(messages, model: Model)` — registers IPC listeners (chunk / error / end) before invoke → `window.electronAPI.agent.stream(messages, model)`
 5. `server.ts` (`app/src/ipc/server.ts`) intercepts: `resolveMessages(messages)` (`app/src/ipc/handlers/messages/message-resolver.ts`) → reads `database/images/` → converts `type: 'image'` ContentParts to `type: 'image_url'` with base64 data URLs
-6. `agent.stream()` (`app/src/ipc/handlers/agent.ts`) → `Agent.stream()` → `LLMModel.stream()` → OpenAI SDK streaming over OpenRouter
-7. Each chunk: `agent:stream:chunk` event → `agentStore._processStreamChunk()` → appends to `assistantResponse` → `StreamingPlugin` (`app/src/editor/plugins/streaming-plugin/streaming-plugin.tsx`) appends to editor with `{ tag: 'streaming' }`
-8. `agent:stream:end` event → `agentStore.isStreaming = false` → `StreamingPlugin` inserts user `MessageBadgeNode` + empty `ParagraphNode`
+6. `createModelConfig(model)` in `app/src/ipc/handlers/agent.ts` — dispatches by `model.source`: custom models use their own connection params; OpenRouter models use global API key from settings + fixed base URL
+7. `Agent.stream(modelConfig)` → `LLMModel.stream()` → OpenAI SDK streaming
+8. Each chunk: `agent:stream:chunk` event → `agentStore._processStreamChunk()` → `StreamingPlugin` (`app/src/editor/plugins/streaming-plugin/streaming-plugin.tsx`) appends to editor with `{ tag: 'streaming' }`
+9. `agent:stream:end` event → `agentStore.isStreaming = false` → `StreamingPlugin` inserts user `MessageBadgeNode` + empty `ParagraphNode`
 
 ### Editor ↔ DB Sync
 
@@ -139,6 +142,16 @@ sequenceDiagram
 
 **LLM consumption:** `resolveMessages()` (`app/src/ipc/handlers/messages/message-resolver.ts`) converts `type: 'image'` ContentParts to base64 data URLs before passing to `agent.stream()`
 
+### Model Selection
+
+1. App mount → `chatStore.fetchModels()` → `window.electronAPI.agent.getModels()` → `app/src/ipc/handlers/agent.ts` maps OpenRouter SDK response to internal `OpenRouterModel[]` → cached in `chatStore.models`
+2. User opens `ModelSelectorDropdown` (`app/src/components/chat/model-selector-dropdown.tsx`) — `Popover` containing `Command` (cmdk). Merges `settings.customModels` (custom, first) + `chatStore.models` (OpenRouter) into unified `Model[]`
+3. Two groups inside `CommandList`:
+   - **Favorites** — resolved from `settings.favoriteModelIds[]`, shown only when non-empty
+   - **All Models** — complete unified list; each row shows name, `custom` badge if `source === 'custom'`, star toggle, checkmark if active
+4. Model selection: `chatStore.setLLMModel(modelId)` → updates `model` field on active draft/chat. Favorite toggle: `settingsStore.toggleFavoriteModel(modelId)` — optimistic update, popover stays open
+5. On send: `chatStore.getModel()` resolves stored ID from `chatStore.models` first, then `settingsStore.getState().settings.customModels` — returns `Model | undefined`
+
 ### Draft Promotion
 
 1. `DraftPage` mounts → `chatStore.initDraft()` → in-memory `DraftChat` (no DB write, no UUID)
@@ -148,12 +161,6 @@ sequenceDiagram
    - Cmd+Enter / Send button → `promoteDraft()` then `sendMessages()`
 3. `chatStore.promoteDraft()` → `window.electronAPI.database.createChat(draft)` → backend generates UUID + timestamps
 4. Returns `SavedChat` → set as `currentChat`, clear `currentDraft` → navigate to `/chat/$id`
-
-### Model Selection
-
-1. App mount → `chatStore.fetchModels()` → `window.electronAPI.agent.getModels()` → OpenRouter SDK → `models[]` cached in `chatStore`
-2. User selects model in `ModelSelectorDropdown` (`app/src/components/chat/model-selector-dropdown.tsx`) → `chatStore.setLLMModel(modelId)` → updates `model` field on active draft/chat
-3. On send: `chatStore.getModel()` → resolves model ID → `OpenRouterModel` → passed to `agentStore.sendMessages()`
 
 ## Routes
 
@@ -189,7 +196,10 @@ sequenceDiagram
 | `CreateChatInput`, `UpdateChatInput` | `app/src/types/TChat.ts` | Chat creation and update payloads |
 | `MessageMetadata`, `MessageRole` | `app/src/types/TMessage.ts` | Message turn markers with byte offsets |
 | `CollapsibleBlockSection` | `app/src/types/TCollapsibleBlock.ts` | Collapsible node ranges with absolute byte offsets |
-| `Settings` | `app/src/types/TSettings.ts` | App settings (appearance, API key, file exclusions, image size limit, skills path) |
+| `Settings` | `app/src/types/TSettings.ts` | App settings (appearance, API key, file exclusions, image size, skills path, model favorites, custom models) |
+| `Model`, `OpenRouterModel`, `CustomModel` | `app/src/types/TModel.ts` | Unified model hierarchy — `source` discriminant (`'openrouter'` \| `'custom'`) drives dispatch at send time |
+| `ModelConfig` | `app/src/types/TModel.ts` | Agent-agnostic connection config constructed by IPC, consumed by `LLMModel` |
+| `CostDetails` | `app/src/types/TModel.ts` | Token and cost breakdown — infrastructure retained for future display; costs currently zeroed |
 | `CommandManifest`, `RegisteredCommand`, `CommandInput` | `app/src/types/TCommand.ts` | Custom command schema |
 | `FileTreeItem` | `app/src/types/TFileTree.ts` | Recursive file tree structure for file-based commands |
 | `FileContent` | `app/src/types/TFileTree.ts` | File read result (path, name, extension, content) |

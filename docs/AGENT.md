@@ -1,17 +1,21 @@
 # Agent Module
 
-**Path:**
-- `app/src/agent/agent.ts` — orchestrator, tool call loop
-- `app/src/agent/llm.ts` — LLMModel: OpenAI SDK streaming, chunk processing
-- `app/src/agent/tools-engine.ts` — dispatches tool calls to BaseTool implementations
-- `app/src/agent/tools/base-tool.ts` — LangChain wrapper, schema gen, invoke
-- `app/src/agent/types/TEvent.ts` — AgentEvent union (Answer, Tool, Usage, Error)
-- `app/src/agent/types/TMessage.ts` — Message types (System, Human, AI, Tool, ContentPart)
-- `app/src/agent/types/TModel.ts` — ModelConfig with cost calculation
-- `app/src/agent/types/TTools.ts` — ToolCall: arg accumulation, result serialization
-- `app/src/ipc/handlers/agent.ts` — IPC boundary: instantiates Agent, manages AbortController, converts prices
+```
+app/src/agent/
+├── agent.ts              → orchestrator, tool call loop
+├── llm.ts                → LLMModel: OpenAI SDK streaming, chunk processing
+├── tools-engine.ts       → dispatches tool calls to BaseTool implementations
+├── tools/
+│   └── base-tool.ts      → LangChain wrapper, schema gen, invoke
+└── types/
+    ├── TEvent.ts          → AgentEvent union (Answer, Tool, Usage, Error)
+    ├── TMessage.ts        → Message types (System, Human, AI, Tool)
+    └── TTools.ts          → ToolCall: arg accumulation, result serialization
+```
 
-LLM streaming engine. Receives a ready-to-send `Message[]` and a `ModelConfig`, emits a stream of JSON-serialized `AgentEvent`.
+Consumes shared types from `app/src/types/TModel.ts` (`ModelConfig`, `CostDetails`).
+
+LLM streaming engine. Receives a ready-to-send `Message[]` and a `ModelConfig`, emits a stream of JSON-serialized `AgentEvent`. The `ModelConfig` is source-agnostic — it carries only `model_id`, `base_url`, and an optional `api_key`. Pricing and provider-specific logic live upstream in the IPC layer.
 
 Full end-to-end flow: `docs/OVERVIEW.md` → Send Message.
 
@@ -20,22 +24,21 @@ Full end-to-end flow: `docs/OVERVIEW.md` → Send Message.
 - LLM streaming lifecycle (request, chunk processing, cancellation)
 - Event protocol (JSON-serialized AgentEvent union)
 - Tool execution framework (ToolsEngine, BaseTool, tool call loop)
-- Model configuration and cost calculation (ModelConfig)
 
 ## What the Module Receives and Emits
 
 **Receives** (from `app/src/ipc/handlers/agent.ts`):
-- `Message[]` — array of already-resolved messages. Images are base64 data URLs, not UUIDs. The agent knows nothing about disk files.
-- `ModelConfig` — model identity, pricing, API key, OpenRouter base URL
+- `Message[]` — array of already-resolved messages. Images are base64 data URLs, never UUIDs. The agent knows nothing about disk files.
+- `ModelConfig` — connection details: `model_id`, `base_url`, and optional `api_key`. No pricing information; the agent is source‑agnostic.
 - `AbortSignal` — for cancellation
 
 **Emits**: an `AsyncGenerator<string>` where each string is a JSON-serialized `AgentEvent`. Types defined in `app/src/agent/types/TEvent.ts`:
 
 | Type | When | Key Content |
-|------|-------|-------------|
+|------|------|-------------|
 | `answer` | Each LLM content token | `content: string` (delta) |
 | `tool` | Tool call lifecycle | `name`, `status` (`start`/`pending`/`end`/`error`), `result?` |
-| `usage` | After stream ends | `prompt_tokens`, `completion_tokens`, calculated costs |
+| `usage` | After stream ends | `prompt_tokens`, `completion_tokens`, token counts with **zeroed costs** (cost calculation removed from active path; infrastructure retained) |
 | `error` | On stream or tool error | `content: string` |
 
 ## Internal Mechanics
@@ -68,4 +71,5 @@ The complete infrastructure (`ToolsEngine`, `BaseTool`, tool call loop) exists b
 ## Current State & Gotchas
 
 - **No tools are registered.** The framework exists but is not used.
-- **`usage` event not displayed.** Costs are calculated and emitted but the frontend stores them in `rawChunks` without displaying them.
+- **Costs are zeroed at source.** The agent still emits `UsageEvent`s with `input_cost`, `output_cost`, and `total_cost` fields, but all values are `0`. The `CostDetails` infrastructure (type, `BaseTool.cost_details` field) is retained for a future cost‑display feature. Removing the zero‑cost emission would break the event stream contract.
+- **`BaseTool.cost_details` is never populated.** Even if tools are registered later, the tool‑execution path in `ToolsEngine` does not currently set `cost_details` on any tool. The `usage` event after a tool run is therefore never emitted. This is a future integration point, not a bug.

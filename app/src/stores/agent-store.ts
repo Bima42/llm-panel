@@ -1,7 +1,7 @@
 import { createStore } from 'zustand/vanilla';
 import { AgentEvent } from '@/agent/types/TEvent';
 import { Message } from '@/agent/types/TMessage';
-import { Model as OpenRouterModel } from '@openrouter/sdk/models';
+import { Model } from '@/types/TModel';
 
 export interface AgentStoreState {
     messages: Message[];
@@ -10,7 +10,7 @@ export interface AgentStoreState {
     isStreaming: boolean;
     streamingMessageId: string | null;
 
-    sendMessages: (messages: Message[], model: OpenRouterModel) => void;
+    sendMessages: (messages: Message[], model: Model) => void;
     cancelStream: () => void;
     _processStreamChunk: (chunk: string) => void;
     _processStreamError: (error: string) => void;

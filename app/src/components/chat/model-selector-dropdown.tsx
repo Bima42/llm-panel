@@ -1,176 +1,176 @@
-import { useEffect, useState, useRef } from 'react';
-import { Check, Loader2, Search } from 'lucide-react';
+import { useState } from 'react';
+import { Check, Star } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { useChatStore } from '@/providers/store-provider';
-import { Model as OpenRouterModel } from '@openrouter/sdk/models';
+    Command,
+    CommandEmpty,
+    CommandGroup,
+    CommandInput,
+    CommandItem,
+    CommandList,
+    CommandSeparator,
+} from '@/components/ui/command';
+import { Badge } from '@/components/ui/badge';
+import { useChatStore, useSettingsStore } from '@/providers/store-provider';
+import { Model } from '@/types/TModel';
+import { cn } from '@/lib/utils';
 
-interface ModelSearchInputProps {
-  searchTerm: string;
-  setSearchTerm: (term: string) => void;
-  onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void;
+interface ModelRowProps {
+    model: Model;
+    prefix: 'fav' | 'all';
+    isSelected: boolean;
+    isFavorite: boolean;
+    onSelect: (id: string) => void;
+    onToggleFavorite: (id: string) => void;
 }
 
-const ModelSearchInput = ({ searchTerm, setSearchTerm, onKeyDown }: ModelSearchInputProps) => (
-  <div className="p-2 border-b border-border">
-    <div className="relative" onClick={(e) => e.preventDefault()}>
-      <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-      <input
-        type="text"
-        placeholder="Search model..."
-        value={searchTerm}
-        onChange={(e) => setSearchTerm(e.target.value)}
-        onKeyDown={onKeyDown}
-        className="pl-8 w-full h-9 rounded-md bg-transparent border border-input text-xs text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-        autoFocus
-      />
-    </div>
-  </div>
+const ModelRow = ({
+    model,
+    prefix,
+    isSelected,
+    isFavorite,
+    onSelect,
+    onToggleFavorite,
+}: ModelRowProps) => (
+    <CommandItem
+        value={`${prefix}-${model.id}`}
+        keywords={[model.name]}
+        onSelect={() => onSelect(model.id)}
+        className="group flex items-center justify-between gap-2 py-2 rounded-sm"
+    >
+        <div className="flex items-center gap-2 min-w-0">
+            <span className="truncate text-xs">{model.name}</span>
+            {model.source === 'custom' && (
+                <Badge variant="secondary" className="text-[8px] px-1 rounded">
+                    custom
+                </Badge>
+            )}
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+            <div
+                role="button"
+                tabIndex={-1}
+                onPointerDown={(e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    onToggleFavorite(model.id);
+                }}
+                className={cn(
+                    'p-0.5 rounded cursor-pointer transition-colors',
+                    'opacity-0 group-hover:opacity-100 group-data-[selected=true]:opacity-100',
+                    isFavorite
+                        ? 'text-blue-500 hover:text-blue-400'
+                        : 'text-muted-foreground hover:text-foreground'
+                )}
+            >
+                <Star className={cn('!h-3.5 !w-3.5', isFavorite && 'fill-blue-500')} />
+            </div>
+            <Check
+                className={cn(
+                    '!h-3.5 !w-3.5 transition-opacity',
+                    isSelected ? 'opacity-100 text-blue-500' : 'opacity-0'
+                )}
+            />
+        </div>
+    </CommandItem>
 );
-
-interface ModelListItemProps {
-  model: OpenRouterModel;
-  isSelected: boolean;
-  onSelect: () => void;
-}
-
-const ModelListItem = ({ model, isSelected, onSelect }: ModelListItemProps) => (
-  <DropdownMenuItem
-    key={model.id}
-    onClick={onSelect}
-    className="cursor-pointer px-3 py-2 text-sm hover:bg-accent focus:bg-accent outline-none flex items-center justify-between"
-  >
-    <div className="text-xs truncate text-foreground/70">{model.name}</div>
-    {isSelected && <Check className="h-4 w-4 text-primary flex-shrink-0 ml-2" />}
-  </DropdownMenuItem>
-);
-
-interface ModelListProps {
-  isLoading: boolean;
-  error: string | null;
-  models: OpenRouterModel[];
-  selectedModelId?: string;
-  onSelectModel: (modelId: string) => void;
-}
-
-const ModelList = ({ isLoading, error, models, selectedModelId, onSelectModel }: ModelListProps) => {
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-8 text-muted-foreground">
-        <Loader2 className="h-5 w-5 animate-spin mr-2" />
-        <span className="text-sm">Loading models...</span>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="px-4 py-6 text-center">
-        <p className="text-sm text-destructive mb-2">Failed to load models</p>
-        <p className="text-xs text-muted-foreground">{error}</p>
-      </div>
-    );
-  }
-
-  if (models.length === 0) {
-    return (
-      <div className="px-4 py-6 text-center">
-        <p className="text-sm text-muted-foreground">No models found</p>
-      </div>
-    );
-  }
-
-  return (
-    <>
-      {models.map((model) => (
-        <ModelListItem
-          key={model.id}
-          model={model}
-          isSelected={model.id === selectedModelId}
-          onSelect={() => onSelectModel(model.id)}
-        />
-      ))}
-    </>
-  );
-};
 
 interface ModelSelectorDropdownProps {
-  children: React.ReactNode;
-  disabled?: boolean;
+    children: React.ReactNode;
+    disabled?: boolean;
 }
 
 export const ModelSelectorDropdown = ({ children, disabled }: ModelSelectorDropdownProps) => {
-  const [searchTerm, setSearchTerm] = useState('');
-  const [isOpen, setIsOpen] = useState(false);
-  const contentRef = useRef<HTMLDivElement>(null);
+    const [open, setOpen] = useState(false);
+    const { models, isLoadingModels, modelsError, setLLMModel, getModel } = useChatStore((s) => s);
+    const { settings, toggleFavoriteModel } = useSettingsStore((s) => s);
 
-  const { 
-      models, 
-      isLoadingModels, 
-      modelsError, 
-      setLLMModel,
-      getModel
-  } = useChatStore((state) => state);
+    const activeModel = getModel();
+    const favoriteIds = settings?.favoriteModelIds ?? [];
+    const customModels = settings?.customModels ?? [];
 
-  useEffect(() => {
-    if (!isOpen) {
-      setSearchTerm('');
-    }
-  }, [isOpen]);
+    const allModels: Model[] = [...customModels, ...models];
 
-  const filteredModels = models.filter((model) =>
-    model.name.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+    const favorites = favoriteIds
+        .map((id) => allModels.find((m) => m.id === id))
+        .filter((m): m is Model => !!m);
 
-  const handleSelectModel = (modelId: string) => {
-    setLLMModel(modelId);
-    setIsOpen(false);
-  };
+    const handleSelect = (modelId: string) => {
+        setLLMModel(modelId);
+        setOpen(false);
+    };
 
-  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    e.stopPropagation();
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      const firstItem = contentRef.current?.querySelector('[role="menuitem"]');
-      if (firstItem) {
-        (firstItem as HTMLElement).focus();
-      }
-    }
-  };
-
-  const activeModel = getModel();
-
-  return (
-    <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
-      <DropdownMenuTrigger asChild disabled={disabled}>
-        <div>{children}</div>
-      </DropdownMenuTrigger>
-
-      <DropdownMenuContent
-        ref={contentRef}
-        align="end"
-        className="w-96 bg-card border border-border shadow-md p-0"
-      >
-        <ModelSearchInput
-          searchTerm={searchTerm}
-          setSearchTerm={setSearchTerm}
-          onKeyDown={handleInputKeyDown}
-        />
-        <ScrollArea className="h-[400px]">
-          <ModelList
-            isLoading={isLoadingModels}
-            error={modelsError}
-            models={filteredModels}
-            selectedModelId={activeModel?.id}
-            onSelectModel={handleSelectModel}
-          />
-        </ScrollArea>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+    return (
+        <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger asChild disabled={disabled}>
+                {children}
+            </PopoverTrigger>
+            <PopoverContent
+                align="end"
+                className={cn(
+                    'w-96 p-0 gap-0 rounded-md',
+                    'bg-card text-foreground',
+                    'border border-border shadow-xl ring-0'
+                )}
+            >
+                <Command
+                    className={cn(
+                        'bg-transparent',
+                        '[&_[cmdk-input-wrapper]]:border-b-border',
+                        '[&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group-heading]]:font-medium'
+                    )}
+                >
+                    <CommandInput placeholder="Search model..." />
+                    <CommandList className="max-h-[400px] p-1">
+                        {isLoadingModels && (
+                            <div className="py-6 text-center text-xs text-muted-foreground">
+                                Loading models...
+                            </div>
+                        )}
+                        {modelsError && (
+                            <div className="py-6 px-4 text-center text-xs text-destructive">
+                                {modelsError}
+                            </div>
+                        )}
+                        {!isLoadingModels && !modelsError && (
+                            <>
+                                <CommandEmpty>No model found.</CommandEmpty>
+                                {favorites.length > 0 && (
+                                    <>
+                                        <CommandGroup heading="Favorites">
+                                            {favorites.map((m) => (
+                                                <ModelRow
+                                                    key={`fav-${m.id}`}
+                                                    model={m}
+                                                    prefix="fav"
+                                                    isSelected={m.id === activeModel?.id}
+                                                    isFavorite
+                                                    onSelect={handleSelect}
+                                                    onToggleFavorite={toggleFavoriteModel}
+                                                />
+                                            ))}
+                                        </CommandGroup>
+                                        <CommandSeparator className="my-1" />
+                                    </>
+                                )}
+                                <CommandGroup>
+                                    {allModels.map((m) => (
+                                        <ModelRow
+                                            key={m.id}
+                                            model={m}
+                                            prefix="all"
+                                            isSelected={m.id === activeModel?.id}
+                                            isFavorite={favoriteIds.includes(m.id)}
+                                            onSelect={handleSelect}
+                                            onToggleFavorite={toggleFavoriteModel}
+                                        />
+                                    ))}
+                                </CommandGroup>
+                            </>
+                        )}
+                    </CommandList>
+                </Command>
+            </PopoverContent>
+        </Popover>
+    );
 };

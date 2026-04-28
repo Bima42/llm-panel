@@ -1,6 +1,6 @@
 import { ErrorEvent } from './types/TEvent';
 import { Message } from './types/TMessage';
-import { ModelConfig } from './types/TModel';
+import { ModelConfig } from '@/types/TModel';
 import { LLMModel } from './llm';
 import { BaseTool } from './tools/base-tool';
 

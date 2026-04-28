@@ -1,7 +1,7 @@
 import OpenAI from 'openai';
 import { AIMessage, Message } from './types/TMessage';
 import { AgentEvent, AnswerEvent, ErrorEvent } from './types/TEvent';
-import { ModelConfig } from './types/TModel';
+import { ModelConfig } from '@/types/TModel';
 import { ToolCall } from './types/TTools';
 import { BaseTool } from './tools/base-tool';
 import { ToolsEngine } from './tools-engine';
@@ -115,12 +115,15 @@ export class LLMModel {
             case 'usage': {
                 const usage = chunk.usage;
                 if (!usage) return null;
-                const cost_details = this.model.calculateCost(usage.prompt_tokens, usage.completion_tokens);
                 return {
                     id: message_id,
                     type: 'usage',
                     usage_type: 'chat',
-                    ...cost_details
+                    prompt_tokens: usage.prompt_tokens,
+                    completion_tokens: usage.completion_tokens,
+                    input_cost: 0,
+                    output_cost: 0,
+                    total_cost: 0,
                 };
             }
             case 'answer': {

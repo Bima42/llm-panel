@@ -1,5 +1,6 @@
 import { createStore } from 'zustand/vanilla';
 import { Settings } from '@/types/TSettings';
+import { CustomModel } from '@/types/TModel';
 
 export interface SettingsStoreState {
   settings: Settings | null;
@@ -8,11 +9,14 @@ export interface SettingsStoreState {
   isValidatingKey: boolean;
   validationError: string | null;
 
-  // Actions
   loadSettings: () => Promise<void>;
   updateSettings: (settings: Partial<Settings>) => Promise<void>;
   validateApiKey: (apiKey: string) => Promise<{ success: boolean; error?: string }>;
   setApiKey: (apiKey: string) => Promise<void>;
+  toggleFavoriteModel: (modelId: string) => Promise<void>;
+  addCustomModel: (model: CustomModel) => Promise<void>;
+  updateCustomModel: (id: string, model: CustomModel) => Promise<void>;
+  deleteCustomModel: (id: string) => Promise<void>;
   reset: () => void;
 }
 
@@ -30,10 +34,7 @@ export const settingsStore = createStore<SettingsStoreState>()((set, get) => ({
       set({ settings, isLoading: false });
     } catch (error: any) {
       console.error('Failed to load settings:', error);
-      set({ 
-        error: error.message || 'Failed to load settings', 
-        isLoading: false 
-      });
+      set({ error: error.message || 'Failed to load settings', isLoading: false });
     }
   },
 
@@ -74,6 +75,46 @@ export const settingsStore = createStore<SettingsStoreState>()((set, get) => ({
     if (result.success) {
       await get().updateSettings({ openRouterApiKey: apiKey });
     }
+  },
+
+  toggleFavoriteModel: async (modelId: string) => {
+    const current = get().settings;
+    if (!current) return;
+
+    const currentFavorites = current.favoriteModelIds ?? [];
+    const isFavorite = currentFavorites.includes(modelId);
+    const favoriteModelIds = isFavorite
+      ? currentFavorites.filter((id) => id !== modelId)
+      : [...currentFavorites, modelId];
+
+    await get().updateSettings({ favoriteModelIds });
+  },
+
+  addCustomModel: async (model: CustomModel) => {
+    const current = get().settings;
+    if (!current) return;
+
+    const customModels = [...(current.customModels ?? []), model];
+    await get().updateSettings({ customModels });
+  },
+
+  updateCustomModel: async (id: string, model: CustomModel) => {
+    const current = get().settings;
+    if (!current) return;
+
+    const customModels = (current.customModels ?? []).map((m) =>
+      m.id === id ? model : m
+    );
+    await get().updateSettings({ customModels });
+  },
+
+  deleteCustomModel: async (id: string) => {
+    const current = get().settings;
+    if (!current) return;
+
+    const customModels = (current.customModels ?? []).filter((m) => m.id !== id);
+    const favoriteModelIds = (current.favoriteModelIds ?? []).filter((fid) => fid !== id);
+    await get().updateSettings({ customModels, favoriteModelIds });
   },
 
   reset: () => {

@@ -9,7 +9,7 @@ JSON file-based persistence layer. Each entity is a single JSON file on disk. No
 - All filesystem reads/writes for persisted data (chats, settings, images)
 - Folder structure initialization at startup
 - Mutex-based write locking for concurrent chat updates
-- Default settings generation
+- Backwards-compatibility merge for settings
 - Image file I/O (save, read, delete) with size validation
 - Data model shapes (what gets stored and how)
 
@@ -45,7 +45,7 @@ Full offset mechanics: `docs/OVERVIEW.md` → Global Conventions and `docs/NODES
 
 | Function | Behavior |
 |----------|----------|
-| `getSettings()` | Read `settings.json`, parse, return. Falls back to `DEFAULT_SETTINGS` silently on any read error — no crash, no error propagation. |
+| `getSettings()` | Read `settings.json`, parse, and merge: `{ ...DEFAULT_SETTINGS, ...parsed }`. This is the backwards-compatibility mechanism. Older files missing new fields (like custom models or favorites) silently receive the default empty arrays. Falls back entirely to `DEFAULT_SETTINGS` on read error. |
 | `updateSettings(settings)` | Overwrite entire `settings.json` with the provided object. Full replacement, not merge. |
 
 `updateSettings` receives the FULL `Settings` object. The frontend `settingsStore.updateSettings()` merges partials before calling IPC.
@@ -91,8 +91,8 @@ Chat updates use a per-ID mutex from `async-mutex` to prevent concurrent writes.
 
 ## Current State & Gotchas
 
+- **No schema migration for chats.** If `SavedChat` shapes change, existing files on disk are not migrated. Old files load with missing fields. (Settings, however, are protected by the spread-merge against `DEFAULT_SETTINGS` on every read).
 - **No schema validation on read.** JSON files are cast directly to TypeScript types. Corrupted or manually edited files with wrong shapes produce runtime errors downstream, not at the database layer.
-- **No migration system.** If `Settings` or `SavedChat` shapes change, existing files on disk are not migrated. Old files load with missing fields. The `DEFAULT_SETTINGS` fallback in `getSettings()` partially mitigates this for settings.
 - **Settings read on every `createChat` and every `images.save`.** Both are filesystem reads per operation. Not a performance issue in practice.
 - **Mutex map grows unbounded.** `chatLocks` entries are deleted when a lock is released, but entries persist for the duration of rapid successive updates. No periodic cleanup.
 - **Temp file cleanup is best-effort.** The `finally` block in `updateChat` tries to delete the temp file but swallows errors. Orphaned `.tmp` files could accumulate on repeated crashes.

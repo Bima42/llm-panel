@@ -17,7 +17,7 @@ React frontend for the Electron renderer process. Owns the component hierarchy, 
 
 ```
 app/index.html (#app)
-  → app/src/renderer.tsx (imports styles.css, creates TanStack router from routeTree.gen.ts)
+  → app/src/renderer.tsx (imports styles.css, creates TanStack router)
     → StoreProvider (wraps vanilla store singletons in React context)
       → ThemeProvider (loads settings, applies dark class — renders null until ready)
         → RouterProvider (TanStack)
@@ -36,7 +36,7 @@ Bridges Zustand vanilla stores (module-level singletons, `createStore()` from `z
 
 ## Routing
 
-File-based via TanStack Router. Route tree auto-generated into `app/src/routeTree.gen.ts` by `@tanstack/router-plugin`.
+File-based via TanStack Router. Route tree auto-generated into `app/src/routeTree.gen.ts`.
 
 | Route | File | Component |
 |-------|------|-----------|
@@ -64,7 +64,7 @@ Groups chats by Today / Yesterday / This Week / All via `app/src/lib/date.ts` he
 
 ### SettingsPage (`app/src/components/settings/settings-page.tsx`)
 
-Four sections composed vertically: `AppearanceSwitcher` (Radix Tabs), `OpenRouterApiKeyManager`, `SkillsPathPicker`, `FileExclusionsSet` (opens `FileIgnoreDialog`).
+Sidebar navigation layout driving a main scrollable content area. The sidebar state determines which group of manager components (General, Models, Commands) is mounted in the scroll area.
 
 ## Chat Component (`app/src/components/chat/chat.tsx`)
 
@@ -82,9 +82,16 @@ The batching bridge between `SyncCollapsibleBlocksPlugin` (editor) and `chatStor
 
 Full pipeline: `docs/OVERVIEW.md` → Editor ↔ DB Sync.
 
+## ModelSelectorDropdown (`app/src/components/chat/model-selector-dropdown.tsx`)
+
+Combobox pattern using `Popover` and `Command` (cmdk). Unifies custom models and OpenRouter models into a single searchable list.
+
+- **Two Groups:** Renders a "Favorites" group (resolved from `settingsStore.favoriteModelIds`) and an "All Models" group.
+- **Inline Actions:** Each row contains a star icon to toggle favorite status. The click handler stops event propagation, keeping the popover open while the list re-renders optimistically.
+
 ## Footer (`app/src/components/chat/footer.tsx`)
 
-Send button guard sequence: `isStreaming` → return. `currentDraft` → `promoteDraft()`. `getModel()` must resolve. `hasContent()` must be true. Then `agentStore.sendMessages(messages, model)`.
+Send button guard sequence: `isStreaming` → return. `currentDraft` → `promoteDraft()`. `getModel()` must resolve. `hasContent()` must be true. Then `agentStore.sendMessages(messages, model)`. The `model` passed is the unified `Model` type, not the SDK type.
 
 `TokenCounter` wraps `chatStore.getTokenCount()` and `chatStore.getMaxContext()` in `useMemo` to avoid re-renders on unrelated state changes.
 
@@ -97,22 +104,23 @@ Every page: `h-full flex flex-col bg-background`. `WindowTitleBar` (`app/src/com
 `WindowTitleBar` uses `WebkitAppRegion: 'drag'` as inline style on the bar, `no-drag` on interactive children. `pl-20` offsets content past macOS traffic lights.
 
 - **Chat/Draft pages:** Navbar + Chat (ScrollArea) + Footer
-- **History / Settings:** Header + scrollable content. No footer.
+- **History / Settings:** Header + flex layout with scrollable content areas. No footer.
 
 ## Conventions
 
 - **`<Link>` for all in-app navigation.** `useNavigate()` only for redirects (draft promotion).
-- **Confirmation before delete.** All destructive actions (delete chat) go through `ConfirmationDialog`.
+- **Confirmation before delete.** All destructive actions (delete chat, delete custom model) go through `ConfirmationDialog`.
 - **Sonner for toasts.** Position: `top-center`. Custom Lucide icons per variant.
 - **Loading via store `isLoading`.** Display `LoadingSpinner` or `Loader2`. No global error boundary — errors displayed inline from store `error` field.
-- **Radix for all interactive primitives.** Dialogs, dropdowns, tooltips, tabs, scroll areas — never custom implementations. Radix manages accessibility and keyboard navigation.
+- **Radix for all interactive primitives.** Dialogs, popovers, tooltips, tabs, scroll areas — never custom implementations. Radix manages accessibility and keyboard navigation.
 - **`cn()`, semantic tokens, Lucide PascalCase.** See `docs/OVERVIEW.md` → Global Conventions.
-- **`SimpleButton` is the standard interactive element.** `Button` (CVA-styled) is legacy — only in `ConfirmationDialog`. See `docs/DESIGN.md`.
+- **`SimpleButton` vs `Button`.** `SimpleButton` is the standard for quick actions (toolbars, footers, nav). `Button` (CVA-styled) is the standard for form actions, dialogs, and list items.
 
 ## Current State & Gotchas
 
 - **DraftPage promotes on first keystroke.** Any non-empty text edit triggers `promoteDraft()` → `createChat()` → navigation. Every started conversation immediately hits the DB.
-- **`ModelSelectorDropdown` renders all models without virtualization.** OpenRouter returns hundreds of models. Search filter mitigates rendering cost but not initial render.
+- **cmdk duplicate value prefixing.** Because a favorite model appears in both the "Favorites" and "All Models" groups, its `CommandItem` value is prefixed (`fav-{id}` and `all-{id}`). Without this, cmdk's internal selection state gets confused by duplicate values and keyboard navigation breaks.
+- **`ModelSelectorDropdown` renders all models without virtualization.** OpenRouter returns hundreds of models. The `CommandList` mitigates rendering cost via search filtering, but the initial render mounts all items.
 - **`ChatHistoryDropdown` fetches only if `chats.length === 0`.** New chats created after initial load won't appear until page navigation triggers a re-fetch.
 - **`FileIgnoreDialog` mounted twice independently.** Once in `Navbar` (per-chat exclusions), once in `FileExclusionsSet` (global settings). Separate instances, separate state.
 - **Window drag region is Electron-specific.** `WebkitAppRegion: 'drag'` has no effect in a browser context.

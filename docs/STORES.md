@@ -3,7 +3,7 @@
 **Path:**
 - `app/src/stores/chat-store.ts` — chat lifecycle, drafts, models, message construction
 - `app/src/stores/agent-store.ts` — streaming state, IPC listener orchestration
-- `app/src/stores/settings-store.ts` — settings CRUD, API key validation
+- `app/src/stores/settings-store.ts` — settings CRUD, API key validation, custom models, favorites
 - `app/src/stores/store-utils.ts` — `asyncAction` helper (unused)
 - `app/src/providers/store-provider.tsx` — React bridge (context + selector hooks)
 
@@ -24,6 +24,11 @@ const { currentChat, loadChat } = useChatStore((state) => state);
 
 **`resetAllStores()`**: Available on context. Calls each store's `reset()`/`resetConversation()`. Not currently wired to any UI trigger.
 
+### Cross-Store Access
+
+Because stores are vanilla singletons, they can read each other's state synchronously without React context. 
+Example: `chatStore` calls `settingsStore.getState().settings?.customModels` to resolve a model ID. This is the standard pattern for cross-store dependencies — direct access via `.getState()`, never through hooks.
+
 ## Chat Store (`app/src/stores/chat-store.ts`)
 
 The most complex store. Manages the full chat lifecycle: draft creation, promotion to saved chat, CRUD operations, model list, worktree selection, and message construction for LLM calls.
@@ -32,7 +37,15 @@ The most complex store. Manages the full chat lifecycle: draft creation, promoti
 
 - **`currentChat` and `currentDraft` are mutually exclusive.** Setting one clears the other. The "active context" is always `currentDraft || currentChat` — this pattern appears in `getModel()`, `getMessages()`, `getTokenCount()`, `getMaxContext()`, `hasContent()`, `setLLMModel()`, `selectWorktree()`.
 - **`messages` array is never empty.** `initDraft()` seeds with one `MessageMetadata` at offset 0. `updateCurrentChat()` pushes a default message if `updates.messages` is empty. This ensures the editor always has at least one message badge to render.
-- **Models are fetched once.** `fetchModels()` guards with `models.length > 0 || isLoadingModels`. No refetch UI. App restart required if model list changes.
+- **Models are fetched once.** `fetchModels()` guards with `models.length > 0 || isLoadingModels`. The store holds the unified `Model[]` type; SDK-to-internal mapping is delegated entirely to the backend.
+
+### Model Resolution
+
+`getModel()` and `getMaxContext()` resolve the active model ID against two distinct sources:
+1. The volatile OpenRouter list (`chatStore.models`)
+2. The persisted custom models list (`settingsStore.getState().settings.customModels`)
+
+This cross-store fallback unifies cloud and local models under a single interface for the sender and the UI.
 
 ### Optimistic Update Pattern
 
@@ -45,25 +58,20 @@ The most complex store. Manages the full chat lifecycle: draft creation, promoti
 
 **No rollback on DB failure.** Local state diverges from DB until next `loadChat()`. The assumption is that DB writes rarely fail, and the next load will reconcile.
 
-**Settings store differs** — it DOES rollback on failure. See Settings Store below.
-
 ### Message Construction
 
 The chat store is responsible for converting editor state into the `Message[]` format expected by the agent, but it delegates the actual construction:
 
 - `getMessages()` → calls `exportChatContent(text, messages, images)` from `app/src/ipc/handlers/messages/message-serializer.ts`
 - `getTokenCount()` → calls `messagesToText(messages)` (same file) then `countTokens()` from `app/src/lib/token-counter.ts`
-- `getMaxContext()` → resolves model's `contextLength` from cached `models[]`, defaults to 128000
 
 The store does NOT construct messages itself — it receives `text`, `messages`, and `images` from the editor sync pipeline and passes them to the serializer.
 
 ### Cross-Store IPC Calls
 
-`chatStore.fetchModels()` calls `window.electronAPI.agent.getModels()` — the agent IPC namespace. This is the most surprising case: the data (model list) lives in the chat store, but comes from the agent namespace. The resolved model is then passed to `agentStore.sendMessages()`.
+`chatStore.fetchModels()` calls `window.electronAPI.agent.getModels()` — the agent IPC namespace. The data (model list) lives in the chat store, but comes from the agent namespace.
 
-`settingsStore.validateApiKey()` also calls `window.electronAPI.agent.validateApiKey()` — logical since it validates an OpenRouter key, but it's a second cross-domain call to note.
-
-No other store makes cross-domain IPC calls.
+`settingsStore.validateApiKey()` also calls `window.electronAPI.agent.validateApiKey()`.
 
 ## Agent Store (`app/src/stores/agent-store.ts`)
 
@@ -74,7 +82,7 @@ Thin state holder — the actual streaming logic lives in the backend agent hand
 Full flow: `docs/OVERVIEW.md` → Send Message.
 
 The store's local participation:
-1. `sendMessages(messages, model)` — registers IPC listeners (chunk/error/end) before invoking `agent.stream()`
+1. `sendMessages(messages, model: Model)` — registers IPC listeners (chunk/error/end) before invoking `agent.stream()`
 2. `_processStreamChunk(chunk)` — parses JSON, appends `answer` events to `assistantResponse`
 3. `cancelStream()` — calls `agent.cancel()` + immediately sets `isStreaming = false`
 4. `_endStream()` — called by the `onStreamEnd` listener; sets `isStreaming = false`
@@ -85,7 +93,7 @@ The store's local participation:
 
 ## Settings Store (`app/src/stores/settings-store.ts`)
 
-Manages app settings with optimistic updates and API key validation.
+Manages app settings with optimistic updates, API key validation, and custom model preferences.
 
 ### Optimistic Update with Rollback
 
@@ -99,13 +107,21 @@ Unlike the chat store, the settings store **does rollback** on IPC failure:
 
 **Full replacement:** The backend overwrites `settings.json` entirely. The store must send the complete merged `Settings` object.
 
+### Custom Models & Favorites
+
+Four actions (`toggleFavoriteModel`, `addCustomModel`, `updateCustomModel`, `deleteCustomModel`) manage the user's model preferences.
+
+- **Delegated Persistence:** None of these actions call IPC directly. They construct the updated arrays and pass them to `updateSettings()`, inheriting its optimistic update and rollback mechanics.
+- **Orphan Prevention:** `deleteCustomModel` silently filters the deleted model's ID out of `favoriteModelIds`. This prevents invisible, orphaned favorites from persisting in the database.
+
 ### API Key Validation Chain
 
-`setApiKey(apiKey)` composes two actions: `validateApiKey(apiKey)` first (tests against OpenRouter API), then `updateSettings({ openRouterApiKey: apiKey })` only on success. The `OpenRouterApiKeyManager` component (`app/src/components/settings/api-key.tsx`) calls `validateApiKey` directly and handles `updateSettings` itself on blur.
+`setApiKey(apiKey)` composes two actions: `validateApiKey(apiKey)` first (tests against OpenRouter API), then `updateSettings({ openRouterApiKey: apiKey })` only on success.
 
 ## Conventions
 
 - **Optimistic-first updates.** `updateCurrentChat` and `updateSettings` apply changes locally before the IPC call. Only `settingsStore` implements rollback on failure.
+- **Schema Tolerance.** Store actions must use nullish coalescing (`?? []`) when reading settings arrays (like `customModels` or `favoriteModelIds`). Legacy `settings.json` files lack these fields, and the backend merge leaves them `undefined`.
 - **`isLoading` per-store.** Each store manages its own boolean. Actions set it `true` before IPC, `false` after resolution.
 - **Errors are strings.** `error: string | null` across all stores. Extracted from `catch(e: any) → e.message`. No structured error types.
 - **`reset()` on every store.** Returns state to initial values. Used by `resetAllStores()` in `StoreProvider`.

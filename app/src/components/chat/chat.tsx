@@ -90,7 +90,7 @@ export const Chat = ({ chat, onChatUpdate }: ChatProps) => {
     return (
         <div className="flex-1 min-h-0 overflow-hidden bg-chat-background">
             <ScrollArea className="h-full">
-                <div className="pl-3.5 pt-2">
+                <div className="pl-3.5 pt-2 pb-[95vh]">
                     <Editor
                         key={`${'id' in chat ? chat.id : 'draft'}`}
                         chat={chat}

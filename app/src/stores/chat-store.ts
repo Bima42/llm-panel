@@ -1,6 +1,7 @@
 import { createStore } from 'zustand/vanilla';
+import { settingsStore } from './settings-store';
 import { SavedChat, DraftChat, CreateChatInput, UpdateChatInput } from '@/types/TChat';
-import { Model as OpenRouterModel } from '@openrouter/sdk/models';
+import { Model } from '@/types/TModel';
 import { MessageMetadata } from '@/types/TMessage';
 import { Message } from '@/agent/types/TMessage';
 import { exportChatContent, messagesToText } from '@/ipc/handlers/messages/message-serializer';
@@ -17,7 +18,7 @@ export interface ChatStoreState {
     isLoading: boolean;
     error: string | null;
 
-    models: OpenRouterModel[];
+    models: Model[];
     isLoadingModels: boolean;
     modelsError: string | null;
 
@@ -34,7 +35,7 @@ export interface ChatStoreState {
 
     setCurrentChat: (chat: SavedChat | null) => void;
     setLLMModel: (modelId: string) => Promise<void>;
-    getModel: () => OpenRouterModel | undefined;
+    getModel: () => Model | undefined;
     getMessages: () => Message[];
     getTokenCount: () => number;
     getMaxContext: () => number;
@@ -115,10 +116,7 @@ export const chatStore = createStore<ChatStoreState>()((set, get) => ({
     updateDraft: (updates: Partial<DraftChat>) => {
         const currentDraft = get().currentDraft;
         if (!currentDraft) return;
-
-        set({
-            currentDraft: { ...currentDraft, ...updates }
-        });
+        set({ currentDraft: { ...currentDraft, ...updates } });
     },
 
     promoteDraft: async () => {
@@ -131,14 +129,12 @@ export const chatStore = createStore<ChatStoreState>()((set, get) => ({
         set({ isLoading: true });
         try {
             const newChat = await window.electronAPI.database.createChat(draft);
-
             set((state) => ({
                 currentChat: newChat,
                 currentDraft: null,
                 chats: [newChat, ...state.chats],
                 isLoading: false
             }));
-
             return newChat.id;
         } catch (e: any) {
             console.error('Failed to promote draft:', e);
@@ -162,9 +158,7 @@ export const chatStore = createStore<ChatStoreState>()((set, get) => ({
         set({ isLoading: true, error: null });
         try {
             const newChat = await window.electronAPI.database.createChat(input);
-            set((state) => ({
-                chats: [newChat, ...state.chats]
-            }));
+            set((state) => ({ chats: [newChat, ...state.chats] }));
             return newChat;
         } catch (e: any) {
             console.error('Failed to create chat:', e);
@@ -201,7 +195,6 @@ export const chatStore = createStore<ChatStoreState>()((set, get) => ({
         set({ isLoading: true, error: null });
         try {
             await window.electronAPI.database.deleteChat(id);
-
             set((state) => {
                 const newState: Partial<ChatStoreState> = {
                     chats: state.chats.filter((chat) => chat.id !== id)
@@ -225,7 +218,6 @@ export const chatStore = createStore<ChatStoreState>()((set, get) => ({
 
     setLLMModel: async (modelId: string) => {
         const { currentDraft, currentChat, updateDraft, updateCurrentChat } = get();
-
         if (currentDraft) {
             updateDraft({ model: modelId });
         } else if (currentChat) {
@@ -235,10 +227,14 @@ export const chatStore = createStore<ChatStoreState>()((set, get) => ({
 
     getModel: () => {
         const { currentDraft, currentChat, models } = get();
-        const activeContext = currentDraft || currentChat;
-        if (!activeContext) return undefined;
+        const active = currentDraft || currentChat;
+        if (!active) return undefined;
 
-        return models.find((m) => m.id === activeContext.model);
+        const openRouterMatch = models.find((m) => m.id === active.model);
+        if (openRouterMatch) return openRouterMatch;
+
+        const customModels = settingsStore.getState().settings?.customModels ?? [];
+        return customModels.find((m) => m.id === active.model);
     },
 
     getMessages: () => {
@@ -257,8 +253,13 @@ export const chatStore = createStore<ChatStoreState>()((set, get) => ({
         const { currentDraft, currentChat, models } = get();
         const active = currentDraft || currentChat;
         if (!active) return DEFAULT_MAX_CONTEXT;
-        const model = models.find((m) => m.id === active.model);
-        return model?.contextLength ?? DEFAULT_MAX_CONTEXT;
+
+        const openRouterMatch = models.find((m) => m.id === active.model);
+        if (openRouterMatch) return openRouterMatch.contextLength ?? DEFAULT_MAX_CONTEXT;
+
+        const customModels = settingsStore.getState().settings?.customModels ?? [];
+        const customMatch = customModels.find((m) => m.id === active.model);
+        return customMatch?.contextLength ?? DEFAULT_MAX_CONTEXT;
     },
 
     hasContent: () => {
@@ -270,18 +271,12 @@ export const chatStore = createStore<ChatStoreState>()((set, get) => ({
 
     fetchModels: async () => {
         if (get().models.length > 0 || get().isLoadingModels) return;
-
         set({ isLoadingModels: true, modelsError: null });
         try {
             const models = await window.electronAPI.agent.getModels();
-            set({
-                models,
-                isLoadingModels: false,
-                modelsError: null
-            });
+            set({ models, isLoadingModels: false, modelsError: null });
         } catch (error: any) {
-            const errorMessage = error.message || 'Failed to fetch models';
-            set({ isLoadingModels: false, modelsError: errorMessage });
+            set({ isLoadingModels: false, modelsError: error.message || 'Failed to fetch models' });
         }
     },
 
@@ -291,7 +286,6 @@ export const chatStore = createStore<ChatStoreState>()((set, get) => ({
             if (!result.path) return;
 
             const { currentDraft, currentChat, updateDraft, updateCurrentChat } = get();
-
             if (currentDraft) {
                 updateDraft({ worktree: result.path });
             } else if (currentChat) {

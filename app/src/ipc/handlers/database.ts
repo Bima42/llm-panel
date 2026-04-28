@@ -52,10 +52,9 @@ export async function initialize(): Promise<void> {
 export async function getSettings(): Promise<Settings> {
     try {
         const data = await fs.readFile(SETTINGS_FILE, 'utf-8');
-        return JSON.parse(data) as Settings;
+        return { ...DEFAULT_SETTINGS, ...JSON.parse(data) };
     } catch (error) {
         console.error('❌ Error reading settings:', error);
-        // Return default settings if file read fails (fallback)
         return DEFAULT_SETTINGS;
     }
 }

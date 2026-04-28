@@ -61,12 +61,13 @@ Two CSS rules beyond variables (their rationale is not obvious):
 
 ## Primitive Library (`app/src/components/ui/`)
 
-**Radix wrappers** — thin Tailwind layer over Radix primitives. Never replace with a custom implementation: Radix handles accessibility, keyboard navigation, and focus management.
+**Radix wrappers** — thin Tailwind layer over Radix/third-party primitives. Never replace with a custom implementation: Radix handles accessibility, keyboard navigation, and focus management.
 
 | File | Package |
 |------|---------|
 | `dialog.tsx` | `@radix-ui/react-dialog` |
 | `dropdown-menu.tsx` | `@radix-ui/react-dropdown-menu` |
+| `popover.tsx` | `@radix-ui/react-popover` |
 | `tabs.tsx` | `@radix-ui/react-tabs` |
 | `toggle.tsx` | `@radix-ui/react-toggle` |
 | `tooltip.tsx` | `@radix-ui/react-tooltip` |
@@ -78,8 +79,8 @@ Two CSS rules beyond variables (their rationale is not obvious):
 
 | File | Role |
 |------|------|
-| `simple-button.tsx` | **The standard interactive element.** Icon + optional text + tooltip. Size/rounded variants. |
-| `button.tsx` | Legacy CVA — kept only for `ConfirmationDialog`. Do not use for new code. |
+| `button.tsx` | **The standard interactive element.** CVA-styled button. Used for all actions, dialogs, and toolbars. |
+| `simple-button.tsx` | **Deprecated.** Legacy component. Must be progressively replaced by `Button` during refactors. |
 | `editable-text.tsx` | Transparent input that looks like text until focused |
 | `input.tsx` | Styled `<input>` |
 | `textarea.tsx` | Styled `<textarea>` |
@@ -95,7 +96,7 @@ Always wrap scrollable content in `ScrollArea` (`scroll-area.tsx`) — never `ov
 | Context | Background | Text | Border |
 |---------|-----------|------|--------|
 | Page | `bg-background` | `text-foreground` | — |
-| Card / Dialog / Dropdown | `bg-card` | `text-card-foreground` | `border-border` |
+| Card / Dialog / Popover | `bg-card` | `text-card-foreground` | `border-border` |
 | Sidebar / muted zone | `bg-muted` | `text-muted-foreground` | — |
 | Hover / Selection | `bg-accent` | `text-accent-foreground` | — |
 | Secondary button | `bg-secondary` | `text-secondary-foreground` | — |
@@ -111,6 +112,8 @@ Always wrap scrollable content in `ScrollArea` (`scroll-area.tsx`) — never `ov
 
 ## Conventions
 
+- **`Button` is the universal standard.** Do not use `SimpleButton` for new code. Replace existing `SimpleButton` instances with `Button` when touching adjacent code.
+- **Explicit token overrides for third-party primitives.** When Radix or cmdk components default to tokens outside our system (e.g., `bg-popover`), override them using existing semantic tokens (e.g., `bg-card`, `border-border`) directly in the component's `className`. Do not pollute `styles.css` with single-use variables.
 - **`text-xs` for UI chrome, `text-sm` for readable content.** Toolbar buttons, labels, metadata, timestamps → `text-xs`. Dropdown items, form text → `text-sm`. Page titles → `text-lg`.
 - **`rounded-md` as default border radius.** Buttons, inputs, dropdowns → `rounded-md`. Tabs, large containers → `rounded-lg`. Badges → `rounded-full`.
 - **`tailwindcss-animate` required.** The `animate-in` / `animate-out` utilities and `data-[state=]` selectors come from this plugin (declared in `app/tailwind.config.ts`). Used by all Radix primitives — do not apply manually on non-Radix elements.
@@ -120,5 +123,5 @@ Always wrap scrollable content in `ScrollArea` (`scroll-area.tsx`) — never `ov
 - **Sonner toaster uses `next-themes`, not `ThemeProvider`.** `app/src/components/ui/sonner.tsx` imports `useTheme` from `next-themes`. No `next-themes` provider wraps the app, so it defaults to `'system'` — the toaster theme may not match when the user has explicitly selected light or dark.
 - **`border-input` is not a CSS variable.** Used in `app/src/components/ui/input.tsx`, falls back to the default Tailwind value. Inconsistent with the rest of the system.
 - **Green for valid state is hardcoded.** `app/src/components/settings/api-key.tsx` uses `border-green-500/50 dark:border-green-500/30`. No `--success` token exists.
-- **`bg-popover` / `text-popover-foreground` are not defined** in the CSS variable system. Used in `dropdown-menu.tsx` and `command.tsx`, fall back to Tailwind defaults.
+- **`bg-popover` / `text-popover-foreground` are not defined** in the CSS variable system. This is intentional. Components using them (like `dropdown-menu.tsx` and `command.tsx`) must explicitly override these classes with `bg-card` and `text-card-foreground` to maintain a lean CSS variable registry.
 - **`app/src/styles/github-markdown/` is unused.** The official GitHub markdown CSS files are present as reference but not imported. Do not import without a decision to switch to GitHub markdown rendering.

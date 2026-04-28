@@ -20,10 +20,13 @@ export function exportChatContent(
     for (let i = 0; i < sortedMessages.length; i++) {
         const msg = sortedMessages[i];
         const turnStart = msg.start;
-        const turnEnd = i + 1 < sortedMessages.length ? sortedMessages[i + 1].start : text.length;
+        const isLastTurn = i + 1 >= sortedMessages.length;
+        const turnEnd = isLastTurn ? text.length : sortedMessages[i + 1].start;
+
+        const imageUpperBound = isLastTurn ? Infinity : sortedMessages[i + 1].start;
 
         const turnImages = sortedImages.filter(
-            (img) => img.start >= turnStart && img.start < turnEnd
+            (img) => img.start >= turnStart && img.start < imageUpperBound
         );
 
         const parts: ContentPart[] = [];
@@ -31,18 +34,20 @@ export function exportChatContent(
 
         for (const img of turnImages) {
             const textBefore = text.slice(cursor, img.start);
-            if (textBefore) parts.push({ type: 'text', text: textBefore });
+            if (textBefore.trim()) parts.push({ type: 'text', text: textBefore });
             parts.push({ type: 'image', imageId: img.id, extension: img.extension });
             cursor = img.start;
         }
 
         const remaining = text.slice(cursor, turnEnd);
-        if (remaining) parts.push({ type: 'text', text: remaining });
+        if (remaining.trim()) parts.push({ type: 'text', text: remaining });
 
-        result.push({
-            role: msg.metadata.role,
-            content: parts
-        });
+        if (parts.length > 0) {
+            result.push({
+                role: msg.metadata.role,
+                content: parts
+            });
+        }
     }
 
     return result;
