@@ -9,6 +9,7 @@ export interface AgentStoreState {
   assistantResponse: string;
   isStreaming: boolean;
   streamingMessageId: string | null;
+  streamingChatKey: string | null;
 
   sendMessages: (messages: Message[], model: Model) => void;
   cancelStream: () => void;
@@ -17,6 +18,7 @@ export interface AgentStoreState {
   _endStream: () => void;
   resetConversation: () => void;
   setStreamingMessageId: (id: string | null) => void;
+  setStreamingChatKey: (key: string | null) => void;
 }
 
 export const agentStore = createStore<AgentStoreState>()((set, get) => ({
@@ -25,8 +27,10 @@ export const agentStore = createStore<AgentStoreState>()((set, get) => ({
   assistantResponse: "",
   isStreaming: false,
   streamingMessageId: null,
+  streamingChatKey: null,
 
   setStreamingMessageId: (id) => set({ streamingMessageId: id }),
+  setStreamingChatKey: (key) => set({ streamingChatKey: key }),
 
   _processStreamChunk: (chunk) => {
     set((state) => ({ rawChunks: [...state.rawChunks, chunk] }));
@@ -47,7 +51,7 @@ export const agentStore = createStore<AgentStoreState>()((set, get) => ({
   },
 
   _endStream: () => {
-    set({ isStreaming: false });
+    set({ isStreaming: false, streamingChatKey: null, streamingMessageId: null });
   },
 
   sendMessages: (messages, model) => {
@@ -94,6 +98,7 @@ export const agentStore = createStore<AgentStoreState>()((set, get) => ({
       assistantResponse: "",
       isStreaming: false,
       streamingMessageId: null,
+      streamingChatKey: null,
     });
   },
 }));

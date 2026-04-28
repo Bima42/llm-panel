@@ -14,8 +14,10 @@ import { useAgentStore } from "@/providers/store-provider";
 export default function StreamingPlugin() {
   const [editor] = useLexicalComposerContext();
 
-  const { messages } = useChatEditor();
-  const { isStreaming, assistantResponse, setStreamingMessageId } = useAgentStore((state) => state);
+  const { chat, messages } = useChatEditor();
+  const { isStreaming, assistantResponse, setStreamingMessageId, streamingChatKey, setStreamingChatKey } = useAgentStore((state) => state);
+
+  const myChatKey = "id" in chat ? (chat as { id: string }).id : "draft";
 
   // Track streaming state
   const streamingNodeKey = useRef<string | null>(null);
@@ -30,6 +32,7 @@ export default function StreamingPlugin() {
 
   // Insert assistant badge and prepare streaming area
   const startStreaming = useCallback(() => {
+    setStreamingChatKey(myChatKey);
     const assistantMsgId = getNextMessageId();
     setStreamingMessageId(assistantMsgId);
 
@@ -47,7 +50,7 @@ export default function StreamingPlugin() {
       streamingNodeKey.current = streamingPara.getKey();
       lastProcessedLength.current = 0;
     });
-  }, [editor, getNextMessageId]);
+  }, [editor, getNextMessageId, myChatKey, setStreamingChatKey]);
 
   // End streaming: insert user badge
   const endStreaming = useCallback(() => {
@@ -134,17 +137,17 @@ export default function StreamingPlugin() {
     [editor],
   );
 
-  // Handle streaming start
+  // Handle streaming start — only react if no other editor has claimed this stream
   useEffect(() => {
-    if (isStreaming && !wasStreaming.current) {
+    if (isStreaming && !wasStreaming.current && (!streamingChatKey || streamingChatKey === myChatKey)) {
       wasStreaming.current = true;
       startStreaming();
     }
-  }, [isStreaming, startStreaming]);
+  }, [isStreaming, startStreaming, streamingChatKey, myChatKey]);
 
   // Handle streaming content (batched)
   useEffect(() => {
-    if (!isStreaming || !streamingNodeKey.current) return;
+    if (!isStreaming || !streamingNodeKey.current || streamingChatKey !== myChatKey) return;
 
     // Cancel any pending update
     if (pendingUpdate.current) {
@@ -166,7 +169,7 @@ export default function StreamingPlugin() {
         pendingUpdate.current = null;
       }
     };
-  }, [assistantResponse, isStreaming, appendContent]);
+  }, [assistantResponse, isStreaming, appendContent, streamingChatKey, myChatKey]);
 
   // Handle streaming end
   useEffect(() => {

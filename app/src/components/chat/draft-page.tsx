@@ -1,14 +1,16 @@
-import { useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { useChatStore } from "@/providers/store-provider";
-import type { UpdateChatInput } from "@/types/TChat";
+import { useNavigate } from "@tanstack/react-router";
+import { Navbar } from "./navbar";
 import { Chat } from "./chat";
 import { Footer } from "./footer";
-import { Navbar } from "./navbar";
+import type { UpdateChatInput } from "@/types/TChat";
+import { useChatStore, useTabStore } from "@/providers/store-provider";
+import { tabStore } from "@/stores/tab-store";
 
 export const DraftPage = () => {
   const navigate = useNavigate();
   const { currentDraft, initDraft, updateDraft, promoteDraft } = useChatStore((state) => state);
+  const activeTabId = useTabStore((state) => state.activeTabId);
 
   useEffect(() => {
     initDraft();
@@ -17,6 +19,9 @@ export const DraftPage = () => {
   const handlePromote = async () => {
     const newId = await promoteDraft();
     if (newId) {
+      if (activeTabId) {
+        tabStore.getState().updateTabChatId(activeTabId, newId);
+      }
       navigate({ to: "/chat/$id", params: { id: newId }, replace: true });
     }
   };
