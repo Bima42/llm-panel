@@ -1,29 +1,44 @@
-import { Link } from "@tanstack/react-router";
-import { Home, Loader2, Trash2 } from "lucide-react";
-import { type MouseEvent, useEffect, useMemo, useState } from "react";
-import { SearchBar } from "@/components/ui/search-bar";
-import { formatDateTime, formatTime, isThisWeek, isToday, isYesterday } from "@/lib/date";
-import { useChatStore } from "@/providers/store-provider";
-import type { SavedChat } from "@/types/TChat";
-import { DeleteChatDialog } from "../dialog/dialog-delete-chat";
-import { SimpleButton } from "../ui/simple-button";
+import { useState, useMemo, useEffect, MouseEvent } from 'react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { SavedChat } from '@/types/TChat';
+import { Home, Loader2, Trash2 } from 'lucide-react';
+import { isToday, isYesterday, isThisWeek, formatTime, formatDateTime } from '@/lib/date';
+import { DeleteChatDialog } from '../dialog/dialog-delete-chat';
+import { SearchBar } from '@/components/ui/search-bar';
+import { SimpleButton } from '../ui/simple-button';
+import { useChatStore } from '@/providers/store-provider';
+import { openChatInNewTab } from '@/lib/tab-navigation';
+import { controlOrMeta } from '@/editor/shortcuts/shortcuts';
 
 interface ChatItemProps {
   chat: SavedChat;
   groupName: string;
   onDeleteRequest: (chat: SavedChat) => void;
+  onOpenInNewTab: (chatId: string) => void;
 }
 
-const ChatItem = ({ chat, groupName, onDeleteRequest }: ChatItemProps) => {
+const ChatItem = ({ chat, groupName, onDeleteRequest, onOpenInNewTab }: ChatItemProps) => {
   const handleDeleteClick = (e: MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     e.stopPropagation();
     onDeleteRequest(chat);
   };
 
+  const handleLinkClick = (e: MouseEvent<HTMLAnchorElement>) => {
+    // Cmd+click (macOS) / Ctrl+click (other): open in new in-app tab.
+    // Without this, the browser/Electron default would open a new OS window.
+    if (controlOrMeta(e.metaKey, e.ctrlKey) && !e.shiftKey && !e.altKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      onOpenInNewTab(chat.id);
+    }
+  };
+
   return (
-    <Link to="/chat/$id" params={{ id: chat.id }}>
-      <li className="group flex items-center justify-between px-4 py-1.5 hover:bg-accent cursor-pointer transition-colors">
+    <Link to="/chat/$id" params={{ id: chat.id }} onClick={handleLinkClick}>
+      <li
+        className="group flex items-center justify-between px-4 py-1.5 hover:bg-accent cursor-pointer transition-colors"
+      >
         <span className="text-xs truncate pr-4">{chat.name}</span>
         <div className="flex items-center shrink-0">
           <span className="text-xs text-muted-foreground">
@@ -49,9 +64,10 @@ interface ChatListProps {
   allChatsCount: number;
   searchTerm: string;
   onDeleteRequest: (chat: SavedChat) => void;
+  onOpenInNewTab: (chatId: string) => void;
 }
 
-const ChatList = ({ groupedChats, allChatsCount, searchTerm, onDeleteRequest }: ChatListProps) => (
+const ChatList = ({ groupedChats, allChatsCount, searchTerm, onDeleteRequest, onOpenInNewTab }: ChatListProps) => (
   <main className="flex-grow overflow-y-auto">
     {Object.entries(groupedChats).map(([groupName, chats]) =>
       chats.length > 0 ? (
@@ -66,6 +82,7 @@ const ChatList = ({ groupedChats, allChatsCount, searchTerm, onDeleteRequest }: 
                 chat={chat}
                 groupName={groupName}
                 onDeleteRequest={onDeleteRequest}
+                onOpenInNewTab={onOpenInNewTab}
               />
             ))}
           </ul>
@@ -85,6 +102,7 @@ export function ChatHistoryPage() {
   const [chatToDelete, setChatToDelete] = useState<SavedChat | null>(null);
 
   const { chats, isLoading, error, fetchAllChats, deleteChat } = useChatStore((state) => state);
+  const navigate = useNavigate();
 
   useEffect(() => {
     fetchAllChats();
@@ -94,6 +112,10 @@ export function ChatHistoryPage() {
     if (!chatToDelete) return;
     await deleteChat(chatToDelete.id);
     setChatToDelete(null);
+  };
+
+  const handleOpenInNewTab = (chatId: string) => {
+    void openChatInNewTab(chatId, navigate);
   };
 
   const groupedChats = useMemo(() => {
@@ -153,6 +175,7 @@ export function ChatHistoryPage() {
           allChatsCount={chats.length}
           searchTerm={searchTerm}
           onDeleteRequest={setChatToDelete}
+          onOpenInNewTab={handleOpenInNewTab}
         />
       )}
 
