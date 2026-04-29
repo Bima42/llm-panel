@@ -1,4 +1,5 @@
 import { createStore } from 'zustand/vanilla';
+import { agentStore } from '@/stores/agent-store';
 
 export interface Tab {
     id: string;
@@ -48,6 +49,15 @@ export const tabStore = createStore<TabStoreState>()((set, get) => ({
 
     closeTab: (tabId: string) => {
         const { tabs, activeTabId } = get();
+
+        const closingTab = tabs.find((t) => t.id === tabId);
+        if (closingTab?.chatId) {
+            const { isStreaming, streamingChatKey } = agentStore.getState();
+            if (isStreaming && streamingChatKey === closingTab.chatId) {
+                agentStore.getState().cancelStream();
+            }
+        }
+
         const remaining = tabs.filter((t) => t.id !== tabId);
 
         if (remaining.length === 0) {
