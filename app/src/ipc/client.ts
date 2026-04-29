@@ -26,6 +26,8 @@ export function exposeIPC(): void {
       createChat: (input) => ipcRenderer.invoke("db:createChat", input),
       updateChat: (id, up) => ipcRenderer.invoke("db:updateChat", id, up),
       deleteChat: (id) => ipcRenderer.invoke("db:deleteChat", id),
+      saveTabs: (data) => ipcRenderer.invoke("db:tabs:save", data),
+      loadTabs: () => ipcRenderer.invoke("db:tabs:load"),
     },
 
     agent: {

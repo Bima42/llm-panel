@@ -34,6 +34,9 @@ export function registerIPC(): void {
   ipcMain.handle("db:updateChat", (_, id, up) => db.updateChat(id, up));
   ipcMain.handle("db:deleteChat", (_, id) => db.deleteChat(id));
 
+  ipcMain.handle("db:tabs:save", (_, data) => db.saveTabs(data));
+  ipcMain.handle("db:tabs:load", () => db.loadTabs());
+
   ipcMain.handle("agent:stream", async (event, msgs, model) => {
     try {
       const resolvedMessages = await resolveMessages(msgs);

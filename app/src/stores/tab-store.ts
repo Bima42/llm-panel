@@ -17,6 +17,7 @@ export interface TabStoreState {
     updateTabTitle: (tabId: string, title: string) => void;
     updateTabWorktree: (tabId: string, path: string) => void;
     updateTabChatId: (tabId: string, chatId: string) => void;
+    restoreTabs: (tabs: Tab[], activeTabId: string | null) => void;
     getActiveTab: () => Tab | null;
 }
 
@@ -29,6 +30,11 @@ function makeTab(chatId?: string): Tab {
     };
 }
 
+function persistTabs(): void {
+    const { tabs, activeTabId } = tabStore.getState();
+    window.electronAPI.database.saveTabs({ tabs, activeTabId }).catch(console.error);
+}
+
 export const tabStore = createStore<TabStoreState>()((set, get) => ({
     tabs: [],
     activeTabId: null,
@@ -36,6 +42,7 @@ export const tabStore = createStore<TabStoreState>()((set, get) => ({
     openTab: (chatId?: string) => {
         const tab = makeTab(chatId);
         set((state) => ({ tabs: [...state.tabs, tab], activeTabId: tab.id }));
+        persistTabs();
         return tab.id;
     },
 
@@ -46,6 +53,7 @@ export const tabStore = createStore<TabStoreState>()((set, get) => ({
         if (remaining.length === 0) {
             const newTab = makeTab();
             set({ tabs: [newTab], activeTabId: newTab.id });
+            persistTabs();
             return;
         }
 
@@ -56,28 +64,37 @@ export const tabStore = createStore<TabStoreState>()((set, get) => ({
         }
 
         set({ tabs: remaining, activeTabId: newActiveTabId });
+        persistTabs();
     },
 
     switchTab: (tabId: string) => {
         set({ activeTabId: tabId });
+        persistTabs();
     },
 
     updateTabTitle: (tabId: string, title: string) => {
         set((state) => ({
             tabs: state.tabs.map((t) => (t.id === tabId ? { ...t, title } : t)),
         }));
+        persistTabs();
     },
 
     updateTabWorktree: (tabId: string, path: string) => {
         set((state) => ({
             tabs: state.tabs.map((t) => (t.id === tabId ? { ...t, worktree: path } : t)),
         }));
+        persistTabs();
     },
 
     updateTabChatId: (tabId: string, chatId: string) => {
         set((state) => ({
             tabs: state.tabs.map((t) => (t.id === tabId ? { ...t, chatId } : t)),
         }));
+        persistTabs();
+    },
+
+    restoreTabs: (tabs: Tab[], activeTabId: string | null) => {
+        set({ tabs, activeTabId });
     },
 
     getActiveTab: () => {

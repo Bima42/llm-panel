@@ -12,6 +12,7 @@ import { deleteImages, IMAGES_FOLDER } from "./images";
 const APP_DATA_PATH = path.join(__dirname, "../../../database");
 const CHATS_FOLDER = path.join(APP_DATA_PATH, "chats");
 const SETTINGS_FILE = path.join(APP_DATA_PATH, "settings.json");
+const TABS_FILE = path.join(APP_DATA_PATH, "tabs.json");
 
 // ============================================================================
 // INITIALIZATION
@@ -180,6 +181,35 @@ export async function createChat(input: CreateChatInput): Promise<SavedChat> {
     console.error("❌ Error creating chat:", error);
     throw error;
   }
+}
+
+// ============================================================================
+// TABS
+// ============================================================================
+
+export interface PersistedTabsData {
+    tabs: Array<{ id: string; chatId: string | null; title: string; worktree: string | undefined }>;
+    activeTabId: string | null;
+}
+
+export async function saveTabs(data: PersistedTabsData): Promise<void> {
+    try {
+        await fs.writeFile(TABS_FILE, JSON.stringify(data, null, 2), 'utf-8');
+    } catch (error) {
+        console.error('❌ Error saving tabs:', error);
+        throw error;
+    }
+}
+
+export async function loadTabs(): Promise<PersistedTabsData | null> {
+    try {
+        const raw = await fs.readFile(TABS_FILE, 'utf-8');
+        return JSON.parse(raw) as PersistedTabsData;
+    } catch (error: any) {
+        if (error.code === 'ENOENT') return null;
+        console.error('❌ Error loading tabs:', error);
+        return null;
+    }
 }
 
 export async function deleteChat(id: string): Promise<void> {
