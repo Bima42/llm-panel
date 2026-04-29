@@ -50,12 +50,12 @@ export const TabBar = () => {
     };
 
     return (
-        <div className="flex items-center h-8 bg-background border-b border-border px-1 gap-0.5 overflow-x-auto shrink-0">
+        <div className="flex items-center h-8 bg-background border-b border-border px-1 gap-0.5 overflow-hidden shrink-0">
             {tabs.map((tab) => (
                 <div
                     key={tab.id}
                     onClick={() => handleSwitchTab(tab.id)}
-                    className={`flex items-center gap-1 px-2.5 py-1 rounded-t-sm text-[11px] cursor-pointer select-none min-w-0 max-w-36 shrink-0 transition-colors ${
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded-t-sm text-[11px] cursor-pointer select-none min-w-[4.5rem] flex-1 transition-colors ${
                         tab.id === activeTabId
                             ? 'bg-surface-warm text-foreground border-b-2 border-primary'
                             : 'text-muted-foreground hover:text-foreground hover:bg-accent/30'
