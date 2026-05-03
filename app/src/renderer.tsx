@@ -1,4 +1,3 @@
-// llm-panel/app/src/renderer.tsx
 /**
  * This file will automatically be loaded by Vite and run in the "renderer" context.
  * To learn more about the differences between the "main" and the "renderer" context in
@@ -15,13 +14,16 @@
 
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { RouterProvider, createRouter } from '@tanstack/react-router';
+import { RouterProvider, createHashHistory, createRouter } from '@tanstack/react-router';
 import { routeTree } from './routeTree.gen';
 import { ThemeProvider } from '@/providers/theme-provider';
-import { StoreProvider } from '@/providers/store-provider'; 
+import { StoreProvider } from '@/providers/store-provider';
 import '@/styles/styles.css';
 
-const router = createRouter({ routeTree });
+const router = createRouter({
+    routeTree,
+    history: createHashHistory()
+});
 
 declare module '@tanstack/react-router' {
   interface Register {

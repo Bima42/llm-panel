@@ -10,3 +10,4 @@ app/src/secrets.ts
 instructions/
 .llm/
 DS_store
+out/
