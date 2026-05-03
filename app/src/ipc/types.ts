@@ -24,9 +24,13 @@ type ApiModule<T, KOmit extends keyof T = never> = {
 
 type ApiModuleWithEvents<T, E, KOmit extends keyof T = never> = ApiModule<T, KOmit> & E;
 
+export interface MenuEvents {
+    onNavigate: (callback: (path: string) => void) => () => void;
+}
+
 export interface ElectronAPI {
     database: ApiModule<typeof database, 'initialize'>;
-    system: ApiModuleWithEvents<typeof system, SystemEvents, 'createMainWindow'>;
+    system: ApiModuleWithEvents<typeof system, SystemEvents, 'createMainWindow' | 'setupNativeThemeListener'>;
     agent: ApiModuleWithEvents<typeof agent, AgentEvents>;
     commands: {
         getRegistry: ApiFunction<typeof commandsRegistry.getRegistry>;
@@ -38,4 +42,5 @@ export interface ElectronAPI {
         read: (uuid: string, extension: string) => Promise<Uint8Array>;
         delete: (entries: Array<{ id: string; extension: string }>) => Promise<void>;
     };
+    menu: MenuEvents;
 }

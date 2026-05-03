@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { useChatStore } from '@/providers/store-provider';
 import { WindowTitleBar } from '@/components/layout/title-bar';
 import { Toaster } from '@/components/ui/sonner';
+import { useMenuNavigation } from '@/hooks/use-menu-navigation';
 
 function RootComponent() {
     const { fetchModels } = useChatStore((state) => state);
@@ -10,6 +11,8 @@ function RootComponent() {
     useEffect(() => {
         fetchModels();
     }, [fetchModels]);
+
+    useMenuNavigation();
 
     return (
         <main className="bg-surface-warm h-screen w-screen flex flex-col overflow-hidden">

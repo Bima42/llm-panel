@@ -1,8 +1,9 @@
-import { app } from 'electron';
+import { app, BrowserWindow } from 'electron';
 import { registerIPC } from './ipc/server';
 import { initialize } from './ipc/handlers/database';
 import { loadCommandsRegistry } from './ipc/handlers/commands-registry';
-import { createMainWindow } from './ipc/handlers/system';
+import { createMainWindow, setupNativeThemeListener } from './ipc/handlers/system';
+import { setupApplicationMenu } from './ipc/handlers/menu';
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (require('electron-squirrel-startup')) {
@@ -14,13 +15,15 @@ app.whenReady().then(async () => {
   await loadCommandsRegistry();
 
   registerIPC();
+  setupNativeThemeListener();
+  setupApplicationMenu();
 
-  await createMainWindow();
+  createMainWindow();
 
   app.on('activate', () => {
-    // On OS X it's common to re-create a window in the app when the
-    // dock icon is clicked and there are no other windows open.
-    createMainWindow();
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createMainWindow();
+    }
   });
 });
 

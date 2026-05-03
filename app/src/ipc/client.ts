@@ -64,6 +64,14 @@ export function exposeIPC(): void {
                 ipcRenderer.invoke('images:read', uuid, extension),
             delete: (entries) =>
                 ipcRenderer.invoke('images:delete', entries)
+        },
+
+        menu: {
+            onNavigate: (callback) => {
+                const handler = (_: any, path: string) => callback(path);
+                ipcRenderer.on('menu:navigate', handler);
+                return () => ipcRenderer.removeListener('menu:navigate', handler);
+            },
         }
     };
 

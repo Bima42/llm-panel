@@ -11,19 +11,22 @@ const execAsync = promisify(exec);
 declare const MAIN_WINDOW_VITE_DEV_SERVER_URL: string;
 declare const MAIN_WINDOW_VITE_NAME: string;
 
-let mainWindow: BrowserWindow | null = null;
-
 export interface SystemEvents {
     onSystemThemeChange: (callback: (isDark: boolean) => void) => () => void;
 }
 
-export async function createMainWindow(): Promise<BrowserWindow> {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.focus();
-        return mainWindow;
-    }
+export function setupNativeThemeListener(): void {
+    nativeTheme.on('updated', () => {
+        BrowserWindow.getAllWindows().forEach(win => {
+            if (!win.isDestroyed()) {
+                win.webContents.send('sys:theme:updated', nativeTheme.shouldUseDarkColors);
+            }
+        });
+    });
+}
 
-    mainWindow = new BrowserWindow({
+export async function createMainWindow(): Promise<BrowserWindow> {
+    const win = new BrowserWindow({
         width: 1200,
         height: 800,
         titleBarStyle: 'hidden',
@@ -37,21 +40,15 @@ export async function createMainWindow(): Promise<BrowserWindow> {
         }
     });
 
-    nativeTheme.on('updated', () => {
-        if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.webContents.send('sys:theme:updated', nativeTheme.shouldUseDarkColors);
-        }
-    });
-
     if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
-        mainWindow.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
+        win.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
     } else {
-        mainWindow.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`));
+        win.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`));
     }
 
-    mainWindow.webContents.openDevTools();
+    win.webContents.openDevTools();
 
-    return mainWindow;
+    return win;
 }
 
 export async function openDirectory(): Promise<DirectoryResult> {
