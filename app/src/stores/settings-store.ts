@@ -1,6 +1,6 @@
 import { createStore } from "zustand/vanilla";
-import { Settings } from "@/types/TSettings";
-import { CustomModel } from "@/types/TModel";
+import type { CustomModel } from "@/types/TModel";
+import type { Settings } from "@/types/TSettings";
 
 export interface SettingsStoreState {
   settings: Settings | null;

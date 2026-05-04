@@ -1,5 +1,5 @@
-import { FusesPlugin } from "@electron-forge/plugin-fuses";
 import { FuseV1Options, FuseVersion } from "@electron/fuses";
+import { FusesPlugin } from "@electron-forge/plugin-fuses";
 
 module.exports = {
   packagerConfig: {

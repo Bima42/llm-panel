@@ -1,21 +1,21 @@
 import {
-  DecoratorNode,
-  NodeKey,
-  LexicalNode,
-  SerializedLexicalNode,
-  Spread,
-  LexicalEditor,
-  EditorConfig,
-  DOMExportOutput,
-  DOMConversionMap,
-  DOMConversionOutput,
   $applyNodeReplacement,
+  DecoratorNode,
+  type DOMConversionMap,
+  type DOMConversionOutput,
+  type DOMExportOutput,
+  type EditorConfig,
+  type LexicalEditor,
+  type LexicalNode,
+  type NodeKey,
+  type SerializedLexicalNode,
+  type Spread,
 } from "lexical";
-import { ReactNode } from "react";
 import { ImageOff, Loader2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import type { ReactNode } from "react";
 import { useChatEditor } from "@/editor/providers/chat-editor-provider";
-import { ImageExtension } from "@/editor/utils/image-utils";
+import type { ImageExtension } from "@/editor/utils/image-utils";
+import { cn } from "@/lib/utils";
 
 interface ImageNodeComponentProps {
   imageId: string;

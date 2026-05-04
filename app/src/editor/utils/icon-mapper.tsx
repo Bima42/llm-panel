@@ -1,5 +1,5 @@
-import * as React from "react";
 import * as LucideIcons from "lucide-react";
+import * as React from "react";
 
 /**
  * Maps a Lucide icon name to a React component.

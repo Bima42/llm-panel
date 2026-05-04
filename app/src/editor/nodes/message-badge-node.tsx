@@ -1,18 +1,18 @@
 import {
-  DecoratorNode,
-  NodeKey,
-  LexicalNode,
-  SerializedLexicalNode,
-  Spread,
-  LexicalEditor,
-  EditorConfig,
   $getNodeByKey,
+  DecoratorNode,
+  type EditorConfig,
+  type LexicalEditor,
+  type LexicalNode,
+  type NodeKey,
+  type SerializedLexicalNode,
+  type Spread,
 } from "lexical";
-import { ReactNode } from "react";
-import { Badge } from "@/components/ui/badge";
-import { MessageRole } from "@/types/TMessage";
-import { useAgentStore } from "@/providers/store-provider";
 import { Loader2 } from "lucide-react";
+import type { ReactNode } from "react";
+import { Badge } from "@/components/ui/badge";
+import { useAgentStore } from "@/providers/store-provider";
+import type { MessageRole } from "@/types/TMessage";
 
 interface MessageBadgeComponentProps {
   role: MessageRole;

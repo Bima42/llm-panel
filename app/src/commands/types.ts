@@ -1,5 +1,5 @@
-import { LexicalEditor } from "lexical";
-import { CommandManifest } from "@/types/TCommand";
+import type { LexicalEditor } from "lexical";
+import type { CommandManifest } from "@/types/TCommand";
 
 export interface CommandDropdownProps {
   query: string;

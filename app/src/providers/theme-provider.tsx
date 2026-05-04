@@ -1,13 +1,13 @@
 import {
   createContext,
-  useContext,
-  useState,
-  useEffect,
+  type PropsWithChildren,
   useCallback,
-  PropsWithChildren,
+  useContext,
+  useEffect,
+  useState,
 } from "react";
 import { useSettingsStore } from "@/providers/store-provider";
-import { Settings } from "@/types/TSettings";
+import type { Settings } from "@/types/TSettings";
 
 type Theme = Settings["appearance"];
 

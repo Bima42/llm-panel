@@ -1,17 +1,17 @@
-import { $getRoot, $createParagraphNode, $createTextNode, EditorState } from "lexical";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
-import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { ContentEditable } from "@lexical/react/LexicalContentEditable";
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
-import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
 import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
-import { cn } from "@/lib/utils";
-import editorTheme from "@/editor/themes/editor";
+import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
+import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
+import { $createParagraphNode, $createTextNode, $getRoot, type EditorState } from "lexical";
 import { CodeBlockNode } from "@/editor/nodes/code-block-node";
 import { CodeHighlightNode } from "@/editor/nodes/code-highlight-node";
 import { CodeBlockFencePlugin } from "@/editor/plugins/markdown-highlight-plugin/code-block-fence-plugin";
-import { MarkdownHighlightPlugin } from "@/editor/plugins/markdown-highlight-plugin/markdown-highlight-plugin";
 import { CodeHighlightPlugin } from "@/editor/plugins/markdown-highlight-plugin/code-highlight-plugin";
+import { MarkdownHighlightPlugin } from "@/editor/plugins/markdown-highlight-plugin/markdown-highlight-plugin";
+import editorTheme from "@/editor/themes/editor";
+import { cn } from "@/lib/utils";
 
 interface CollapsibleNodeEditorProps {
   namespace: string;

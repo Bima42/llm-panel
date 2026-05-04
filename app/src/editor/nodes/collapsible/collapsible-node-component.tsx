@@ -1,26 +1,26 @@
-import * as React from "react";
-import { useRef, useCallback, useEffect, ReactNode } from "react";
-import { LexicalEditor, $getRoot, $getNodeByKey, EditorState } from "lexical";
-import { ChevronRight, Loader2 } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { useLexicalNodeSelection } from "@lexical/react/useLexicalNodeSelection";
-import {
-  $isCollapsibleNode,
-  ChildSection,
-  CollapsibleNodeStatus,
-} from "@/editor/nodes/collapsible/collapsible-node";
-import { CollapsibleNodeEditor } from "@/editor/nodes/collapsible/collapsible-node-editor";
+import { $getNodeByKey, $getRoot, type EditorState, type LexicalEditor } from "lexical";
+import { ChevronRight, Loader2 } from "lucide-react";
+import type * as React from "react";
+import { type ReactNode, useCallback, useEffect, useRef } from "react";
+import { getIconComponent } from "@/components/ui/icon-mapper";
 import { CollapsibleFolderEditor } from "@/editor/nodes/collapsible/collapsible-folder-editor";
 import { extractFolderEditorState } from "@/editor/nodes/collapsible/collapsible-folder-serialize";
+import {
+  $isCollapsibleNode,
+  type ChildSection,
+  type CollapsibleNodeStatus,
+} from "@/editor/nodes/collapsible/collapsible-node";
+import { CollapsibleNodeEditor } from "@/editor/nodes/collapsible/collapsible-node-editor";
 import {
   applyContentChange,
   toggleAtPath,
 } from "@/editor/nodes/collapsible/collapsible-streaming-utils";
 import {
-  useDeferredSync,
   useCleanupPendingSync,
+  useDeferredSync,
 } from "@/editor/nodes/collapsible/collapsible-sync";
-import { getIconComponent } from "@/components/ui/icon-mapper";
+import { cn } from "@/lib/utils";
 
 function CollapsibleWrapper({
   isExpanded,

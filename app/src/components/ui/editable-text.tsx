@@ -1,4 +1,4 @@
-import * as React from "react";
+import type * as React from "react";
 import { cn } from "@/lib/utils";
 
 interface EditableTextProps extends Omit<React.ComponentProps<"input">, "onChange"> {
@@ -44,5 +44,5 @@ function EditableText({ value, onChange, onCommit, className, ...props }: Editab
   );
 }
 
-export { EditableText };
 export type { EditableTextProps };
+export { EditableText };

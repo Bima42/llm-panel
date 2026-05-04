@@ -1,5 +1,5 @@
 import { ArrowLeft } from "lucide-react";
-import { CommandEntry } from "@/commands/types";
+import type { CommandEntry } from "@/commands/types";
 import { getIconComponent } from "@/components/ui/icon-mapper";
 import { CommandBadge } from "./command-badge";
 import { CommandCoreDetail } from "./command-core-detail";

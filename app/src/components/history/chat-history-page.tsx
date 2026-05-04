@@ -1,12 +1,12 @@
-import { useState, useMemo, useEffect, MouseEvent } from "react";
 import { Link } from "@tanstack/react-router";
-import { SavedChat } from "@/types/TChat";
 import { Home, Loader2, Trash2 } from "lucide-react";
-import { isToday, isYesterday, isThisWeek, formatTime, formatDateTime } from "@/lib/date";
-import { DeleteChatDialog } from "../dialog/dialog-delete-chat";
+import { type MouseEvent, useEffect, useMemo, useState } from "react";
 import { SearchBar } from "@/components/ui/search-bar";
-import { SimpleButton } from "../ui/simple-button";
+import { formatDateTime, formatTime, isThisWeek, isToday, isYesterday } from "@/lib/date";
 import { useChatStore } from "@/providers/store-provider";
+import type { SavedChat } from "@/types/TChat";
+import { DeleteChatDialog } from "../dialog/dialog-delete-chat";
+import { SimpleButton } from "../ui/simple-button";
 
 interface ChatItemProps {
   chat: SavedChat;

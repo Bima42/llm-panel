@@ -1,10 +1,10 @@
 import OpenAI from "openai";
-import { AIMessage, Message } from "./types/TMessage";
-import { AgentEvent, AnswerEvent, ErrorEvent } from "./types/TEvent";
-import { ModelConfig } from "@/types/TModel";
-import { ToolCall } from "./types/TTools";
-import { BaseTool } from "./tools/base-tool";
+import type { ModelConfig } from "@/types/TModel";
+import type { BaseTool } from "./tools/base-tool";
 import { ToolsEngine } from "./tools-engine";
+import type { AgentEvent, AnswerEvent, ErrorEvent } from "./types/TEvent";
+import type { AIMessage, Message } from "./types/TMessage";
+import { ToolCall } from "./types/TTools";
 
 export class LLMModel {
   private client: OpenAI;

@@ -1,6 +1,6 @@
-import { BaseEvent, ErrorEvent, ToolEvent, ToolEventStream, UsageEvent } from "./types/TEvent";
-import { ToolCall } from "./types/TTools";
-import { BaseTool } from "./tools/base-tool";
+import type { BaseTool } from "./tools/base-tool";
+import type { BaseEvent, ErrorEvent, ToolEvent, ToolEventStream, UsageEvent } from "./types/TEvent";
+import type { ToolCall } from "./types/TTools";
 
 export class ToolsEngine {
   private tools: BaseTool[];

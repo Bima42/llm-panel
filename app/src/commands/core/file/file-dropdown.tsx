@@ -1,16 +1,20 @@
-import { useCallback, useMemo } from "react";
 import { File, Folder } from "lucide-react";
+import { useCallback, useMemo } from "react";
 import { toast } from "sonner";
-import { CommandDropdownProps } from "@/commands/types";
-import { FzfResult } from "@/commands/lib/file-search";
-import { CommandList } from "@/commands/components/command-list";
 import { CommandItem } from "@/commands/components/command-item";
+import { CommandList } from "@/commands/components/command-list";
 import { highlightPositions } from "@/commands/components/highlight-match";
-import { useFileTree } from "@/commands/lib/use-file-tree";
-import { useDropdownNav } from "@/commands/lib/use-dropdown-nav";
-import { useFzfSearch } from "@/commands/lib/use-fzf-search";
+import {
+  type FzfResult,
+  flattenFileTree,
+  getTopLevelFiles,
+  isExtensionBlocked,
+} from "@/commands/lib/file-search";
 import { insertFileNode, insertFolderNode } from "@/commands/lib/insert-nodes";
-import { flattenFileTree, getTopLevelFiles, isExtensionBlocked } from "@/commands/lib/file-search";
+import { useDropdownNav } from "@/commands/lib/use-dropdown-nav";
+import { useFileTree } from "@/commands/lib/use-file-tree";
+import { useFzfSearch } from "@/commands/lib/use-fzf-search";
+import type { CommandDropdownProps } from "@/commands/types";
 import { useSettingsStore } from "@/providers/store-provider";
 
 const EMPTY_EXTENSIONS: string[] = [];

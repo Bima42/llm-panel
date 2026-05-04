@@ -1,12 +1,12 @@
-import { useEffect } from "react";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import {
   $getSelection,
-  $isRangeSelection,
   $isParagraphNode,
+  $isRangeSelection,
   COMMAND_PRIORITY_HIGH,
   KEY_BACKSPACE_COMMAND,
 } from "lexical";
+import { useEffect } from "react";
 import { $isMessageBadgeNode, MessageBadgeNode } from "@/editor/nodes/message-badge-node";
 import { $wrapNodeParagraph } from "@/editor/utils/wrap-node-paragraph";
 

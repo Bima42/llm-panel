@@ -10,9 +10,9 @@ import {
   KEY_ESCAPE_COMMAND,
 } from "lexical";
 import { useEffect } from "react";
-import { useChatStore, useAgentStore } from "@/providers/store-provider";
-import { isSendMessage, isInsertMessageBadge } from "@/editor/shortcuts/shortcuts";
 import { $createMessageBadgeNode, $isMessageBadgeNode } from "@/editor/nodes/message-badge-node";
+import { isInsertMessageBadge, isSendMessage } from "@/editor/shortcuts/shortcuts";
+import { useAgentStore, useChatStore } from "@/providers/store-provider";
 
 export default function ShortcutsPlugin() {
   const [editor] = useLexicalComposerContext();

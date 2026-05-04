@@ -1,21 +1,21 @@
+import { AutoFocusPlugin } from "@lexical/react/LexicalAutoFocusPlugin";
+import { ClearEditorPlugin } from "@lexical/react/LexicalClearEditorPlugin";
 import { ContentEditable } from "@lexical/react/LexicalContentEditable";
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
 import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
-import { AutoFocusPlugin } from "@lexical/react/LexicalAutoFocusPlugin";
-import { ClearEditorPlugin } from "@lexical/react/LexicalClearEditorPlugin";
-import { TabIndentationPlugin } from "@lexical/react/LexicalTabIndentationPlugin";
-import { useSharedHistoryContext } from "@/editor/providers/shared-history-content";
-import SlashCommandPlugin from "@/editor/plugins/slash-command-plugin/slash-command-plugin";
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
-import SyncCollapsibleBlocksPlugin from "@/editor/plugins/sync-collapsible-blocks-plugin/sync-collapsible-blocks-plugin";
-import StreamingPlugin from "@/editor/plugins/streaming-plugin/streaming-plugin";
-import ShortcutsPlugin from "@/editor/plugins/shortcuts-plugin/shortcuts-plugin";
-import { MarkdownHighlightPlugin } from "@/editor/plugins/markdown-highlight-plugin/markdown-highlight-plugin";
-import { CodeHighlightPlugin } from "@/editor/plugins/markdown-highlight-plugin/code-highlight-plugin";
-import { CodeBlockFencePlugin } from "@/editor/plugins/markdown-highlight-plugin/code-block-fence-plugin";
+import { TabIndentationPlugin } from "@lexical/react/LexicalTabIndentationPlugin";
 import { CommandsProvider } from "@/commands/commands-provider";
-import MessageBadgePlugin from "@/editor/plugins/message-badge-plugin/message-badge-plugin";
 import ImagePlugin from "@/editor/plugins/image-plugin/image-plugin";
+import { CodeBlockFencePlugin } from "@/editor/plugins/markdown-highlight-plugin/code-block-fence-plugin";
+import { CodeHighlightPlugin } from "@/editor/plugins/markdown-highlight-plugin/code-highlight-plugin";
+import { MarkdownHighlightPlugin } from "@/editor/plugins/markdown-highlight-plugin/markdown-highlight-plugin";
+import MessageBadgePlugin from "@/editor/plugins/message-badge-plugin/message-badge-plugin";
+import ShortcutsPlugin from "@/editor/plugins/shortcuts-plugin/shortcuts-plugin";
+import SlashCommandPlugin from "@/editor/plugins/slash-command-plugin/slash-command-plugin";
+import StreamingPlugin from "@/editor/plugins/streaming-plugin/streaming-plugin";
+import SyncCollapsibleBlocksPlugin from "@/editor/plugins/sync-collapsible-blocks-plugin/sync-collapsible-blocks-plugin";
+import { useSharedHistoryContext } from "@/editor/providers/shared-history-content";
 
 function Placeholder() {
   return (

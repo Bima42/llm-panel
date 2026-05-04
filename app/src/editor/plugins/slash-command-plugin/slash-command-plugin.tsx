@@ -1,16 +1,21 @@
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { LexicalTypeaheadMenuPlugin } from "@lexical/react/LexicalTypeaheadMenuPlugin";
-import { LexicalEditor, TextNode, KEY_DOWN_COMMAND, COMMAND_PRIORITY_HIGH } from "lexical";
+import {
+  COMMAND_PRIORITY_HIGH,
+  KEY_DOWN_COMMAND,
+  type LexicalEditor,
+  type TextNode,
+} from "lexical";
+import type * as React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import * as React from "react";
 import * as ReactDOM from "react-dom";
-import { highlightMatch } from "@/commands/components/highlight-match";
+import { useCommands } from "@/commands/commands-provider";
+import { loadCommandsRegistry } from "@/commands/commands-registry";
 import { CommandItem } from "@/commands/components/command-item";
 import { CommandList } from "@/commands/components/command-list";
 import { CommandMenu } from "@/commands/components/command-menu";
-import { loadCommandsRegistry } from "@/commands/commands-registry";
-import { Command } from "@/commands/types";
-import { useCommands } from "@/commands/commands-provider";
+import { highlightMatch } from "@/commands/components/highlight-match";
+import type { Command } from "@/commands/types";
 import { useChatEditor } from "@/editor/providers/chat-editor-provider";
 import { ComponentPickerOption } from "./base";
 

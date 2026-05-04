@@ -12,12 +12,12 @@
  * https://electronjs.org/docs/tutorial/security
  */
 
+import { createHashHistory, createRouter, RouterProvider } from "@tanstack/react-router";
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { RouterProvider, createHashHistory, createRouter } from "@tanstack/react-router";
-import { routeTree } from "./routeTree.gen";
-import { ThemeProvider } from "@/providers/theme-provider";
 import { StoreProvider } from "@/providers/store-provider";
+import { ThemeProvider } from "@/providers/theme-provider";
+import { routeTree } from "./routeTree.gen";
 import "@/styles/styles.css";
 
 const router = createRouter({

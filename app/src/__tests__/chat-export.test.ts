@@ -1,6 +1,6 @@
-import { describe, it, expect } from "vitest";
-import { MessageMetadata } from "@/types/TMessage";
+import { describe, expect, it } from "vitest";
 import { exportChatContent, messagesToText } from "@/ipc/handlers/messages/message-serializer";
+import type { MessageMetadata } from "@/types/TMessage";
 
 const createMsg = (start: number, role: "user" | "assistant"): MessageMetadata => ({
   id: { replica_id: 0, value: 0 },

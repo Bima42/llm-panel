@@ -1,9 +1,9 @@
-import { createContext, useContext, useRef, type ReactNode } from "react";
-import { useStore } from "zustand";
+import { createContext, type ReactNode, useContext, useRef } from "react";
 import type { StoreApi } from "zustand";
-import { AgentStoreState, agentStore } from "@/stores/agent-store";
-import { ChatStoreState, chatStore } from "@/stores/chat-store";
-import { SettingsStoreState, settingsStore } from "@/stores/settings-store";
+import { useStore } from "zustand";
+import { type AgentStoreState, agentStore } from "@/stores/agent-store";
+import { type ChatStoreState, chatStore } from "@/stores/chat-store";
+import { type SettingsStoreState, settingsStore } from "@/stores/settings-store";
 
 // Store Context Interface
 interface StoreContextValue {

@@ -1,3 +1,4 @@
+import type React from "react";
 import {
   Dialog,
   DialogContent,
@@ -7,7 +8,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { SimpleButton } from "@/components/ui/simple-button";
-import React from "react";
 
 interface ConfirmationDialogProps {
   isOpen: boolean;

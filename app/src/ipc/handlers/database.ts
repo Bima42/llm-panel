@@ -1,9 +1,9 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { SavedChat, CreateChatInput, UpdateChatInput } from "@/types/TChat";
-import { Settings, DEFAULT_SETTINGS } from "@/types/TSettings";
 import { Mutex } from "async-mutex";
-import { IMAGES_FOLDER, deleteImages } from "./images";
+import type { CreateChatInput, SavedChat, UpdateChatInput } from "@/types/TChat";
+import { DEFAULT_SETTINGS, type Settings } from "@/types/TSettings";
+import { deleteImages, IMAGES_FOLDER } from "./images";
 
 // ============================================================================
 // CONSTANTS

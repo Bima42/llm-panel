@@ -1,6 +1,6 @@
-import { useState } from "react";
 import { Check, Star } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useState } from "react";
+import { Badge } from "@/components/ui/badge";
 import {
   Command,
   CommandEmpty,
@@ -10,10 +10,10 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
-import { Badge } from "@/components/ui/badge";
-import { useChatStore, useSettingsStore } from "@/providers/store-provider";
-import { Model } from "@/types/TModel";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { useChatStore, useSettingsStore } from "@/providers/store-provider";
+import type { Model } from "@/types/TModel";
 
 interface ModelRowProps {
   model: Model;

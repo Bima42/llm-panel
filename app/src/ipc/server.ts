@@ -1,11 +1,11 @@
 import { ipcMain } from "electron";
-import * as db from "./handlers/database";
 import * as agent from "./handlers/agent";
-import * as system from "./handlers/system";
-import * as commandsRegistry from "./handlers/commands-registry";
 import * as commandExecutor from "./handlers/command-executor";
+import * as commandsRegistry from "./handlers/commands-registry";
+import * as db from "./handlers/database";
 import * as images from "./handlers/images";
 import { resolveMessages } from "./handlers/messages/message-resolver";
+import * as system from "./handlers/system";
 import { readFileContent, readFileTree, readTree } from "./handlers/system";
 
 const AGENT_CHANNELS = {

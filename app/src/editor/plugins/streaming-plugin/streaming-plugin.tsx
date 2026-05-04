@@ -1,9 +1,15 @@
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
-import { useEffect, useRef, useCallback } from "react";
-import { $getRoot, $createParagraphNode, $createTextNode, ParagraphNode, TextNode } from "lexical";
-import { useAgentStore } from "@/providers/store-provider";
+import {
+  $createParagraphNode,
+  $createTextNode,
+  $getRoot,
+  type ParagraphNode,
+  TextNode,
+} from "lexical";
+import { useCallback, useEffect, useRef } from "react";
 import { $createMessageBadgeNode } from "@/editor/nodes/message-badge-node";
 import { useChatEditor } from "@/editor/providers/chat-editor-provider";
+import { useAgentStore } from "@/providers/store-provider";
 
 export default function StreamingPlugin() {
   const [editor] = useLexicalComposerContext();

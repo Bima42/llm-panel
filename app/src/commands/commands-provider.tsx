@@ -1,6 +1,6 @@
-import { createContext, useContext, ReactNode, useCallback } from "react";
-import { LexicalEditor } from "lexical";
-import { CommandContext } from "./types";
+import type { LexicalEditor } from "lexical";
+import { createContext, type ReactNode, useCallback, useContext } from "react";
+import type { CommandContext } from "./types";
 
 interface CommandsContextType {
   createContext: (

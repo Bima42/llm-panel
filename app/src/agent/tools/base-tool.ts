@@ -1,7 +1,7 @@
-import { tool, StructuredTool } from "@langchain/core/tools";
-import { z, AnyZodObject } from "zod";
+import { type StructuredTool, tool } from "@langchain/core/tools";
+import type { AnyZodObject, z } from "zod";
 import { zodToJsonSchema } from "zod-to-json-schema";
-import { CostDetails } from "@/types/TModel";
+import type { CostDetails } from "@/types/TModel";
 
 export class BaseTool<T extends AnyZodObject = AnyZodObject> {
   public tool: StructuredTool<T>;

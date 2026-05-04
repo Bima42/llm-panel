@@ -1,8 +1,13 @@
 import { OpenRouter } from "@openrouter/sdk";
-import { getSettings } from "./database";
+import {
+  DEFAULT_CONTEXT_LENGTH,
+  type Model,
+  type ModelConfig,
+  type OpenRouterModel,
+} from "@/types/TModel";
 import { Agent } from "../../agent/agent";
-import { ModelConfig, Model, OpenRouterModel, DEFAULT_CONTEXT_LENGTH } from "@/types/TModel";
-import { Message } from "../../agent/types/TMessage";
+import type { Message } from "../../agent/types/TMessage";
+import { getSettings } from "./database";
 
 export interface AgentEvents {
   onStreamChunk: (callback: (chunk: string) => void) => () => void;

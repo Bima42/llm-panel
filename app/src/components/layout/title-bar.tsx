@@ -1,6 +1,6 @@
 import { useLocation } from "@tanstack/react-router";
-import { useChatStore } from "@/providers/store-provider";
 import { Folder } from "lucide-react";
+import { useChatStore } from "@/providers/store-provider";
 
 const shrinkPath = (path: string | undefined): string => {
   if (!path) return "No worktree selected";

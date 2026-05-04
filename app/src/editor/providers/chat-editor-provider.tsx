@@ -1,8 +1,8 @@
-import { createContext, useContext, ReactNode } from "react";
-import { MessageMetadata } from "@/types/TMessage";
-import { CollapsibleBlockSection } from "@/types/TCollapsibleBlock";
-import { BaseChat, ChatImage } from "@/types/TChat";
+import { createContext, type ReactNode, useContext } from "react";
 import { useImageCache } from "@/editor/providers/use-image-cache";
+import type { BaseChat, ChatImage } from "@/types/TChat";
+import type { CollapsibleBlockSection } from "@/types/TCollapsibleBlock";
+import type { MessageMetadata } from "@/types/TMessage";
 
 interface ChatEditorContextType {
   chat: BaseChat;

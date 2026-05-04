@@ -1,13 +1,13 @@
-import {
-  ElementNode,
-  NodeKey,
-  SerializedElementNode,
-  Spread,
-  EditorConfig,
-  LexicalNode,
-  $applyNodeReplacement,
-} from "lexical";
 import { addClassNamesToElement } from "@lexical/utils";
+import {
+  $applyNodeReplacement,
+  type EditorConfig,
+  ElementNode,
+  type LexicalNode,
+  type NodeKey,
+  type SerializedElementNode,
+  type Spread,
+} from "lexical";
 
 export type SerializedCodeBlockNode = Spread<
   {

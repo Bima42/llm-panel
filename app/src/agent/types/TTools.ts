@@ -1,4 +1,4 @@
-import { ToolMessage } from "./TMessage";
+import type { ToolMessage } from "./TMessage";
 
 // --- Tooling ---
 export class ToolCall {

@@ -1,4 +1,4 @@
-import { Command } from "@/commands/types";
+import type { Command } from "@/commands/types";
 import { SkillDropdown } from "./skill-dropdown";
 import { SkillSettings } from "./skill-settings";
 

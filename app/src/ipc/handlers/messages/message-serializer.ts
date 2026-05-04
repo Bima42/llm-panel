@@ -1,6 +1,6 @@
-import { MessageMetadata } from "@/types/TMessage";
-import { ChatImage } from "@/types/TChat";
-import { Message, ContentPart } from "@/agent/types/TMessage";
+import type { ContentPart, Message } from "@/agent/types/TMessage";
+import type { ChatImage } from "@/types/TChat";
+import type { MessageMetadata } from "@/types/TMessage";
 
 export function exportChatContent(
   text: string,

@@ -1,10 +1,10 @@
-import * as database from "./handlers/database";
-import * as agent from "./handlers/agent";
-import * as system from "./handlers/system";
-import * as commandsRegistry from "./handlers/commands-registry";
-import * as commandExecutor from "./handlers/command-executor";
-import { AgentEvents } from "./handlers/agent";
-import { SystemEvents } from "./handlers/system";
+import type * as agent from "./handlers/agent";
+import type { AgentEvents } from "./handlers/agent";
+import type * as commandExecutor from "./handlers/command-executor";
+import type * as commandsRegistry from "./handlers/commands-registry";
+import type * as database from "./handlers/database";
+import type * as system from "./handlers/system";
+import type { SystemEvents } from "./handlers/system";
 
 export interface DirectoryResult {
   path: string;

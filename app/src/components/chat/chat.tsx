@@ -1,9 +1,9 @@
-import { BaseChat, Chat as TChat, ChatImage } from "@/types/TChat";
-import Editor from "@/editor";
-import { useCallback, useRef, useEffect } from "react";
-import { CollapsibleBlockSection } from "@/types/TCollapsibleBlock";
-import { MessageMetadata } from "@/types/TMessage";
+import { useCallback, useEffect, useRef } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import Editor from "@/editor";
+import type { BaseChat, ChatImage, Chat as TChat } from "@/types/TChat";
+import type { CollapsibleBlockSection } from "@/types/TCollapsibleBlock";
+import type { MessageMetadata } from "@/types/TMessage";
 
 interface ChatProps {
   chat: BaseChat | TChat | null;

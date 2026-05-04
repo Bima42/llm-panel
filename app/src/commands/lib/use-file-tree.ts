@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { FileTreeItem } from "@/types/TFileTree";
+import { useEffect, useState } from "react";
+import type { FileTreeItem } from "@/types/TFileTree";
 
 export function useFileTree(
   path: string | undefined | null,

@@ -1,6 +1,6 @@
-import { MessageMetadata } from "./TMessage";
-import { CollapsibleBlockSection } from "./TCollapsibleBlock";
-import { ImageExtension } from "@/editor/utils/image-utils";
+import type { ImageExtension } from "@/editor/utils/image-utils";
+import type { CollapsibleBlockSection } from "./TCollapsibleBlock";
+import type { MessageMetadata } from "./TMessage";
 
 export interface ChatImage {
   id: string;

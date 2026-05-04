@@ -1,7 +1,7 @@
-import { Command } from "./types";
 import { fileCommand } from "./core/file";
-import { treeCommand } from "./core/tree";
 import { skillCommand } from "./core/skill";
+import { treeCommand } from "./core/tree";
+import type { Command } from "./types";
 
 /**
  * Centralized list of all Core Commands.

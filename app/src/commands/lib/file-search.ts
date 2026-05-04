@@ -1,4 +1,4 @@
-import { FileTreeItem } from "@/types/TFileTree";
+import type { FileTreeItem } from "@/types/TFileTree";
 
 export interface FzfResult {
   item: FileTreeItem;

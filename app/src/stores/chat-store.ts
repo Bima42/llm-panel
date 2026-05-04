@@ -1,11 +1,11 @@
 import { createStore } from "zustand/vanilla";
-import { settingsStore } from "./settings-store";
-import { SavedChat, DraftChat, CreateChatInput, UpdateChatInput } from "@/types/TChat";
-import { Model } from "@/types/TModel";
-import { MessageMetadata } from "@/types/TMessage";
-import { Message } from "@/agent/types/TMessage";
+import type { Message } from "@/agent/types/TMessage";
 import { exportChatContent, messagesToText } from "@/ipc/handlers/messages/message-serializer";
 import { countTokens } from "@/lib/token-counter";
+import type { CreateChatInput, DraftChat, SavedChat, UpdateChatInput } from "@/types/TChat";
+import type { MessageMetadata } from "@/types/TMessage";
+import type { Model } from "@/types/TModel";
+import { settingsStore } from "./settings-store";
 
 const DEFAULT_MODEL_ID = "anthropic/claude-3.5-sonnet";
 const DEFAULT_MAX_CONTEXT = 128000;

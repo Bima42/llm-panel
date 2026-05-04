@@ -1,4 +1,4 @@
-import { CommandManifest, CommandInput } from "@/types/TCommand";
+import type { CommandInput, CommandManifest } from "@/types/TCommand";
 
 interface CommandCustomDetailProps {
   manifest: CommandManifest;

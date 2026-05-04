@@ -1,4 +1,4 @@
-import { Command } from "@/commands/types";
+import type { Command } from "@/commands/types";
 import { TreeDropdown } from "./tree-dropdown";
 
 export const treeCommand: Command = {

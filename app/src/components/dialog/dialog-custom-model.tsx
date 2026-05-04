@@ -1,5 +1,6 @@
-import { useState, useEffect } from "react";
 import { AlertTriangle, Info } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -8,8 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { CustomModel } from "@/types/TModel";
+import type { CustomModel } from "@/types/TModel";
 
 interface CustomModelDialogProps {
   isOpen: boolean;

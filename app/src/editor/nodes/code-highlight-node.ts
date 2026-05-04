@@ -1,14 +1,14 @@
-import {
-  TextNode,
-  NodeKey,
-  EditorConfig,
-  EditorThemeClasses,
-  SerializedTextNode,
-  Spread,
-  LexicalNode,
-  $applyNodeReplacement,
-} from "lexical";
 import { addClassNamesToElement, removeClassNamesFromElement } from "@lexical/utils";
+import {
+  $applyNodeReplacement,
+  type EditorConfig,
+  type EditorThemeClasses,
+  type LexicalNode,
+  type NodeKey,
+  type SerializedTextNode,
+  type Spread,
+  TextNode,
+} from "lexical";
 
 export type SerializedCodeHighlightNode = Spread<
   {

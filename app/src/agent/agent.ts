@@ -1,8 +1,8 @@
-import { ErrorEvent } from "./types/TEvent";
-import { Message } from "./types/TMessage";
-import { ModelConfig } from "@/types/TModel";
+import type { ModelConfig } from "@/types/TModel";
 import { LLMModel } from "./llm";
-import { BaseTool } from "./tools/base-tool";
+import type { BaseTool } from "./tools/base-tool";
+import type { ErrorEvent } from "./types/TEvent";
+import type { Message } from "./types/TMessage";
 
 export class Agent {
   private llmModel: LLMModel;

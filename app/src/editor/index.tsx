@@ -1,14 +1,14 @@
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
-import editorTheme from "./themes/editor";
-import EditorPlugins from "./plugins/plugins";
-import nodes from "./nodes";
-import { SharedHistoryContent } from "@/editor/providers/shared-history-content";
-import { LexicalEditor } from "lexical";
+import type { LexicalEditor } from "lexical";
 import { ChatEditorProvider } from "@/editor/providers/chat-editor-provider";
-import { CollapsibleBlockSection } from "@/types/TCollapsibleBlock";
-import { BaseChat, ChatImage } from "@/types/TChat";
-import { MessageMetadata } from "@/types/TMessage";
+import { SharedHistoryContent } from "@/editor/providers/shared-history-content";
 import { syncEditorFromDB } from "@/editor/utils/sync-editor-state";
+import type { BaseChat, ChatImage } from "@/types/TChat";
+import type { CollapsibleBlockSection } from "@/types/TCollapsibleBlock";
+import type { MessageMetadata } from "@/types/TMessage";
+import nodes from "./nodes";
+import EditorPlugins from "./plugins/plugins";
+import editorTheme from "./themes/editor";
 
 interface EditorProps {
   chat: BaseChat;

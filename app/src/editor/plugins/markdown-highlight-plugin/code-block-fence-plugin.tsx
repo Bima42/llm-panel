@@ -1,10 +1,10 @@
-import { useEffect } from "react";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
-import { ParagraphNode, $isParagraphNode } from "lexical";
+import { $isParagraphNode, ParagraphNode } from "lexical";
+import { useEffect } from "react";
 import {
   $createCodeBlockNode,
-  CodeBlockNode,
   $isCodeBlockNode,
+  CodeBlockNode,
 } from "@/editor/nodes/code-block-node";
 
 const FENCES_PATTERN = "```";

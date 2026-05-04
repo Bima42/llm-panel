@@ -1,8 +1,8 @@
-import { SimpleButton } from "@/components/ui/simple-button";
 import { ArrowUp, ChevronDown, Square } from "lucide-react";
-import { ModelSelectorDropdown } from "./model-selector-dropdown";
-import { useChatStore, useAgentStore } from "@/providers/store-provider";
+import { SimpleButton } from "@/components/ui/simple-button";
 import { formatTokenCount } from "@/lib/token-counter";
+import { useAgentStore, useChatStore } from "@/providers/store-provider";
+import { ModelSelectorDropdown } from "./model-selector-dropdown";
 
 const TokenCounter = ({ tokenCount, maxContext }: { tokenCount: number; maxContext: number }) => {
   const isNearLimit = tokenCount > maxContext * 0.9;

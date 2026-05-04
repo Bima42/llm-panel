@@ -1,6 +1,6 @@
-import { Monitor, Sun, Moon } from "lucide-react";
-import { Settings } from "@/types/TSettings";
+import { Monitor, Moon, Sun } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { Settings } from "@/types/TSettings";
 
 type AppearanceSwitcherProps = {
   theme: Settings["appearance"];

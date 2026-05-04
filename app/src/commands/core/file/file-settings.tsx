@@ -1,7 +1,7 @@
-import { useState, useEffect } from "react";
 import { X } from "lucide-react";
-import { useSettingsStore } from "@/providers/store-provider";
+import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
+import { useSettingsStore } from "@/providers/store-provider";
 
 export function FileSettings() {
   const { settings, updateSettings, loadSettings } = useSettingsStore((state) => state);

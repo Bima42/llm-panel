@@ -1,10 +1,10 @@
 import { exec } from "node:child_process";
+import fs from "node:fs/promises";
+import path from "node:path";
 import { promisify } from "node:util";
 import { BrowserWindow, dialog, nativeTheme } from "electron";
-import path from "node:path";
-import fs from "node:fs/promises";
-import { DirectoryResult } from "../types";
-import { FileContent, FileTreeItem } from "@/types/TFileTree";
+import type { FileContent, FileTreeItem } from "@/types/TFileTree";
+import type { DirectoryResult } from "../types";
 
 const execAsync = promisify(exec);
 

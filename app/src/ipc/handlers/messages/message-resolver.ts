@@ -1,6 +1,6 @@
-import { readImage } from "../images";
-import { Message, ContentPart } from "@/agent/types/TMessage";
+import type { ContentPart, Message } from "@/agent/types/TMessage";
 import { EXT_TO_MIME } from "@/editor/utils/image-utils";
+import { readImage } from "../images";
 
 type ResolvedPart =
   | { type: "text"; text: string }

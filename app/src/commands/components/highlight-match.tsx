@@ -1,4 +1,4 @@
-import * as React from "react";
+import type * as React from "react";
 
 export function highlightMatch(text: string, query: string): React.ReactNode {
   if (!query.trim()) return text;

@@ -1,12 +1,12 @@
-import { useState, useEffect } from "react";
-import { SimpleButton } from "@/components/ui/simple-button";
-import { EditableText } from "@/components/ui/editable-text";
-import { Ban, Plus, List, Settings } from "lucide-react";
-import { ChatHistoryDropdown } from "@/components/history/chat-history-dropdown";
 import { Link } from "@tanstack/react-router";
-import { useChatStore } from "@/providers/store-provider";
+import { Ban, List, Plus, Settings } from "lucide-react";
+import { useEffect, useState } from "react";
 import { FileIgnoreDialog } from "@/components/dialog/dialog-file-ignore";
-import { BaseChat } from "@/types/TChat";
+import { ChatHistoryDropdown } from "@/components/history/chat-history-dropdown";
+import { EditableText } from "@/components/ui/editable-text";
+import { SimpleButton } from "@/components/ui/simple-button";
+import { useChatStore } from "@/providers/store-provider";
+import type { BaseChat } from "@/types/TChat";
 
 export const ChatHistoryButton = () => {
   return (

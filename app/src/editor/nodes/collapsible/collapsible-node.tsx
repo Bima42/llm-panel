@@ -1,17 +1,17 @@
 import {
-  DecoratorNode,
-  NodeKey,
-  LexicalNode,
-  SerializedLexicalNode,
-  Spread,
-  EditorConfig,
-  DOMExportOutput,
-  DOMConversionMap,
-  DOMConversionOutput,
-  LexicalEditor,
   $applyNodeReplacement,
+  DecoratorNode,
+  type DOMConversionMap,
+  type DOMConversionOutput,
+  type DOMExportOutput,
+  type EditorConfig,
+  type LexicalEditor,
+  type LexicalNode,
+  type NodeKey,
+  type SerializedLexicalNode,
+  type Spread,
 } from "lexical";
-import { ReactNode } from "react";
+import type { ReactNode } from "react";
 import { CollapsibleNodeComponent } from "@/editor/nodes/collapsible/collapsible-node-component";
 
 export type CollapsibleNodeStatus = "loading" | "streaming" | "ready";

@@ -1,14 +1,14 @@
 import {
-  $getRoot,
   $createParagraphNode,
   $createTextNode,
+  $getRoot,
   $isParagraphNode,
-  LexicalEditor,
+  type LexicalEditor,
 } from "lexical";
 import {
-  ChildSection,
   $createCollapsibleNode,
   $isCollapsibleNode,
+  type ChildSection,
 } from "@/editor/nodes/collapsible/collapsible-node";
 
 export function buildFolderEditorState(content: string, childSections: ChildSection[]): void {

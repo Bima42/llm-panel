@@ -1,10 +1,10 @@
-import { $getNodeByKey, $getSelection, $isRangeSelection, LexicalEditor } from "lexical";
-import { FileTreeItem } from "@/types/TFileTree";
+import { $getNodeByKey, $getSelection, $isRangeSelection, type LexicalEditor } from "lexical";
 import {
   $createCollapsibleNode,
   $isCollapsibleNode,
 } from "@/editor/nodes/collapsible/collapsible-node";
-import { prepareFileInsert, streamFolderContents, countFilesInSections } from "./file-insert";
+import type { FileTreeItem } from "@/types/TFileTree";
+import { countFilesInSections, prepareFileInsert, streamFolderContents } from "./file-insert";
 
 export async function captureNodeKey(
   onSubmit: (insertFn: () => void) => void,

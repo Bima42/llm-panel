@@ -1,31 +1,31 @@
-import { useRef, useEffect, useCallback } from "react";
-import { $getNodeByKey, $setSelection, LexicalEditor } from "lexical";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
-import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
+import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { ContentEditable } from "@lexical/react/LexicalContentEditable";
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
 import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
+import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { TabIndentationPlugin } from "@lexical/react/LexicalTabIndentationPlugin";
-import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
-import { cn } from "@/lib/utils";
-import {
-  CollapsibleNode,
-  $isCollapsibleNode,
-  ChildSection,
-} from "@/editor/nodes/collapsible/collapsible-node";
+import { $getNodeByKey, $setSelection, type LexicalEditor } from "lexical";
+import { useCallback, useEffect, useRef } from "react";
+import { CommandsProvider } from "@/commands/commands-provider";
 import { CodeBlockNode } from "@/editor/nodes/code-block-node";
 import { CodeHighlightNode } from "@/editor/nodes/code-highlight-node";
 import {
   buildFolderEditorState,
   extractFolderEditorState,
 } from "@/editor/nodes/collapsible/collapsible-folder-serialize";
+import {
+  $isCollapsibleNode,
+  type ChildSection,
+  CollapsibleNode,
+} from "@/editor/nodes/collapsible/collapsible-node";
 import { useDeferredSync } from "@/editor/nodes/collapsible/collapsible-sync";
-import editorTheme from "@/editor/themes/editor";
-import SlashCommandPlugin from "@/editor/plugins/slash-command-plugin/slash-command-plugin";
-import { CommandsProvider } from "@/commands/commands-provider";
-import { MarkdownHighlightPlugin } from "@/editor/plugins/markdown-highlight-plugin/markdown-highlight-plugin";
-import { CodeHighlightPlugin } from "@/editor/plugins/markdown-highlight-plugin/code-highlight-plugin";
 import { CodeBlockFencePlugin } from "@/editor/plugins/markdown-highlight-plugin/code-block-fence-plugin";
+import { CodeHighlightPlugin } from "@/editor/plugins/markdown-highlight-plugin/code-highlight-plugin";
+import { MarkdownHighlightPlugin } from "@/editor/plugins/markdown-highlight-plugin/markdown-highlight-plugin";
+import SlashCommandPlugin from "@/editor/plugins/slash-command-plugin/slash-command-plugin";
+import editorTheme from "@/editor/themes/editor";
+import { cn } from "@/lib/utils";
 
 function ClearSelectionOnBlurPlugin() {
   const [editor] = useLexicalComposerContext();

@@ -1,6 +1,6 @@
 import { useEffect } from "react";
-import { useSettingsStore } from "@/providers/store-provider";
 import { PathPicker } from "@/components/ui/path-picker";
+import { useSettingsStore } from "@/providers/store-provider";
 
 export function SkillSettings() {
   const { settings, updateSettings, loadSettings } = useSettingsStore((state) => state);

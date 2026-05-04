@@ -1,10 +1,10 @@
-import { useState, useEffect } from "react";
 import { Pencil, Trash2 } from "lucide-react";
-import { useSettingsStore } from "@/providers/store-provider";
-import { CustomModel } from "@/types/TModel";
-import { Button } from "@/components/ui/button";
-import { CustomModelDialog } from "@/components/dialog/dialog-custom-model";
+import { useEffect, useState } from "react";
 import { ConfirmationDialog } from "@/components/dialog/dialog-confirmation";
+import { CustomModelDialog } from "@/components/dialog/dialog-custom-model";
+import { Button } from "@/components/ui/button";
+import { useSettingsStore } from "@/providers/store-provider";
+import type { CustomModel } from "@/types/TModel";
 
 export function CustomModelsManager() {
   const { settings, loadSettings, addCustomModel, updateCustomModel, deleteCustomModel } =

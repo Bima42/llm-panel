@@ -1,4 +1,4 @@
-import { ChildSection } from "@/editor/nodes/collapsible/collapsible-node";
+import type { ChildSection } from "@/editor/nodes/collapsible/collapsible-node";
 
 export function resolvePathInSections(
   sections: ChildSection[],

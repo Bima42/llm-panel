@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useRef } from "react";
 import {
   $getNodeByKey,
   $getSelection,
   $isRangeSelection,
-  KEY_DOWN_COMMAND,
   COMMAND_PRIORITY_HIGH,
+  KEY_DOWN_COMMAND,
 } from "lexical";
+import { useCallback, useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { CommandDropdownProps } from "@/commands/types";
+import type { CommandDropdownProps } from "@/commands/types";
 import {
   $createCollapsibleNode,
   $isCollapsibleNode,

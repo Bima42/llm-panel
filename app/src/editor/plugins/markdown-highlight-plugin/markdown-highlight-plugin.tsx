@@ -1,6 +1,6 @@
-import { useEffect } from "react";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { TextNode } from "lexical";
+import { useEffect } from "react";
 import { markdownColors } from "@/editor/themes/editor";
 
 export function MarkdownHighlightPlugin() {

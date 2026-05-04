@@ -1,10 +1,10 @@
-import { useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Navbar } from "./navbar";
+import { useEffect } from "react";
+import { useChatStore } from "@/providers/store-provider";
+import type { UpdateChatInput } from "@/types/TChat";
 import { Chat } from "./chat";
 import { Footer } from "./footer";
-import { UpdateChatInput } from "@/types/TChat";
-import { useChatStore } from "@/providers/store-provider";
+import { Navbar } from "./navbar";
 
 export const DraftPage = () => {
   const navigate = useNavigate();

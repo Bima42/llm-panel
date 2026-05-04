@@ -1,4 +1,4 @@
-import { LexicalNode, $isParagraphNode, $createParagraphNode } from "lexical";
+import { $createParagraphNode, $isParagraphNode, type LexicalNode } from "lexical";
 
 export function $wrapNodeParagraph(node: LexicalNode): void {
   const next = node.getNextSibling();

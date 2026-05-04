@@ -1,14 +1,14 @@
-import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Home, SlidersHorizontal, Bot, Terminal, LucideIcon } from "lucide-react";
-import { useTheme } from "@/providers/theme-provider";
-import { SimpleButton } from "@/components/ui/simple-button";
+import { Bot, Home, type LucideIcon, SlidersHorizontal, Terminal } from "lucide-react";
+import { useState } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { AppearanceSwitcher } from "./appearance-switcher";
-import { OpenRouterApiKeyManager } from "./api-key";
-import { CustomModelsManager } from "./custom-models";
-import { CommandsSection } from "./commands/commands-section";
+import { SimpleButton } from "@/components/ui/simple-button";
 import { cn } from "@/lib/utils";
+import { useTheme } from "@/providers/theme-provider";
+import { OpenRouterApiKeyManager } from "./api-key";
+import { AppearanceSwitcher } from "./appearance-switcher";
+import { CommandsSection } from "./commands/commands-section";
+import { CustomModelsManager } from "./custom-models";
 
 type Section = "general" | "models" | "commands";
 

@@ -1,17 +1,17 @@
-import { useCallback, useState } from "react";
-import * as React from "react";
 import { $getNodeByKey, $getSelection, $isRangeSelection } from "lexical";
+import type * as React from "react";
+import { useCallback, useState } from "react";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
+import type { CommandDropdownProps } from "@/commands/types";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { CommandDropdownProps } from "@/commands/types";
-import { CommandManifest } from "@/types/TCommand";
 import {
   $createCollapsibleNode,
   $isCollapsibleNode,
   wrapInFences,
 } from "@/editor/nodes/collapsible/collapsible-node";
+import { cn } from "@/lib/utils";
+import type { CommandManifest } from "@/types/TCommand";
 
 interface CustomDropdownProps extends CommandDropdownProps {
   manifest: CommandManifest;

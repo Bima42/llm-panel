@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChatImage } from "@/types/TChat";
 import { extensionToMime } from "@/editor/utils/image-utils";
+import type { ChatImage } from "@/types/TChat";
 
 interface UseImageCacheResult {
   imageBlobUrls: Map<string, string>;

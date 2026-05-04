@@ -1,7 +1,7 @@
-import { useMemo, useRef } from "react";
 import { Fzf } from "fzf";
-import { FileTreeItem } from "@/types/TFileTree";
-import { FzfResult } from "./file-search";
+import { useMemo, useRef } from "react";
+import type { FileTreeItem } from "@/types/TFileTree";
+import type { FzfResult } from "./file-search";
 
 export function useFzfSearch(
   items: FileTreeItem[],

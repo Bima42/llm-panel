@@ -1,8 +1,8 @@
-import { CommandEntry } from "@/commands/types";
+import type { CommandEntry } from "@/commands/types";
 import { getIconComponent } from "@/components/ui/icon-mapper";
-import { CommandBadge } from "./command-badge";
-import { FileExclusionsSet } from "../file-ignore";
 import { cn } from "@/lib/utils";
+import { FileExclusionsSet } from "../file-ignore";
+import { CommandBadge } from "./command-badge";
 
 interface CommandsHomeProps {
   commands: CommandEntry[];

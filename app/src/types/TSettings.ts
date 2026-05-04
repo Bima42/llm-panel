@@ -1,4 +1,4 @@
-import { CustomModel } from "./TModel";
+import type { CustomModel } from "./TModel";
 
 export interface Settings {
   appearance: "system" | "light" | "dark";

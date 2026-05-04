@@ -1,5 +1,5 @@
+import { Info, X } from "lucide-react";
 import { useState } from "react";
-import { X, Info } from "lucide-react";
 import {
   Dialog,
   DialogContent,

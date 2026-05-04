@@ -1,5 +1,5 @@
-import { useEffect } from "react";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
+import { $insertNodeToNearestRoot } from "@lexical/utils";
 import {
   $getSelection,
   $isParagraphNode,
@@ -9,15 +9,18 @@ import {
   DRAGOVER_COMMAND,
   DROP_COMMAND,
   KEY_BACKSPACE_COMMAND,
-  LexicalEditor,
+  type LexicalEditor,
   PASTE_COMMAND,
 } from "lexical";
-import { $insertNodeToNearestRoot } from "@lexical/utils";
-import { ImageExtension } from "@/editor/utils/image-utils";
+import { useEffect } from "react";
 import { $createImageNode, $isImageNode, ImageNode } from "@/editor/nodes/image-node";
-import { $wrapNodeParagraph } from "@/editor/utils/wrap-node-paragraph";
-import { loadImageDimensions, mimeToExtension } from "@/editor/utils/image-utils";
 import { useChatEditor } from "@/editor/providers/chat-editor-provider";
+import {
+  type ImageExtension,
+  loadImageDimensions,
+  mimeToExtension,
+} from "@/editor/utils/image-utils";
+import { $wrapNodeParagraph } from "@/editor/utils/wrap-node-paragraph";
 
 async function handleImageInsertion(
   blob: Blob,

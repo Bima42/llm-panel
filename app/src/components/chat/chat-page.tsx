@@ -1,9 +1,9 @@
 import { useEffect } from "react";
-import { Navbar } from "./navbar";
+import { useChatStore } from "@/providers/store-provider";
+import type { UpdateChatInput } from "@/types/TChat";
 import { Chat } from "./chat";
 import { Footer } from "./footer";
-import { UpdateChatInput } from "@/types/TChat";
-import { useChatStore } from "@/providers/store-provider";
+import { Navbar } from "./navbar";
 
 interface ChatPageProps {
   chatId: string;

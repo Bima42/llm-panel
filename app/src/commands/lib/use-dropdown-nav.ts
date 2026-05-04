@@ -1,5 +1,12 @@
-import { useState, useEffect, useRef, RefObject, Dispatch, SetStateAction } from "react";
-import { LexicalEditor, KEY_DOWN_COMMAND, COMMAND_PRIORITY_HIGH } from "lexical";
+import { COMMAND_PRIORITY_HIGH, KEY_DOWN_COMMAND, type LexicalEditor } from "lexical";
+import {
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 export function useDropdownNav<T>(
   editor: LexicalEditor,

@@ -1,5 +1,5 @@
-import { FileTreeItem } from "@/types/TFileTree";
-import { ChildSection, wrapInFences } from "@/editor/nodes/collapsible/collapsible-node";
+import { type ChildSection, wrapInFences } from "@/editor/nodes/collapsible/collapsible-node";
+import type { FileTreeItem } from "@/types/TFileTree";
 import { isExtensionBlocked } from "./file-search";
 
 export interface PreparedInsert {

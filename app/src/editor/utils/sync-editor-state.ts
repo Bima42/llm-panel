@@ -1,10 +1,19 @@
-import { $createParagraphNode, $createTextNode, $getRoot, LexicalEditor, RootNode } from "lexical";
-import { $createMessageBadgeNode } from "@/editor/nodes/message-badge-node";
-import { $createCollapsibleNode, ChildSection } from "@/editor/nodes/collapsible/collapsible-node";
+import {
+  $createParagraphNode,
+  $createTextNode,
+  $getRoot,
+  type LexicalEditor,
+  type RootNode,
+} from "lexical";
+import {
+  $createCollapsibleNode,
+  type ChildSection,
+} from "@/editor/nodes/collapsible/collapsible-node";
 import { $createImageNode } from "@/editor/nodes/image-node";
-import { CollapsibleBlockSection } from "@/types/TCollapsibleBlock";
-import { MessageMetadata, MessageRole } from "@/types/TMessage";
-import { BaseChat, ChatImage } from "@/types/TChat";
+import { $createMessageBadgeNode } from "@/editor/nodes/message-badge-node";
+import type { BaseChat, ChatImage } from "@/types/TChat";
+import type { CollapsibleBlockSection } from "@/types/TCollapsibleBlock";
+import type { MessageMetadata, MessageRole } from "@/types/TMessage";
 
 interface SectionNode {
   section: CollapsibleBlockSection;

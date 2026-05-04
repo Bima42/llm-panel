@@ -1,8 +1,8 @@
-import { useState, useEffect } from "react";
-import { useSettingsStore } from "@/providers/store-provider";
+import { useEffect, useState } from "react";
 import { FileIgnoreDialog } from "@/components/dialog/dialog-file-ignore";
 import { TooltipWrapper } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { useSettingsStore } from "@/providers/store-provider";
 
 export function FileExclusionsSet() {
   const { settings, updateSettings, loadSettings } = useSettingsStore((state) => state);

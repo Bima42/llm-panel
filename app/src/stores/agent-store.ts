@@ -1,7 +1,7 @@
 import { createStore } from "zustand/vanilla";
-import { AgentEvent } from "@/agent/types/TEvent";
-import { Message } from "@/agent/types/TMessage";
-import { Model } from "@/types/TModel";
+import type { AgentEvent } from "@/agent/types/TEvent";
+import type { Message } from "@/agent/types/TMessage";
+import type { Model } from "@/types/TModel";
 
 export interface AgentStoreState {
   messages: Message[];

@@ -1,9 +1,9 @@
 import { createRootRoute, Outlet } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { useChatStore } from "@/providers/store-provider";
 import { WindowTitleBar } from "@/components/layout/title-bar";
 import { Toaster } from "@/components/ui/sonner";
 import { useMenuNavigation } from "@/hooks/use-menu-navigation";
+import { useChatStore } from "@/providers/store-provider";
 
 function RootComponent() {
   const { fetchModels } = useChatStore((state) => state);

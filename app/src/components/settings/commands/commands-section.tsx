@@ -1,8 +1,8 @@
-import { useState, useEffect } from "react";
-import { CommandEntry } from "@/commands/types";
+import { useEffect, useState } from "react";
 import { CORE_COMMANDS } from "@/commands/core-commands";
-import { CommandsHome } from "./commands-home";
+import type { CommandEntry } from "@/commands/types";
 import { CommandDetail } from "./command-detail";
+import { CommandsHome } from "./commands-home";
 
 export function CommandsSection() {
   const [commands, setCommands] = useState<CommandEntry[]>([]);

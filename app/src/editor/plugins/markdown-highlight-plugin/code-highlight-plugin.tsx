@@ -1,20 +1,19 @@
-import { useEffect } from "react";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import {
   $createLineBreakNode,
   $createTabNode,
   $isLineBreakNode,
   $isTabNode,
-  LexicalNode,
+  type LexicalNode,
   ParagraphNode,
 } from "lexical";
+import Prism, { type Token } from "prismjs";
+import { useEffect } from "react";
 import {
   $createCodeHighlightNode,
   $isCodeHighlightNode,
   CodeHighlightNode,
 } from "@/editor/nodes/code-highlight-node";
-
-import Prism, { Token } from "prismjs";
 import "prismjs/components/prism-typescript";
 import "prismjs/components/prism-javascript";
 import "prismjs/components/prism-markdown";

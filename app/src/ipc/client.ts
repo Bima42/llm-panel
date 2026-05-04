@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
-import { ElectronAPI } from "./types";
+import type { ElectronAPI } from "./types";
 
 export function exposeIPC(): void {
   const api: ElectronAPI = {

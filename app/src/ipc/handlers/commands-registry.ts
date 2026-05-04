@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { CommandManifest, RegisteredCommand } from "@/types/TCommand";
+import type { CommandManifest, RegisteredCommand } from "@/types/TCommand";
 
 // Path to the commands folder (parallel to database/)
 const APP_DATA_PATH = path.join(__dirname, "../../../");
@@ -62,7 +62,6 @@ export async function loadCommandsRegistry(): Promise<RegisteredCommand[]> {
         console.log(`✅ Loaded custom command: /${manifest.name}`);
       } catch (error: any) {
         console.warn(`⚠️ Failed to load command from ${folder.name}:`, error.message);
-        continue;
       }
     }
   } catch (error: any) {

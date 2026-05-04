@@ -1,5 +1,5 @@
-import { Command, CommandDropdownProps } from "@/commands/types";
-import { CommandManifest } from "@/types/TCommand";
+import type { Command, CommandDropdownProps } from "@/commands/types";
+import type { CommandManifest } from "@/types/TCommand";
 import { CustomDropdown } from "./custom-dropdown";
 
 export function createCustomCommand(manifest: CommandManifest): Command {

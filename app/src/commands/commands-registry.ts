@@ -1,5 +1,5 @@
-import { Command } from "./types";
 import { CORE_COMMANDS } from "./core-commands";
+import type { Command } from "./types";
 
 /**
  * Global registry cache.

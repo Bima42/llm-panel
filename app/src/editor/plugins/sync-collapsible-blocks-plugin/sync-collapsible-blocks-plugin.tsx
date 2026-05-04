@@ -1,17 +1,23 @@
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
+import {
+  $getRoot,
+  $isParagraphNode,
+  $isTextNode,
+  type EditorState,
+  type LexicalNode,
+} from "lexical";
 import { useEffect, useRef } from "react";
-import { useChatEditor } from "@/editor/providers/chat-editor-provider";
-import { $getRoot, LexicalNode, $isTextNode, $isParagraphNode, EditorState } from "lexical";
-import { $isMessageBadgeNode } from "@/editor/nodes/message-badge-node";
-import { $isImageNode } from "@/editor/nodes/image-node";
-import { CollapsibleBlockSection } from "@/types/TCollapsibleBlock";
-import { MessageMetadata } from "@/types/TMessage";
-import { ChatImage } from "@/types/TChat";
 import {
   $isCollapsibleNode,
-  CollapsibleNode,
-  ChildSection,
+  type ChildSection,
+  type CollapsibleNode,
 } from "@/editor/nodes/collapsible/collapsible-node";
+import { $isImageNode } from "@/editor/nodes/image-node";
+import { $isMessageBadgeNode } from "@/editor/nodes/message-badge-node";
+import { useChatEditor } from "@/editor/providers/chat-editor-provider";
+import type { ChatImage } from "@/types/TChat";
+import type { CollapsibleBlockSection } from "@/types/TCollapsibleBlock";
+import type { MessageMetadata } from "@/types/TMessage";
 
 const SYNC_DEBOUNCE_MS = 300;
 const IDLE_TIMEOUT_MS = 2000;
