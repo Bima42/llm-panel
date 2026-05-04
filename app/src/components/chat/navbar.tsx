@@ -1,12 +1,12 @@
-import { useState, useEffect } from 'react';
-import { SimpleButton } from '@/components/ui/simple-button';
-import { EditableText } from '@/components/ui/editable-text';
-import { Ban, Plus, List, Settings } from 'lucide-react';
-import { ChatHistoryDropdown } from '@/components/history/chat-history-dropdown';
-import { Link } from '@tanstack/react-router';
-import { useChatStore } from '@/providers/store-provider';
-import { FileIgnoreDialog } from '@/components/dialog/dialog-file-ignore';
-import { BaseChat } from '@/types/TChat';
+import { useState, useEffect } from "react";
+import { SimpleButton } from "@/components/ui/simple-button";
+import { EditableText } from "@/components/ui/editable-text";
+import { Ban, Plus, List, Settings } from "lucide-react";
+import { ChatHistoryDropdown } from "@/components/history/chat-history-dropdown";
+import { Link } from "@tanstack/react-router";
+import { useChatStore } from "@/providers/store-provider";
+import { FileIgnoreDialog } from "@/components/dialog/dialog-file-ignore";
+import { BaseChat } from "@/types/TChat";
 
 export const ChatHistoryButton = () => {
   return (
@@ -24,7 +24,7 @@ interface NavbarProps {
 export const Navbar = ({ chat, onTitleChange }: NavbarProps) => {
   const { updateCurrentChat, updateDraft, currentDraft } = useChatStore((state) => state);
   const [isIgnoreDialogOpen, setIsIgnoreDialogOpen] = useState(false);
-  const [localTitle, setLocalTitle] = useState('');
+  const [localTitle, setLocalTitle] = useState("");
 
   useEffect(() => {
     if (chat) {
@@ -34,7 +34,7 @@ export const Navbar = ({ chat, onTitleChange }: NavbarProps) => {
 
   const handleUpdateIgnorePatterns = async (newPatterns: string[]) => {
     if (!chat) return;
-    
+
     if (currentDraft) {
       updateDraft({ fileExclusions: newPatterns });
     } else {
@@ -44,7 +44,7 @@ export const Navbar = ({ chat, onTitleChange }: NavbarProps) => {
 
   const handleTitleCommit = () => {
     if (chat && localTitle.trim() !== chat.name) {
-      const newName = localTitle.trim() || 'Untitled Chat';
+      const newName = localTitle.trim() || "Untitled Chat";
       onTitleChange(newName);
     }
   };

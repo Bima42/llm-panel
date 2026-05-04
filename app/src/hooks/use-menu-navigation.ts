@@ -1,12 +1,12 @@
-import { useEffect } from 'react';
-import { useNavigate } from '@tanstack/react-router';
+import { useEffect } from "react";
+import { useNavigate } from "@tanstack/react-router";
 
 export function useMenuNavigation() {
-    const navigate = useNavigate();
+  const navigate = useNavigate();
 
-    useEffect(() => {
-        return window.electronAPI.menu.onNavigate((path) => {
-            navigate({ to: path as any });
-        });
-    }, [navigate]);
+  useEffect(() => {
+    return window.electronAPI.menu.onNavigate((path) => {
+      navigate({ to: path as any });
+    });
+  }, [navigate]);
 }

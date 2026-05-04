@@ -1,9 +1,9 @@
-import { createContext, useContext, useRef, type ReactNode } from 'react';
-import { useStore } from 'zustand';
-import type { StoreApi } from 'zustand';
-import { AgentStoreState, agentStore } from '@/stores/agent-store';
-import { ChatStoreState, chatStore } from '@/stores/chat-store';
-import { SettingsStoreState, settingsStore } from '@/stores/settings-store';
+import { createContext, useContext, useRef, type ReactNode } from "react";
+import { useStore } from "zustand";
+import type { StoreApi } from "zustand";
+import { AgentStoreState, agentStore } from "@/stores/agent-store";
+import { ChatStoreState, chatStore } from "@/stores/chat-store";
+import { SettingsStoreState, settingsStore } from "@/stores/settings-store";
 
 // Store Context Interface
 interface StoreContextValue {
@@ -29,18 +29,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
   });
 
-  return (
-    <StoreContext.Provider value={storeRef.current}>
-      {children}
-    </StoreContext.Provider>
-  );
+  return <StoreContext.Provider value={storeRef.current}>{children}</StoreContext.Provider>;
 }
 
 // Hook to use Agent Store
 export function useAgentStore<T>(selector: (state: AgentStoreState) => T): T {
   const store = useContext(StoreContext);
   if (!store) {
-    throw new Error('useAgentStore must be used within a StoreProvider');
+    throw new Error("useAgentStore must be used within a StoreProvider");
   }
   return useStore(store.agentStore, selector);
 }
@@ -49,7 +45,7 @@ export function useAgentStore<T>(selector: (state: AgentStoreState) => T): T {
 export function useChatStore<T>(selector: (state: ChatStoreState) => T): T {
   const store = useContext(StoreContext);
   if (!store) {
-    throw new Error('useChatStore must be used within a StoreProvider');
+    throw new Error("useChatStore must be used within a StoreProvider");
   }
   return useStore(store.chatStore, selector);
 }
@@ -58,7 +54,7 @@ export function useChatStore<T>(selector: (state: ChatStoreState) => T): T {
 export function useSettingsStore<T>(selector: (state: SettingsStoreState) => T): T {
   const store = useContext(StoreContext);
   if (!store) {
-    throw new Error('useSettingsStore must be used within a StoreProvider');
+    throw new Error("useSettingsStore must be used within a StoreProvider");
   }
   return useStore(store.settingsStore, selector);
 }

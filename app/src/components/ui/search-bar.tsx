@@ -1,5 +1,5 @@
-import { Search } from 'lucide-react';
-import { Input } from './input';
+import { Search } from "lucide-react";
+import { Input } from "./input";
 
 interface SearchBarProps {
   searchTerm: string;
@@ -8,11 +8,11 @@ interface SearchBarProps {
   className?: string;
 }
 
-export const SearchBar = ({ 
-  searchTerm, 
-  setSearchTerm, 
-  placeholder = "Search...", 
-  className = "" 
+export const SearchBar = ({
+  searchTerm,
+  setSearchTerm,
+  placeholder = "Search...",
+  className = "",
 }: SearchBarProps) => {
   return (
     <div className={`relative ${className}`}>

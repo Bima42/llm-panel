@@ -1,7 +1,7 @@
-import { CustomModel } from './TModel';
+import { CustomModel } from "./TModel";
 
 export interface Settings {
-  appearance: 'system' | 'light' | 'dark';
+  appearance: "system" | "light" | "dark";
   globalFileExclusions: string[];
   openRouterApiKey: string | null;
   maxImageSizeMB: number;
@@ -12,17 +12,17 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  appearance: 'system',
+  appearance: "system",
   globalFileExclusions: [
-    'node_modules/',
-    '.git/',
-    'dist/',
-    'build/',
-    '*.log',
-    '.next/',
-    '.cache/',
-    'coverage/',
-    '*.sql',
+    "node_modules/",
+    ".git/",
+    "dist/",
+    "build/",
+    "*.log",
+    ".next/",
+    ".cache/",
+    "coverage/",
+    "*.sql",
   ],
   openRouterApiKey: null,
   maxImageSizeMB: 10,
@@ -30,13 +30,44 @@ export const DEFAULT_SETTINGS: Settings = {
   favoriteModelIds: [],
   customModels: [],
   fileCommandIgnoredExtensions: [
-    'png', 'jpg', 'jpeg', 'gif', 'svg', 'ico', 'webp', 'bmp', 'tiff',
-    'mp4', 'mp3', 'wav', 'avi', 'mov', 'flac',
-    'zip', 'tar', 'gz', 'rar', '7z',
-    'woff', 'woff2', 'ttf', 'eot', 'otf',
-    'sqlite', 'db',
-    'exe', 'dll', 'so', 'dylib',
-    'lock',
-    'pdf', 'doc', 'docx', 'xls', 'xlsx', 'psd', 'ai',
+    "png",
+    "jpg",
+    "jpeg",
+    "gif",
+    "svg",
+    "ico",
+    "webp",
+    "bmp",
+    "tiff",
+    "mp4",
+    "mp3",
+    "wav",
+    "avi",
+    "mov",
+    "flac",
+    "zip",
+    "tar",
+    "gz",
+    "rar",
+    "7z",
+    "woff",
+    "woff2",
+    "ttf",
+    "eot",
+    "otf",
+    "sqlite",
+    "db",
+    "exe",
+    "dll",
+    "so",
+    "dylib",
+    "lock",
+    "pdf",
+    "doc",
+    "docx",
+    "xls",
+    "xlsx",
+    "psd",
+    "ai",
   ],
 };

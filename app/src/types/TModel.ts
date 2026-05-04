@@ -7,11 +7,11 @@ export interface BaseModel {
 }
 
 export interface OpenRouterModel extends BaseModel {
-  source: 'openrouter';
+  source: "openrouter";
 }
 
 export interface CustomModel extends BaseModel {
-  source: 'custom';
+  source: "custom";
   modelId: string;
   baseUrl: string;
 }

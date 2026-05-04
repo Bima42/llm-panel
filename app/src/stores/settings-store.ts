@@ -1,6 +1,6 @@
-import { createStore } from 'zustand/vanilla';
-import { Settings } from '@/types/TSettings';
-import { CustomModel } from '@/types/TModel';
+import { createStore } from "zustand/vanilla";
+import { Settings } from "@/types/TSettings";
+import { CustomModel } from "@/types/TModel";
 
 export interface SettingsStoreState {
   settings: Settings | null;
@@ -33,8 +33,8 @@ export const settingsStore = createStore<SettingsStoreState>()((set, get) => ({
       const settings = await window.electronAPI.database.getSettings();
       set({ settings, isLoading: false });
     } catch (error: any) {
-      console.error('Failed to load settings:', error);
-      set({ error: error.message || 'Failed to load settings', isLoading: false });
+      console.error("Failed to load settings:", error);
+      set({ error: error.message || "Failed to load settings", isLoading: false });
     }
   },
 
@@ -48,7 +48,7 @@ export const settingsStore = createStore<SettingsStoreState>()((set, get) => ({
     try {
       await window.electronAPI.database.updateSettings(newSettings);
     } catch (error: any) {
-      console.error('Failed to update settings:', error);
+      console.error("Failed to update settings:", error);
       set({ settings: currentSettings, error: error.message });
     }
   },
@@ -58,11 +58,11 @@ export const settingsStore = createStore<SettingsStoreState>()((set, get) => ({
     try {
       const result = await window.electronAPI.agent.validateApiKey(apiKey);
       if (!result.success) {
-        set({ validationError: result.error || 'Invalid API Key' });
+        set({ validationError: result.error || "Invalid API Key" });
       }
       return result;
     } catch (error: any) {
-      const errorMsg = error.message || 'Validation failed';
+      const errorMsg = error.message || "Validation failed";
       set({ validationError: errorMsg });
       return { success: false, error: errorMsg };
     } finally {
@@ -102,9 +102,7 @@ export const settingsStore = createStore<SettingsStoreState>()((set, get) => ({
     const current = get().settings;
     if (!current) return;
 
-    const customModels = (current.customModels ?? []).map((m) =>
-      m.id === id ? model : m
-    );
+    const customModels = (current.customModels ?? []).map((m) => (m.id === id ? model : m));
     await get().updateSettings({ customModels });
   },
 

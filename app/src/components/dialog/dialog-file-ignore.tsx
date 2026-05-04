@@ -1,13 +1,13 @@
-import { useState } from 'react';
-import { X, Info } from 'lucide-react';
+import { useState } from "react";
+import { X, Info } from "lucide-react";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 
 interface FileIgnoreDialogProps {
   isOpen: boolean;
@@ -16,25 +16,20 @@ interface FileIgnoreDialogProps {
   onUpdate: (patterns: string[]) => Promise<void>;
 }
 
-export function FileIgnoreDialog({
-  isOpen,
-  onClose,
-  patterns,
-  onUpdate,
-}: FileIgnoreDialogProps) {
-  const [inputValue, setInputValue] = useState('');
+export function FileIgnoreDialog({ isOpen, onClose, patterns, onUpdate }: FileIgnoreDialogProps) {
+  const [inputValue, setInputValue] = useState("");
 
   const handleAddPattern = async () => {
     const trimmed = inputValue.trim();
     if (trimmed && !patterns.includes(trimmed)) {
       const newPatterns = [...patterns, trimmed];
       await onUpdate(newPatterns);
-      setInputValue('');
+      setInputValue("");
     }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') {
+    if (e.key === "Enter") {
       e.preventDefault();
       handleAddPattern();
     }
@@ -50,19 +45,17 @@ export function FileIgnoreDialog({
       <DialogContent className="sm:max-w-[800px] border-border bg-background text-foreground">
         <DialogHeader>
           <DialogTitle>File Ignore</DialogTitle>
-          <DialogDescription>
-            Manage the list of files and directories ignored.
-          </DialogDescription>
+          <DialogDescription>Manage the list of files and directories ignored.</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-4">
-            <Input
-              value={inputValue}
-              onChange={(e) => setInputValue(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="e.g., node_modules/ or *.log"
-              className="flex-1 h-8 text-xs md:text-xs placeholder:text-muted-foreground/50"
-            />
+          <Input
+            value={inputValue}
+            onChange={(e) => setInputValue(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder="e.g., node_modules/ or *.log"
+            className="flex-1 h-8 text-xs md:text-xs placeholder:text-muted-foreground/50"
+          />
           {/* Patterns List */}
           <div className="border border-border rounded-md bg-card p-4 min-h-[300px] max-h-[500px] overflow-y-auto">
             {patterns.length === 0 ? (
@@ -95,10 +88,18 @@ export function FileIgnoreDialog({
             <div className="space-y-1">
               <p className="font-medium text-foreground">Pattern Guide:</p>
               <ul className="list-disc list-inside space-y-0.5 ml-1">
-                <li><code>folder/</code> : Exclude directory</li>
-                <li><code>*.log</code> : Exclude by extension</li>
-                <li><code>file.txt</code> : Exclude specific file</li>
-                <li><code>src/**/test</code> : Nested patterns</li>
+                <li>
+                  <code>folder/</code> : Exclude directory
+                </li>
+                <li>
+                  <code>*.log</code> : Exclude by extension
+                </li>
+                <li>
+                  <code>file.txt</code> : Exclude specific file
+                </li>
+                <li>
+                  <code>src/**/test</code> : Nested patterns
+                </li>
               </ul>
             </div>
           </div>

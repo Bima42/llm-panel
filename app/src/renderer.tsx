@@ -12,34 +12,34 @@
  * https://electronjs.org/docs/tutorial/security
  */
 
-import React from 'react';
-import { createRoot } from 'react-dom/client';
-import { RouterProvider, createHashHistory, createRouter } from '@tanstack/react-router';
-import { routeTree } from './routeTree.gen';
-import { ThemeProvider } from '@/providers/theme-provider';
-import { StoreProvider } from '@/providers/store-provider';
-import '@/styles/styles.css';
+import React from "react";
+import { createRoot } from "react-dom/client";
+import { RouterProvider, createHashHistory, createRouter } from "@tanstack/react-router";
+import { routeTree } from "./routeTree.gen";
+import { ThemeProvider } from "@/providers/theme-provider";
+import { StoreProvider } from "@/providers/store-provider";
+import "@/styles/styles.css";
 
 const router = createRouter({
-    routeTree,
-    history: createHashHistory()
+  routeTree,
+  history: createHashHistory(),
 });
 
-declare module '@tanstack/react-router' {
+declare module "@tanstack/react-router" {
   interface Register {
     router: typeof router;
   }
 }
 
-const rootElement = document.getElementById('app');
-if (!rootElement) throw new Error('Root element not found');
+const rootElement = document.getElementById("app");
+if (!rootElement) throw new Error("Root element not found");
 
 createRoot(rootElement).render(
   <React.StrictMode>
-      <StoreProvider>
-        <ThemeProvider>
-          <RouterProvider router={router} />
-        </ThemeProvider>
-      </StoreProvider>
-  </React.StrictMode>
+    <StoreProvider>
+      <ThemeProvider>
+        <RouterProvider router={router} />
+      </ThemeProvider>
+    </StoreProvider>
+  </React.StrictMode>,
 );

@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
-import { countTokens } from '@/lib/token-counter';
+import { useMemo } from "react";
+import { countTokens } from "@/lib/token-counter";
 
 export function useTokenCount(text: string) {
-    return useMemo(() => countTokens(text), [text]);
+  return useMemo(() => countTokens(text), [text]);
 }

@@ -1,12 +1,12 @@
-import { useState, useMemo, useEffect, MouseEvent } from 'react';
-import { Link } from '@tanstack/react-router';
-import { SavedChat } from '@/types/TChat';
-import { Home, Loader2, Trash2 } from 'lucide-react';
-import { isToday, isYesterday, isThisWeek, formatTime, formatDateTime } from '@/lib/date';
-import { DeleteChatDialog } from '../dialog/dialog-delete-chat';
-import { SearchBar } from '@/components/ui/search-bar';
-import { SimpleButton } from '../ui/simple-button';
-import { useChatStore } from '@/providers/store-provider';
+import { useState, useMemo, useEffect, MouseEvent } from "react";
+import { Link } from "@tanstack/react-router";
+import { SavedChat } from "@/types/TChat";
+import { Home, Loader2, Trash2 } from "lucide-react";
+import { isToday, isYesterday, isThisWeek, formatTime, formatDateTime } from "@/lib/date";
+import { DeleteChatDialog } from "../dialog/dialog-delete-chat";
+import { SearchBar } from "@/components/ui/search-bar";
+import { SimpleButton } from "../ui/simple-button";
+import { useChatStore } from "@/providers/store-provider";
 
 interface ChatItemProps {
   chat: SavedChat;
@@ -20,20 +20,18 @@ const ChatItem = ({ chat, groupName, onDeleteRequest }: ChatItemProps) => {
     e.stopPropagation();
     onDeleteRequest(chat);
   };
-  
+
   return (
     <Link to="/chat/$id" params={{ id: chat.id }}>
-      <li
-        className="group flex items-center justify-between px-4 py-1.5 hover:bg-accent cursor-pointer transition-colors"
-      >
+      <li className="group flex items-center justify-between px-4 py-1.5 hover:bg-accent cursor-pointer transition-colors">
         <span className="text-xs truncate pr-4">{chat.name}</span>
         <div className="flex items-center shrink-0">
           <span className="text-xs text-muted-foreground">
-            {groupName === 'Today' || groupName === 'Yesterday'
+            {groupName === "Today" || groupName === "Yesterday"
               ? formatTime(chat.createdAt)
               : formatDateTime(chat.createdAt)}
           </span>
-          <button 
+          <button
             onClick={handleDeleteClick}
             className="flex items-center justify-center w-0 group-hover:w-5 group-hover:ml-1.5 overflow-hidden transition-all duration-200 ease-in-out text-muted-foreground hover:text-destructive"
             aria-label={`Delete chat ${chat.name}`}
@@ -63,31 +61,29 @@ const ChatList = ({ groupedChats, allChatsCount, searchTerm, onDeleteRequest }: 
           </h2>
           <ul>
             {chats.map((chat) => (
-              <ChatItem 
-                key={chat.id} 
-                chat={chat} 
+              <ChatItem
+                key={chat.id}
+                chat={chat}
                 groupName={groupName}
-                onDeleteRequest={onDeleteRequest} 
+                onDeleteRequest={onDeleteRequest}
               />
             ))}
           </ul>
         </section>
-      ) : null
+      ) : null,
     )}
     {allChatsCount > 0 && Object.values(groupedChats).every((g) => g.length === 0) && (
-        <div className="text-center py-10">
-          <p className="text-sm text-muted-foreground">
-            No results found for "{searchTerm}"
-          </p>
-        </div>
-      )}
+      <div className="text-center py-10">
+        <p className="text-sm text-muted-foreground">No results found for "{searchTerm}"</p>
+      </div>
+    )}
   </main>
 );
 
 export function ChatHistoryPage() {
-  const [searchTerm, setSearchTerm] = useState('');
+  const [searchTerm, setSearchTerm] = useState("");
   const [chatToDelete, setChatToDelete] = useState<SavedChat | null>(null);
-  
+
   const { chats, isLoading, error, fetchAllChats, deleteChat } = useChatStore((state) => state);
 
   useEffect(() => {
@@ -102,28 +98,28 @@ export function ChatHistoryPage() {
 
   const groupedChats = useMemo(() => {
     const filteredChats = (chats as SavedChat[]).filter((chat) =>
-      chat.name.toLowerCase().includes(searchTerm.toLowerCase())
+      chat.name.toLowerCase().includes(searchTerm.toLowerCase()),
     );
 
     const groups: Record<string, SavedChat[]> = {
       Today: [],
       Yesterday: [],
-      'This Week': [],
+      "This Week": [],
       All: [],
     };
-    
+
     const sortedChats = [...filteredChats].sort((a, b) => b.createdAt - a.createdAt);
 
     for (const chat of sortedChats) {
       const chatDate = new Date(chat.createdAt);
       if (isToday(chatDate)) {
-        groups['Today'].push(chat);
+        groups["Today"].push(chat);
       } else if (isYesterday(chatDate)) {
-        groups['Yesterday'].push(chat);
+        groups["Yesterday"].push(chat);
       } else if (isThisWeek(chatDate)) {
-        groups['This Week'].push(chat);
+        groups["This Week"].push(chat);
       } else {
-        groups['All'].push(chat);
+        groups["All"].push(chat);
       }
     }
     return groups;
@@ -133,31 +129,26 @@ export function ChatHistoryPage() {
     <div className="h-full flex flex-col bg-background text-foreground">
       <header className="flex-shrink-0 p-3 flex items-center gap-2">
         <Link to="/">
-            <SimpleButton 
-                icon={Home} 
-                label="Back to main page" 
-                size="md" 
-                className="p-1.5"
-            />
+          <SimpleButton icon={Home} label="Back to main page" size="md" className="p-1.5" />
         </Link>
-        <SearchBar 
-          searchTerm={searchTerm} 
-          setSearchTerm={setSearchTerm} 
+        <SearchBar
+          searchTerm={searchTerm}
+          setSearchTerm={setSearchTerm}
           placeholder="Search threads..."
           className="flex-grow"
         />
       </header>
-      
+
       {isLoading ? (
         <div className="flex-grow flex items-center justify-center">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
       ) : error ? (
         <div className="flex-grow flex items-center justify-center">
-            <p className="text-sm text-destructive">{error}</p>
+          <p className="text-sm text-destructive">{error}</p>
         </div>
       ) : (
-        <ChatList 
+        <ChatList
           groupedChats={groupedChats}
           allChatsCount={chats.length}
           searchTerm={searchTerm}

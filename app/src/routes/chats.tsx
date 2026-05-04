@@ -1,6 +1,6 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { ChatHistoryPage } from '@/components/history/chat-history-page';
+import { createFileRoute } from "@tanstack/react-router";
+import { ChatHistoryPage } from "@/components/history/chat-history-page";
 
-export const Route = createFileRoute('/chats')({
+export const Route = createFileRoute("/chats")({
   component: ChatHistoryPage,
 });

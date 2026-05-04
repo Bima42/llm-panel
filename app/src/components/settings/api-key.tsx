@@ -1,28 +1,25 @@
-import { useState, useEffect, useCallback } from 'react';
-import { Check, Loader2, AlertTriangle } from 'lucide-react';
-import { useSettingsStore } from '@/providers/store-provider';
-import { Input } from '@/components/ui/input';
-import { TooltipWrapper } from '@/components/ui/tooltip';
-import { cn } from '@/lib/utils';
+import { useState, useEffect, useCallback } from "react";
+import { Check, Loader2, AlertTriangle } from "lucide-react";
+import { useSettingsStore } from "@/providers/store-provider";
+import { Input } from "@/components/ui/input";
+import { TooltipWrapper } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 
 export function OpenRouterApiKeyManager() {
-  const { 
-    settings, 
-    updateSettings, 
-    validateApiKey, 
-    loadSettings 
-  } = useSettingsStore((state) => state);
+  const { settings, updateSettings, validateApiKey, loadSettings } = useSettingsStore(
+    (state) => state,
+  );
 
-  const [inputValue, setInputValue] = useState('');
+  const [inputValue, setInputValue] = useState("");
   const [isFocused, setIsFocused] = useState(false);
   const [isValidating, setIsValidating] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
 
-  const apiKey = settings?.openRouterApiKey || '';
+  const apiKey = settings?.openRouterApiKey || "";
 
   const maskApiKey = useCallback((key: string) => {
-    if (!key) return '';
-    return `sk-or-${'•'.repeat(30)}${key.slice(-4)}`;
+    if (!key) return "";
+    return `sk-or-${"•".repeat(30)}${key.slice(-4)}`;
   }, []);
 
   useEffect(() => {
@@ -33,7 +30,7 @@ export function OpenRouterApiKeyManager() {
 
   useEffect(() => {
     if (settings && !isFocused) {
-      setInputValue(apiKey ? maskApiKey(apiKey) : '');
+      setInputValue(apiKey ? maskApiKey(apiKey) : "");
     }
   }, [settings, apiKey, isFocused, maskApiKey]);
 
@@ -55,15 +52,15 @@ export function OpenRouterApiKeyManager() {
     if (result.success) {
       await updateSettings({ openRouterApiKey: inputValue });
     } else {
-      setLocalError(result.error || 'Invalid API Key');
+      setLocalError(result.error || "Invalid API Key");
     }
-    
+
     setIsValidating(false);
   };
 
   const handleFocus = () => {
     setIsFocused(true);
-    setInputValue('');
+    setInputValue("");
     setLocalError(null);
   };
 
@@ -73,11 +70,11 @@ export function OpenRouterApiKeyManager() {
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
+    if (e.key === "Enter") {
       e.currentTarget.blur();
     }
-    if (e.key === 'Escape') {
-      setInputValue(apiKey ? maskApiKey(apiKey) : '');
+    if (e.key === "Escape") {
+      setInputValue(apiKey ? maskApiKey(apiKey) : "");
       setLocalError(null);
       e.currentTarget.blur();
     }
@@ -97,7 +94,7 @@ export function OpenRouterApiKeyManager() {
         <TooltipWrapper text={apiKey ? "Click to edit" : "Enter your API Key"}>
           <div className="relative flex items-center">
             <Input
-              type={isFocused || !apiKey ? 'text' : 'password'}
+              type={isFocused || !apiKey ? "text" : "password"}
               value={inputValue}
               onFocus={handleFocus}
               onBlur={handleBlur}
@@ -105,10 +102,10 @@ export function OpenRouterApiKeyManager() {
               onKeyDown={handleKeyDown}
               placeholder="sk-xxxxxxxxxx..."
               className={cn(
-                'pr-10 bg-muted/40',
-                { 'border-destructive focus-visible:ring-destructive/50': !!localError },
-                { 'border-green-500/50 dark:border-green-500/30': hasValidKey },
-                { 'hover:bg-muted/60 cursor-pointer': !isFocused && !isValidating }
+                "pr-10 bg-muted/40",
+                { "border-destructive focus-visible:ring-destructive/50": !!localError },
+                { "border-green-500/50 dark:border-green-500/30": hasValidKey },
+                { "hover:bg-muted/60 cursor-pointer": !isFocused && !isValidating },
               )}
               disabled={isValidating}
             />

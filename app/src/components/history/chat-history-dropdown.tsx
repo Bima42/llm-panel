@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -6,9 +6,9 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Link } from '@tanstack/react-router';
-import { useChatStore } from '@/providers/store-provider';
+} from "@/components/ui/dropdown-menu";
+import { Link } from "@tanstack/react-router";
+import { useChatStore } from "@/providers/store-provider";
 
 interface ChatHistoryDropdownProps {
   children: React.ReactNode;
@@ -16,8 +16,8 @@ interface ChatHistoryDropdownProps {
 
 const formatTime = (timestamp: number): string => {
   const date = new Date(timestamp);
-  const hours = date.getHours().toString().padStart(2, '0');
-  const minutes = date.getMinutes().toString().padStart(2, '0');
+  const hours = date.getHours().toString().padStart(2, "0");
+  const minutes = date.getMinutes().toString().padStart(2, "0");
   return `${hours}:${minutes}`;
 };
 
@@ -38,10 +38,7 @@ export const ChatHistoryDropdown = ({ children }: ChatHistoryDropdownProps) => {
         <div className="outline-none">{children}</div>
       </DropdownMenuTrigger>
 
-      <DropdownMenuContent
-        align="end"
-        className="w-64 bg-card border border-border shadow-md"
-      >
+      <DropdownMenuContent align="end" className="w-64 bg-card border border-border shadow-md">
         <DropdownMenuLabel className="px-2 py-1 text-xs text-muted-foreground">
           Recent Chats
         </DropdownMenuLabel>

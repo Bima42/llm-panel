@@ -1,38 +1,38 @@
-import { useEffect } from 'react';
-import { Navbar } from './navbar';
-import { Chat } from './chat';
-import { Footer } from './footer';
-import { UpdateChatInput } from '@/types/TChat';
-import { useChatStore } from '@/providers/store-provider';
+import { useEffect } from "react";
+import { Navbar } from "./navbar";
+import { Chat } from "./chat";
+import { Footer } from "./footer";
+import { UpdateChatInput } from "@/types/TChat";
+import { useChatStore } from "@/providers/store-provider";
 
 interface ChatPageProps {
-    chatId: string;
+  chatId: string;
 }
 
 const ChatPage = ({ chatId }: ChatPageProps) => {
-    const { currentChat, loadChat, updateCurrentChat } = useChatStore((state) => state);
+  const { currentChat, loadChat, updateCurrentChat } = useChatStore((state) => state);
 
-    useEffect(() => {
-        if (chatId) {
-            loadChat(chatId);
-        }
-    }, [chatId, loadChat]);
+  useEffect(() => {
+    if (chatId) {
+      loadChat(chatId);
+    }
+  }, [chatId, loadChat]);
 
-    const handleChatUpdate = async (updates: UpdateChatInput) => {
-        await updateCurrentChat(updates);
-    };
+  const handleChatUpdate = async (updates: UpdateChatInput) => {
+    await updateCurrentChat(updates);
+  };
 
-    const handleTitleChange = async (newName: string) => {
-        await updateCurrentChat({ name: newName });
-    };
+  const handleTitleChange = async (newName: string) => {
+    await updateCurrentChat({ name: newName });
+  };
 
-    return (
-        <div className="h-full flex flex-col bg-background">
-            <Navbar chat={currentChat} onTitleChange={handleTitleChange} />
-            <Chat chat={currentChat} onChatUpdate={handleChatUpdate} />
-            <Footer />
-        </div>
-    );
+  return (
+    <div className="h-full flex flex-col bg-background">
+      <Navbar chat={currentChat} onTitleChange={handleTitleChange} />
+      <Chat chat={currentChat} onChatUpdate={handleChatUpdate} />
+      <Footer />
+    </div>
+  );
 };
 
 export default ChatPage;

@@ -1,6 +1,6 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { SettingsPage } from '@/components/settings/settings-page';
+import { createFileRoute } from "@tanstack/react-router";
+import { SettingsPage } from "@/components/settings/settings-page";
 
-export const Route = createFileRoute('/settings')({
+export const Route = createFileRoute("/settings")({
   component: SettingsPage,
 });

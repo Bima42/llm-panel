@@ -1,7 +1,7 @@
-import { tool, StructuredTool } from '@langchain/core/tools';
-import { z, AnyZodObject } from 'zod';
-import { zodToJsonSchema } from 'zod-to-json-schema';
-import { CostDetails } from '@/types/TModel';
+import { tool, StructuredTool } from "@langchain/core/tools";
+import { z, AnyZodObject } from "zod";
+import { zodToJsonSchema } from "zod-to-json-schema";
+import { CostDetails } from "@/types/TModel";
 
 export class BaseTool<T extends AnyZodObject = AnyZodObject> {
   public tool: StructuredTool<T>;
@@ -28,7 +28,7 @@ export class BaseTool<T extends AnyZodObject = AnyZodObject> {
 
   public toSchema(): Record<string, any> {
     return {
-      type: 'function',
+      type: "function",
       function: {
         name: this.tool.name,
         description: this.tool.description,
@@ -39,7 +39,7 @@ export class BaseTool<T extends AnyZodObject = AnyZodObject> {
 
   public async invoke(args: string | Record<string, any>): Promise<any> {
     let parsedArgs = args;
-    if (typeof args === 'string') {
+    if (typeof args === "string") {
       try {
         parsedArgs = JSON.parse(args);
       } catch (e) {}

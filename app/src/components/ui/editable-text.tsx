@@ -1,20 +1,13 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-interface EditableTextProps
-  extends Omit<React.ComponentProps<"input">, "onChange"> {
+interface EditableTextProps extends Omit<React.ComponentProps<"input">, "onChange"> {
   value: string;
   onChange: (value: string) => void;
   onCommit?: () => void;
 }
 
-function EditableText({
-  value,
-  onChange,
-  onCommit,
-  className,
-  ...props
-}: EditableTextProps) {
+function EditableText({ value, onChange, onCommit, className, ...props }: EditableTextProps) {
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") {
       e.currentTarget.blur();
@@ -44,7 +37,7 @@ function EditableText({
         "hover:bg-accent",
         "px-1.5 py-0.5 rounded",
         "transition-all cursor-text",
-        className
+        className,
       )}
       {...props}
     />
