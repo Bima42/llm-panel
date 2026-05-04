@@ -1,6 +1,6 @@
 import { createStore } from "zustand/vanilla";
 import type { CustomModel } from "@/types/TModel";
-import type { Settings } from "@/types/TSettings";
+import type { AgentConfig, Settings } from "@/types/TSettings";
 
 export interface SettingsStoreState {
   settings: Settings | null;
@@ -11,12 +11,20 @@ export interface SettingsStoreState {
 
   loadSettings: () => Promise<void>;
   updateSettings: (settings: Partial<Settings>) => Promise<void>;
-  validateApiKey: (apiKey: string) => Promise<{ success: boolean; error?: string }>;
+  validateApiKey: (
+    apiKey: string,
+  ) => Promise<{ success: boolean; error?: string }>;
   setApiKey: (apiKey: string) => Promise<void>;
   toggleFavoriteModel: (modelId: string) => Promise<void>;
   addCustomModel: (model: CustomModel) => Promise<void>;
   updateCustomModel: (id: string, model: CustomModel) => Promise<void>;
   deleteCustomModel: (id: string) => Promise<void>;
+  addAgent: (agent: Omit<AgentConfig, "id">) => Promise<void>;
+  updateAgent: (
+    id: string,
+    updates: Partial<Omit<AgentConfig, "id">>,
+  ) => Promise<void>;
+  deleteAgent: (id: string) => Promise<void>;
   reset: () => void;
 }
 
@@ -34,7 +42,10 @@ export const settingsStore = createStore<SettingsStoreState>()((set, get) => ({
       set({ settings, isLoading: false });
     } catch (error: any) {
       console.error("Failed to load settings:", error);
-      set({ error: error.message || "Failed to load settings", isLoading: false });
+      set({
+        error: error.message || "Failed to load settings",
+        isLoading: false,
+      });
     }
   },
 
@@ -102,7 +113,9 @@ export const settingsStore = createStore<SettingsStoreState>()((set, get) => ({
     const current = get().settings;
     if (!current) return;
 
-    const customModels = (current.customModels ?? []).map((m) => (m.id === id ? model : m));
+    const customModels = (current.customModels ?? []).map((m) =>
+      m.id === id ? model : m,
+    );
     await get().updateSettings({ customModels });
   },
 
@@ -110,9 +123,43 @@ export const settingsStore = createStore<SettingsStoreState>()((set, get) => ({
     const current = get().settings;
     if (!current) return;
 
-    const customModels = (current.customModels ?? []).filter((m) => m.id !== id);
-    const favoriteModelIds = (current.favoriteModelIds ?? []).filter((fid) => fid !== id);
+    const customModels = (current.customModels ?? []).filter(
+      (m) => m.id !== id,
+    );
+    const favoriteModelIds = (current.favoriteModelIds ?? []).filter(
+      (fid) => fid !== id,
+    );
     await get().updateSettings({ customModels, favoriteModelIds });
+  },
+
+  addAgent: async (agent: Omit<AgentConfig, "id">) => {
+    const current = get().settings;
+    if (!current) return;
+
+    const newAgent: AgentConfig = { ...agent, id: crypto.randomUUID() };
+    const agents = [...(current.agents ?? []), newAgent];
+    await get().updateSettings({ agents });
+  },
+
+  updateAgent: async (
+    id: string,
+    updates: Partial<Omit<AgentConfig, "id">>,
+  ) => {
+    const current = get().settings;
+    if (!current) return;
+
+    const agents = (current.agents ?? []).map((a) =>
+      a.id === id ? { ...a, ...updates } : a,
+    );
+    await get().updateSettings({ agents });
+  },
+
+  deleteAgent: async (id: string) => {
+    const current = get().settings;
+    if (!current) return;
+
+    const agents = (current.agents ?? []).filter((a) => a.id !== id);
+    await get().updateSettings({ agents });
   },
 
   reset: () => {

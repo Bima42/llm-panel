@@ -10,7 +10,11 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { useChatStore, useSettingsStore } from "@/providers/store-provider";
 import type { Model } from "@/types/TModel";
@@ -78,11 +82,21 @@ const ModelRow = ({
 interface ModelSelectorDropdownProps {
   children: React.ReactNode;
   disabled?: boolean;
+  /** Controlled mode: currently selected model id. Overrides chat store selection. */
+  selectedModelId?: string;
+  /** Controlled mode: called with the chosen model id instead of writing to chat store. */
+  onModelSelect?: (modelId: string) => void;
 }
 
-export const ModelSelectorDropdown = ({ children, disabled }: ModelSelectorDropdownProps) => {
+export const ModelSelectorDropdown = ({
+  children,
+  disabled,
+  selectedModelId,
+  onModelSelect,
+}: ModelSelectorDropdownProps) => {
   const [open, setOpen] = useState(false);
-  const { models, isLoadingModels, modelsError, setLLMModel, getModel } = useChatStore((s) => s);
+  const { models, isLoadingModels, modelsError, setLLMModel, getModel } =
+    useChatStore((s) => s);
   const { settings, toggleFavoriteModel } = useSettingsStore((s) => s);
 
   const activeModel = getModel();
@@ -95,8 +109,15 @@ export const ModelSelectorDropdown = ({ children, disabled }: ModelSelectorDropd
     .map((id) => allModels.find((m) => m.id === id))
     .filter((m): m is Model => !!m);
 
+  // In controlled mode use the provided id, otherwise fall back to the active chat model
+  const currentModelId = selectedModelId ?? activeModel?.id;
+
   const handleSelect = (modelId: string) => {
-    setLLMModel(modelId);
+    if (onModelSelect) {
+      onModelSelect(modelId);
+    } else {
+      setLLMModel(modelId);
+    }
     setOpen(false);
   };
 
@@ -128,7 +149,9 @@ export const ModelSelectorDropdown = ({ children, disabled }: ModelSelectorDropd
               </div>
             )}
             {modelsError && (
-              <div className="py-6 px-4 text-center text-xs text-destructive">{modelsError}</div>
+              <div className="py-6 px-4 text-center text-xs text-destructive">
+                {modelsError}
+              </div>
             )}
             {!isLoadingModels && !modelsError && (
               <>
@@ -141,7 +164,7 @@ export const ModelSelectorDropdown = ({ children, disabled }: ModelSelectorDropd
                           key={`fav-${m.id}`}
                           model={m}
                           prefix="fav"
-                          isSelected={m.id === activeModel?.id}
+                          isSelected={m.id === currentModelId}
                           isFavorite
                           onSelect={handleSelect}
                           onToggleFavorite={toggleFavoriteModel}
@@ -157,7 +180,7 @@ export const ModelSelectorDropdown = ({ children, disabled }: ModelSelectorDropd
                       key={m.id}
                       model={m}
                       prefix="all"
-                      isSelected={m.id === activeModel?.id}
+                      isSelected={m.id === currentModelId}
                       isFavorite={favoriteIds.includes(m.id)}
                       onSelect={handleSelect}
                       onToggleFavorite={toggleFavoriteModel}

@@ -1,5 +1,13 @@
 import type { CustomModel } from "./TModel";
 
+export interface AgentConfig {
+  id: string;
+  name: string;
+  description?: string;
+  modelId: string;
+  skills: string[];
+}
+
 export interface Settings {
   appearance: "system" | "light" | "dark";
   globalFileExclusions: string[];
@@ -9,6 +17,7 @@ export interface Settings {
   favoriteModelIds: string[];
   customModels: CustomModel[];
   fileCommandIgnoredExtensions: string[];
+  agents: AgentConfig[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -29,6 +38,7 @@ export const DEFAULT_SETTINGS: Settings = {
   skillsPath: null,
   favoriteModelIds: [],
   customModels: [],
+  agents: [],
   fileCommandIgnoredExtensions: [
     "png",
     "jpg",

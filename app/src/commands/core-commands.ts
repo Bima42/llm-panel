@@ -1,3 +1,4 @@
+import { agentCommand } from "./core/agent";
 import { fileCommand } from "./core/file";
 import { skillCommand } from "./core/skill";
 import { treeCommand } from "./core/tree";
@@ -15,4 +16,9 @@ import type { Command } from "./types";
  * This file is the single source of truth for core commands.
  * The registry.ts loader will automatically pick them up.
  */
-export const CORE_COMMANDS: Command[] = [fileCommand, treeCommand, skillCommand];
+export const CORE_COMMANDS: Command[] = [
+  agentCommand,
+  fileCommand,
+  treeCommand,
+  skillCommand,
+];

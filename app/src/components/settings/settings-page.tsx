@@ -1,5 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { Bot, Home, type LucideIcon, SlidersHorizontal, Terminal } from "lucide-react";
+import {
+  Bot,
+  Cpu,
+  Home,
+  type LucideIcon,
+  SlidersHorizontal,
+  Terminal,
+} from "lucide-react";
 import { useState } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SimpleButton } from "@/components/ui/simple-button";
@@ -7,10 +14,11 @@ import { cn } from "@/lib/utils";
 import { useTheme } from "@/providers/theme-provider";
 import { OpenRouterApiKeyManager } from "./api-key";
 import { AppearanceSwitcher } from "./appearance-switcher";
+import { AgentsSection } from "./agents/agents-section";
 import { CommandsSection } from "./commands/commands-section";
 import { CustomModelsManager } from "./custom-models";
 
-type Section = "general" | "models" | "commands";
+type Section = "general" | "models" | "agents" | "commands";
 
 interface NavItem {
   id: Section;
@@ -21,6 +29,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { id: "general", label: "General", icon: SlidersHorizontal },
   { id: "models", label: "Models", icon: Bot },
+  { id: "agents", label: "Agents", icon: Cpu },
   { id: "commands", label: "Commands", icon: Terminal },
 ];
 
@@ -41,6 +50,7 @@ export function SettingsPage() {
         <nav className="flex-shrink-0 w-48 border-r border-border p-2 flex flex-col gap-0.5">
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
             <button
+              type="button"
               key={id}
               onClick={() => setActiveSection(id)}
               className={cn(
@@ -60,7 +70,10 @@ export function SettingsPage() {
           <ScrollArea className="h-full">
             <div className="p-8 space-y-8 max-w-2xl">
               {activeSection === "general" && (
-                <AppearanceSwitcher theme={theme} onAppearanceChange={setTheme} />
+                <AppearanceSwitcher
+                  theme={theme}
+                  onAppearanceChange={setTheme}
+                />
               )}
               {activeSection === "models" && (
                 <>
@@ -68,6 +81,7 @@ export function SettingsPage() {
                   <CustomModelsManager />
                 </>
               )}
+              {activeSection === "agents" && <AgentsSection />}
               {activeSection === "commands" && <CommandsSection />}
             </div>
           </ScrollArea>
