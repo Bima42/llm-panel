@@ -39,7 +39,6 @@ app/src/editor/
     ├── sync-editor-state.ts            → DB → Editor reconstruction
     ├── wrap-node-paragraph.ts          → $wrapNodeParagraph utility
     ├── image-utils.ts                  → MIME/extension mapping, dimension loading
-    ├── icon-mapper.tsx                 → Lucide icon name → React element
     └── environment.ts / can-use-dom.ts → IS_APPLE detection, SSR-safe DOM check
 ```
 

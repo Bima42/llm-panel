@@ -88,6 +88,8 @@ Two CSS rules beyond variables (their rationale is not obvious):
 | `badge.tsx` | Inline badge CVA |
 | `loading-spinner.tsx` | SVG spinner, `sm`/`md`/`lg` variants |
 | `sonner.tsx` | Toast container (Sonner) |
+| `path-picker.tsx` | Controlled folder path selector (`value`, `onChange`). Calls IPC `openDirectory`. No store knowledge. |
+| `icon-mapper.tsx` | Lucide icon name → React element. Fallback to `File`. Relocated from `editor/utils/`. |
 
 Always wrap scrollable content in `ScrollArea` (`scroll-area.tsx`) — never `overflow-y-auto` directly.
 

@@ -182,7 +182,7 @@ sequenceDiagram
 - **Zustand vanilla stores + selector hooks.** `createStore()` at module level. Consumed via `useXxxStore(selector)` — never subscribe to entire state.
 - **`cn()` for all Tailwind class composition.** From `app/src/lib/utils.ts`. Never raw string concatenation for conditional classes.
 - **Semantic color tokens only.** `text-foreground`, `bg-background`, `border-border`, etc. No raw Tailwind colors in components.
-- **Lucide PascalCase for all icon names.** Resolved at render time by `app/src/editor/utils/icon-mapper.tsx`. Falls back to `File`.
+- **Lucide PascalCase for all icon names.** Resolved at render time by `app/src/components/ui/icon-mapper.tsx`. Falls back to `File`.
 - **Monospace everywhere.** `font-mono` on `body`. No `font-sans` overrides.
 - **Fenced markdown for all command/file content.** Format: `` ```ext metadata\ncontent\n``` `` via `wrapInFences()` (`app/src/editor/nodes/collapsible/collapsible-node.tsx`). All commands use this function — never inline template literals.
 - **Offsets: absolute in DB, relative in nodes.** `CollapsibleBlockSection.range` stores absolute byte offsets into `chat.text`. `CollapsibleNode.__childSections` stores offsets relative to the immediate parent's content string. Conversion happens at exactly two points: `sync-editor-state.ts` (DB→Editor) and `SyncCollapsibleBlocksPlugin` (Editor→DB). Details: `docs/NODES.md`.
@@ -196,7 +196,7 @@ sequenceDiagram
 | `CreateChatInput`, `UpdateChatInput` | `app/src/types/TChat.ts` | Chat creation and update payloads |
 | `MessageMetadata`, `MessageRole` | `app/src/types/TMessage.ts` | Message turn markers with byte offsets |
 | `CollapsibleBlockSection` | `app/src/types/TCollapsibleBlock.ts` | Collapsible node ranges with absolute byte offsets |
-| `Settings` | `app/src/types/TSettings.ts` | App settings (appearance, API key, file exclusions, image size, skills path, model favorites, custom models) |
+| `Settings` | `app/src/types/TSettings.ts` | App settings (appearance, API key, file exclusions, extension blocklist, image size, skills path, model favorites, custom models) |
 | `Model`, `OpenRouterModel`, `CustomModel` | `app/src/types/TModel.ts` | Unified model hierarchy — `source` discriminant (`'openrouter'` \| `'custom'`) drives dispatch at send time |
 | `ModelConfig` | `app/src/types/TModel.ts` | Agent-agnostic connection config constructed by IPC, consumed by `LLMModel` |
 | `CostDetails` | `app/src/types/TModel.ts` | Token and cost breakdown — infrastructure retained for future display; costs currently zeroed |
@@ -216,3 +216,4 @@ sequenceDiagram
 | `resolveMessages()` | `app/src/ipc/handlers/messages/message-resolver.ts` | Image `ContentPart[]` → base64 data URLs for LLM consumption |
 | `wrapInFences()` | `app/src/editor/nodes/collapsible/collapsible-node.tsx` | Single source for fenced markdown formatting |
 | `mimeToExtension()`, `extensionToMime()`, `loadImageDimensions()` | `app/src/editor/utils/image-utils.ts` | Image MIME/extension mapping and dimension loading |
+| `icon-mapper.tsx` | `app/src/components/ui/icon-mapper.tsx` | Lucide icon name → React element |

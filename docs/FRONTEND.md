@@ -66,6 +66,8 @@ Groups chats by Today / Yesterday / This Week / All via `app/src/lib/date.ts` he
 
 Sidebar navigation layout driving a main scrollable content area. The sidebar state determines which group of manager components (General, Models, Commands) is mounted in the scroll area.
 
+**Commands Section Sub-navigation:** The Commands section implements an internal local router (`selectedCommand: string | null`). `null` renders the home view (command grid + Default File Exclusions). A string value renders the specific command's detail view with a back button. The global Settings sidebar remains unchanged during this sub-navigation.
+
 ## Chat Component (`app/src/components/chat/chat.tsx`)
 
 The batching bridge between `SyncCollapsibleBlocksPlugin` (editor) and `chatStore`. The mechanism is non-obvious because it emerges from the interaction of three systems.
