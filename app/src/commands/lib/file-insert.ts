@@ -1,5 +1,6 @@
 import { FileTreeItem } from '@/types/TFileTree';
 import { ChildSection, wrapInFences } from '@/editor/nodes/collapsible/collapsible-node';
+import { isExtensionBlocked } from './file-search';
 
 export interface PreparedInsert {
     icon: string;
@@ -42,23 +43,29 @@ function countFiles(entries: CollectedEntry[]): number {
     return entries.reduce((n, e) => n + (e.kind === 'file' ? 1 : e.totalFiles), 0);
 }
 
-async function collectFolderContents(item: FileTreeItem, worktree: string): Promise<CollectedEntry[]> {
+async function collectFolderContents(
+    item: FileTreeItem,
+    worktree: string,
+    blockedExtensions: string[]
+): Promise<CollectedEntry[]> {
     const entries: CollectedEntry[] = [];
     if (!item.children) return entries;
 
     for (const child of item.children) {
         const relativePath = child.path.replace(worktree, '').replace(/^\//, '');
+
         if (child.type === 'file') {
+            if (isExtensionBlocked(child.name, blockedExtensions)) continue;
             try {
                 const file = await window.electronAPI.system.readFileContent(child.path);
                 const dotParts = relativePath.split('.');
                 const extension = dotParts.length > 1 ? dotParts.pop()! : 'txt';
                 entries.push({ kind: 'file', relativePath, extension, content: file.content });
             } catch (error) {
-                console.warn(`[collectFolderContents] Skipping: ${relativePath}`, error);
+                console.warn(`Skipping unreadable file: ${relativePath}`, error);
             }
         } else if (child.type === 'folder') {
-            const subEntries = await collectFolderContents(child, worktree);
+            const subEntries = await collectFolderContents(child, worktree, blockedExtensions);
             if (subEntries.length > 0) {
                 entries.push({ kind: 'folder', relativePath, totalFiles: countFiles(subEntries), children: subEntries });
             }
@@ -127,7 +134,8 @@ export async function prepareFileInsert(
 
 export async function* streamFolderContents(
     item: FileTreeItem,
-    worktree: string
+    worktree: string,
+    blockedExtensions: string[]
 ): AsyncGenerator<StreamedEntry> {
     if (!item.children) return;
 
@@ -135,6 +143,7 @@ export async function* streamFolderContents(
         const relativePath = child.path.replace(worktree, '').replace(/^\//, '');
 
         if (child.type === 'file') {
+            if (isExtensionBlocked(child.name, blockedExtensions)) continue;
             try {
                 const file = await window.electronAPI.system.readFileContent(child.path);
                 const dotParts = relativePath.split('.');
@@ -142,10 +151,9 @@ export async function* streamFolderContents(
                 const content = wrapInFences(extension, relativePath, file.content);
                 yield { icon: 'File', label: 'file', metadata: relativePath, content, children: [] };
             } catch {
-                // skip unreadable files
             }
         } else if (child.type === 'folder') {
-            const entries = await collectFolderContents(child, worktree);
+            const entries = await collectFolderContents(child, worktree, blockedExtensions);
             if (entries.length > 0) {
                 const totalFiles = countFiles(entries);
                 const { content, childSections } = buildFolderResult(entries);

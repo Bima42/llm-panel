@@ -8,6 +8,7 @@ export interface Settings {
   skillsPath: string | null;
   favoriteModelIds: string[];
   customModels: CustomModel[];
+  fileCommandIgnoredExtensions: string[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -28,4 +29,14 @@ export const DEFAULT_SETTINGS: Settings = {
   skillsPath: null,
   favoriteModelIds: [],
   customModels: [],
+  fileCommandIgnoredExtensions: [
+    'png', 'jpg', 'jpeg', 'gif', 'svg', 'ico', 'webp', 'bmp', 'tiff',
+    'mp4', 'mp3', 'wav', 'avi', 'mov', 'flac',
+    'zip', 'tar', 'gz', 'rar', '7z',
+    'woff', 'woff2', 'ttf', 'eot', 'otf',
+    'sqlite', 'db',
+    'exe', 'dll', 'so', 'dylib',
+    'lock',
+    'pdf', 'doc', 'docx', 'xls', 'xlsx', 'psd', 'ai',
+  ],
 };

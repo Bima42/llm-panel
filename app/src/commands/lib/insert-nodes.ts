@@ -61,7 +61,8 @@ export async function insertFolderNode(
     onSubmit: (insertFn: () => void) => void,
     item: FileTreeItem,
     basePath: string,
-    options: FolderNodeOptions
+    options: FolderNodeOptions,
+    blockedExtensions: string[] = []
 ): Promise<void> {
     const relativePath = item.path.replace(basePath, '').replace(/^\//, '');
     const capturedKey = await captureNodeKey(onSubmit, options.icon, options.label, relativePath);
@@ -75,7 +76,7 @@ export async function insertFolderNode(
             node.setCollapsed(false);
         }, { tag: 'streaming' });
 
-        for await (const entry of streamFolderContents(item, basePath)) {
+        for await (const entry of streamFolderContents(item, basePath, blockedExtensions)) {
             editor.update(() => {
                 const node = $getNodeByKey(capturedKey);
                 if (!$isCollapsibleNode(node)) return;

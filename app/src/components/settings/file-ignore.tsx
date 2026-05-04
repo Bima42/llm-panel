@@ -26,13 +26,13 @@ export function FileExclusionsSet() {
 
   return (
     <section>
-      <h2 className="text-base font-semibold text-foreground mb-1">Global File Exclusions</h2>
+      <h2 className="text-base font-semibold text-foreground mb-1">Default File Exclusions</h2>
       <p className="text-sm text-muted-foreground mb-3">
-        Define default paths to exclude from the context. Click to edit.
+        Path patterns excluded by default. New chats inherit these and can override them individually.
       </p>
-      
-      <TooltipWrapper text="Click to manage file exclusions">
-        <div 
+
+      <TooltipWrapper text="Click to manage default exclusions">
+        <div
           onClick={() => setIsDialogOpen(true)}
           className={cn(
             "flex items-center w-full rounded-md border border-border bg-muted/40 px-3 py-2 text-sm",
@@ -40,12 +40,12 @@ export function FileExclusionsSet() {
           )}
         >
           {patterns.length === 0 ? (
-             <span className="text-muted-foreground italic">No global exclusions set</span>
+            <span className="text-muted-foreground italic">No default exclusions set</span>
           ) : (
             <div className="flex flex-wrap gap-1.5 overflow-hidden h-6">
               {patterns.slice(0, 5).map((pattern, idx) => (
-                <span 
-                  key={idx} 
+                <span
+                  key={idx}
                   className="inline-flex items-center px-1.5 rounded text-xs bg-background border border-border text-foreground whitespace-nowrap"
                 >
                   {pattern}

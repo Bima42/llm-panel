@@ -1,5 +1,6 @@
 import { Command } from '@/commands/types';
 import { SkillDropdown } from './skill-dropdown';
+import { SkillSettings } from './skill-settings';
 
 export const skillCommand: Command = {
     type: 'core',
@@ -7,4 +8,5 @@ export const skillCommand: Command = {
     description: 'Insert a skill folder',
     icon: 'Library',
     DropdownComponent: SkillDropdown,
+    SettingsComponent: SkillSettings,
 };

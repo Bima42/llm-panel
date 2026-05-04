@@ -1,5 +1,10 @@
 import { FileTreeItem } from '@/types/TFileTree';
 
+export interface FzfResult {
+    item: FileTreeItem;
+    positions: Set<number>;
+}
+
 export function flattenFileTree(items: FileTreeItem[], basePath: string = ''): FileTreeItem[] {
     const flat: FileTreeItem[] = [];
     for (const item of items) {
@@ -28,37 +33,8 @@ export function getTopLevelFolders(tree: FileTreeItem[]): FileTreeItem[] {
         }));
 }
 
-interface SearchOptions {
-    fields?: ('name' | 'path')[];
-    maxResults?: number;
-}
-
-export function searchFiles(
-    items: FileTreeItem[],
-    query: string,
-    options?: SearchOptions
-): FileTreeItem[] {
-    const { fields = ['name', 'path'], maxResults = 200 } = options ?? {};
-
-    if (!query.trim()) return items.slice(0, maxResults);
-
-    try {
-        const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const regex = new RegExp(escaped, 'i');
-        const results: FileTreeItem[] = [];
-
-        for (const item of items) {
-            const matchesName = fields.includes('name') && regex.test(item.name);
-            const matchesPath = fields.includes('path') && regex.test(item.displayPath || item.path);
-
-            if (matchesName || matchesPath) {
-                results.push(item);
-                if (results.length >= maxResults) break;
-            }
-        }
-
-        return results;
-    } catch {
-        return items.slice(0, maxResults);
-    }
+export function isExtensionBlocked(name: string, blocked: string[]): boolean {
+    const dot = name.lastIndexOf('.');
+    if (dot < 1) return false;
+    return blocked.includes(name.slice(dot + 1).toLowerCase());
 }

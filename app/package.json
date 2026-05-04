@@ -80,6 +80,7 @@
         "cmdk": "^1.1.1",
         "electron-squirrel-startup": "^1.0.1",
         "framer-motion": "^12.23.24",
+        "fzf": "^0.5.2",
         "js-tiktoken": "^1.0.21",
         "lexical": "^0.38.2",
         "lucide-react": "^0.553.0",

@@ -10,7 +10,7 @@ import { CollapsibleFolderEditor } from '@/editor/nodes/collapsible/collapsible-
 import { extractFolderEditorState } from '@/editor/nodes/collapsible/collapsible-folder-serialize';
 import { applyContentChange, toggleAtPath } from '@/editor/nodes/collapsible/collapsible-streaming-utils';
 import { useDeferredSync, useCleanupPendingSync } from '@/editor/nodes/collapsible/collapsible-sync';
-import { getIconComponent } from '@/editor/utils/icon-mapper';
+import { getIconComponent } from '@/components/ui/icon-mapper';
 
 function CollapsibleWrapper({ isExpanded, isSelected, children }: {
     isExpanded: boolean;

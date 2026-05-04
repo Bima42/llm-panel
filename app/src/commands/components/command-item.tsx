@@ -19,30 +19,21 @@ export const CommandItem = React.forwardRef<HTMLDivElement, CommandItemProps>(
             className={cn(
                 'flex items-center gap-2 px-2 py-1 rounded-sm',
                 'cursor-pointer transition-colors',
-                !isSelected && 'hover:bg-accent',
-                isSelected && 'bg-blue-600/80 text-white hover:bg-blue-600'
+                isSelected ? 'bg-accent' : 'hover:bg-accent/50'
             )}
             onClick={onClick}
             onMouseEnter={onMouseEnter}
         >
             {icon && (
-                <span
-                    className={cn(
-                        'flex-shrink-0',
-                        isSelected ? 'text-white' : 'text-muted-foreground'
-                    )}
-                >
+                <span className="flex-shrink-0 text-muted-foreground">
                     {icon}
                 </span>
             )}
-            <span className="font-medium text-xs whitespace-nowrap">{label}</span>
+            <span className="font-medium text-xs text-foreground whitespace-nowrap">
+                {label}
+            </span>
             {description && (
-                <span
-                    className={cn(
-                        'text-xs truncate text-right ml-auto min-w-0',
-                        isSelected ? 'text-blue-100' : 'text-muted-foreground'
-                    )}
-                >
+                <span className="text-xs truncate text-right ml-auto min-w-0 text-muted-foreground opacity-60">
                     {description}
                 </span>
             )}
