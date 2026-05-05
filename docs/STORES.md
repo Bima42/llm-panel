@@ -1,9 +1,10 @@
 # Stores Module
 
 **Path:**
+
 - `app/src/stores/chat-store.ts` — chat lifecycle, drafts, models, message construction
 - `app/src/stores/agent-store.ts` — streaming state, IPC listener orchestration
-- `app/src/stores/settings-store.ts` — settings CRUD, API key validation, custom models, favorites
+- `app/src/stores/settings-store.ts` — settings CRUD, API key validation, custom models, favorites, configurations
 - `app/src/stores/store-utils.ts` — `asyncAction` helper (unused)
 - `app/src/providers/store-provider.tsx` — React bridge (context + selector hooks)
 
@@ -18,6 +19,7 @@ Stores are created with `createStore()` from `zustand/vanilla` — **not** `crea
 React components access stores through `app/src/providers/store-provider.tsx`, which wraps all three store instances in a React context and exposes typed selector hooks.
 
 **Consumption pattern:**
+
 ```tsx
 const { currentChat, loadChat } = useChatStore((state) => state);
 ```
@@ -26,7 +28,7 @@ const { currentChat, loadChat } = useChatStore((state) => state);
 
 ### Cross-Store Access
 
-Because stores are vanilla singletons, they can read each other's state synchronously without React context. 
+Because stores are vanilla singletons, they can read each other's state synchronously without React context.
 Example: `chatStore` calls `settingsStore.getState().settings?.customModels` to resolve a model ID. This is the standard pattern for cross-store dependencies — direct access via `.getState()`, never through hooks.
 
 ## Chat Store (`app/src/stores/chat-store.ts`)
@@ -42,6 +44,7 @@ The most complex store. Manages the full chat lifecycle: draft creation, promoti
 ### Model Resolution
 
 `getModel()` and `getMaxContext()` resolve the active model ID against two distinct sources:
+
 1. The volatile OpenRouter list (`chatStore.models`)
 2. The persisted custom models list (`settingsStore.getState().settings.customModels`)
 
@@ -82,6 +85,7 @@ Thin state holder — the actual streaming logic lives in the backend agent hand
 Full flow: `docs/OVERVIEW.md` → Send Message.
 
 The store's local participation:
+
 1. `sendMessages(messages, model: Model)` — registers IPC listeners (chunk/error/end) before invoking `agent.stream()`
 2. `_processStreamChunk(chunk)` — parses JSON, appends `answer` events to `assistantResponse`
 3. `cancelStream()` — calls `agent.cancel()` + immediately sets `isStreaming = false`
@@ -93,7 +97,7 @@ The store's local participation:
 
 ## Settings Store (`app/src/stores/settings-store.ts`)
 
-Manages app settings with optimistic updates, API key validation, and custom model preferences.
+Manages app settings with optimistic updates, API key validation, custom model preferences, and conversation configurations.
 
 ### Optimistic Update with Rollback
 
@@ -114,6 +118,20 @@ Four actions (`toggleFavoriteModel`, `addCustomModel`, `updateCustomModel`, `del
 - **Delegated Persistence:** None of these actions call IPC directly. They construct the updated arrays and pass them to `updateSettings()`, inheriting its optimistic update and rollback mechanics.
 - **Orphan Prevention:** `deleteCustomModel` silently filters the deleted model's ID out of `favoriteModelIds`. This prevents invisible, orphaned favorites from persisting in the database.
 
+### Conversation Configurations
+
+Three actions manage the `settings.configurations` array (`ConversationConfig[]`):
+
+| Action                | Signature                                                        | Behavior                                                                |
+| --------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `addConfiguration`    | `(config: Omit<ConversationConfig, "id">)`                       | Generates a UUID via `crypto.randomUUID()`, appends to `configurations` |
+| `updateConfiguration` | `(id: string, updates: Partial<Omit<ConversationConfig, "id">>)` | Merges updates into the matching entry by `id`                          |
+| `deleteConfiguration` | `(id: string)`                                                   | Filters the entry out of `configurations`                               |
+
+All three delegate to `updateSettings()` — no direct IPC calls and no secondary cleanup needed (configurations have no `favoriteModelIds` equivalent).
+
+**Schema tolerance:** Actions use `current.configurations ?? []` when reading the array since legacy `settings.json` files written before this field existed will have it `undefined` after the backend spread-merge against `DEFAULT_SETTINGS`.
+
 ### API Key Validation Chain
 
 `setApiKey(apiKey)` composes two actions: `validateApiKey(apiKey)` first (tests against OpenRouter API), then `updateSettings({ openRouterApiKey: apiKey })` only on success.
@@ -121,7 +139,7 @@ Four actions (`toggleFavoriteModel`, `addCustomModel`, `updateCustomModel`, `del
 ## Conventions
 
 - **Optimistic-first updates.** `updateCurrentChat` and `updateSettings` apply changes locally before the IPC call. Only `settingsStore` implements rollback on failure.
-- **Schema Tolerance.** Store actions must use nullish coalescing (`?? []`) when reading settings arrays (like `customModels` or `favoriteModelIds`). Legacy `settings.json` files lack these fields, and the backend merge leaves them `undefined`.
+- **Schema Tolerance.** Store actions must use nullish coalescing (`?? []`) when reading settings arrays (like `customModels`, `favoriteModelIds`, or `configurations`). Legacy `settings.json` files lack these fields, and the backend merge leaves them `undefined`.
 - **`isLoading` per-store.** Each store manages its own boolean. Actions set it `true` before IPC, `false` after resolution.
 - **Errors are strings.** `error: string | null` across all stores. Extracted from `catch(e: any) → e.message`. No structured error types.
 - **`reset()` on every store.** Returns state to initial values. Used by `resetAllStores()` in `StoreProvider`.

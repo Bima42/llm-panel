@@ -15,22 +15,25 @@ import { useDropdownNav } from "@/commands/lib/use-dropdown-nav";
 import { useFileTree } from "@/commands/lib/use-file-tree";
 import type { CommandDropdownProps } from "@/commands/types";
 import { useChatStore, useSettingsStore } from "@/providers/store-provider";
-import type { AgentConfig } from "@/types/TSettings";
+import type { ConversationConfig } from "@/types/TSettings";
 
 const EMPTY_EXCLUSIONS: string[] = [];
 const EMPTY_EXTENSIONS: string[] = [];
 
 /**
- * Filters the agents list against the current typeahead query.
+ * Filters the configurations list against the current typeahead query.
  * Case-insensitive substring match on name and description.
  */
-function filterAgents(agents: AgentConfig[], query: string): AgentConfig[] {
+function filterConfigurations(
+  configurations: ConversationConfig[],
+  query: string,
+): ConversationConfig[] {
   const q = query.trim().toLowerCase();
-  if (!q) return agents;
-  return agents.filter(
-    (a) =>
-      a.name.toLowerCase().includes(q) ||
-      (a.description?.toLowerCase().includes(q) ?? false),
+  if (!q) return configurations;
+  return configurations.filter(
+    (c) =>
+      c.name.toLowerCase().includes(q) ||
+      (c.description?.toLowerCase().includes(q) ?? false),
   );
 }
 
@@ -52,12 +55,14 @@ function insertParagraphSeparator(
   });
 }
 
-export function AgentDropdown({
+export function ConfigurationDropdown({
   query,
   editor,
   onSubmit,
 }: CommandDropdownProps) {
-  const agents = useSettingsStore((state) => state.settings?.agents ?? []);
+  const configurations = useSettingsStore(
+    (state) => state.settings?.configurations ?? [],
+  );
   const skillsPath = useSettingsStore((state) => state.settings?.skillsPath);
   const blockedExtensions = useSettingsStore(
     (state) => state.settings?.fileCommandIgnoredExtensions ?? EMPTY_EXTENSIONS,
@@ -73,22 +78,22 @@ export function AgentDropdown({
     [skillTree],
   );
 
-  const filteredAgents = useMemo(
-    () => filterAgents(agents, query),
-    [agents, query],
+  const filteredConfigurations = useMemo(
+    () => filterConfigurations(configurations, query),
+    [configurations, query],
   );
 
   const handleSelect = useCallback(
-    async (agent: AgentConfig) => {
-      setLLMModel(agent.modelId);
+    async (config: ConversationConfig) => {
+      setLLMModel(config.modelId);
 
-      if (agent.skills.length === 0) {
+      if (config.skills.length === 0) {
         onSubmit(() => {});
         return;
       }
 
       // Resolve skill names to FileTreeItems before starting insertions.
-      const skillsToInsert = agent.skills
+      const skillsToInsert = config.skills
         .map((skillName) => ({
           skillName,
           item: topLevelFolders.find((f) => f.name === skillName),
@@ -145,15 +150,15 @@ export function AgentDropdown({
 
   const { selectedIndex, setSelectedIndex, selectedItemRef } = useDropdownNav(
     editor,
-    filteredAgents,
+    filteredConfigurations,
     handleSelect,
     query,
   );
 
-  if (agents.length === 0) {
+  if (configurations.length === 0) {
     return (
       <div className="px-2 py-3 text-xs text-muted-foreground">
-        No agents configured. Add one in Settings → Agents.
+        No configurations saved. Add one via the Commands settings.
       </div>
     );
   }
@@ -162,23 +167,23 @@ export function AgentDropdown({
     <CommandList
       isLoading={isLoading && !!skillsPath}
       loadingMessage="Loading skills…"
-      isEmpty={filteredAgents.length === 0}
-      emptyMessage="No agents match your search"
+      isEmpty={filteredConfigurations.length === 0}
+      emptyMessage="No configurations match your search"
       maxHeight={280}
     >
-      {filteredAgents.map((agent, i) => (
+      {filteredConfigurations.map((config, i) => (
         <CommandItem
-          key={agent.id}
+          key={config.id}
           ref={i === selectedIndex ? selectedItemRef : undefined}
           isSelected={i === selectedIndex}
           icon={<Bot size={12} />}
-          label={highlightMatch(agent.name, query)}
+          label={highlightMatch(config.name, query)}
           description={
-            agent.description
-              ? `${agent.description} · ${agent.skills.length} skill${agent.skills.length !== 1 ? "s" : ""}`
-              : `${agent.skills.length} skill${agent.skills.length !== 1 ? "s" : ""}`
+            config.description
+              ? `${config.description} · ${config.skills.length} skill${config.skills.length !== 1 ? "s" : ""}`
+              : `${config.skills.length} skill${config.skills.length !== 1 ? "s" : ""}`
           }
-          onClick={() => handleSelect(agent)}
+          onClick={() => handleSelect(config)}
           onMouseEnter={() => setSelectedIndex(i)}
         />
       ))}

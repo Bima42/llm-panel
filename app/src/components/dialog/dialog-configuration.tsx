@@ -17,24 +17,24 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { useChatStore, useSettingsStore } from "@/providers/store-provider";
-import type { AgentConfig } from "@/types/TSettings";
+import type { ConversationConfig } from "@/types/TSettings";
 
 // Stable reference — prevents useFileTree from re-fetching on every render
 const EMPTY_EXCLUSIONS: string[] = [];
 
-interface AgentDialogProps {
+interface ConfigurationDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (agent: Omit<AgentConfig, "id">) => void;
-  initialAgent?: AgentConfig;
+  onSave: (config: Omit<ConversationConfig, "id">) => void;
+  initialConfig?: ConversationConfig;
 }
 
-export function AgentDialog({
+export function ConfigurationDialog({
   isOpen,
   onClose,
   onSave,
-  initialAgent,
-}: AgentDialogProps) {
+  initialConfig,
+}: ConfigurationDialogProps) {
   const fetchModels = useChatStore((state) => state.fetchModels);
   const openRouterModels = useChatStore((state) => state.models);
   const customModels = useSettingsStore(
@@ -62,11 +62,11 @@ export function AgentDialog({
   useEffect(() => {
     if (!isOpen) return;
     fetchModels();
-    setName(initialAgent?.name ?? "");
-    setDescription(initialAgent?.description ?? "");
-    setModelId(initialAgent?.modelId ?? "");
-    setSelectedSkills(initialAgent?.skills ?? []);
-  }, [isOpen, initialAgent, fetchModels]);
+    setName(initialConfig?.name ?? "");
+    setDescription(initialConfig?.description ?? "");
+    setModelId(initialConfig?.modelId ?? "");
+    setSelectedSkills(initialConfig?.skills ?? []);
+  }, [isOpen, initialConfig, fetchModels]);
 
   const toggleSkill = (skillName: string) => {
     setSelectedSkills((prev) =>
@@ -93,7 +93,9 @@ export function AgentDialog({
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-[480px] border-border bg-background text-foreground">
         <DialogHeader>
-          <DialogTitle>{initialAgent ? "Edit Agent" : "New Agent"}</DialogTitle>
+          <DialogTitle>
+            {initialConfig ? "Edit Configuration" : "New Configuration"}
+          </DialogTitle>
           <DialogDescription>
             Configure a reusable model + skills bundle.
           </DialogDescription>
@@ -105,7 +107,7 @@ export function AgentDialog({
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="My Agent"
+              placeholder="My Configuration"
             />
           </div>
 
@@ -119,7 +121,7 @@ export function AgentDialog({
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="What does this agent do?"
+              placeholder="What does this configuration do?"
               rows={2}
               className="w-full resize-none rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-ring focus:ring-[3px] focus:ring-ring/50 transition-[border,box-shadow]"
             />
@@ -189,7 +191,7 @@ export function AgentDialog({
             Cancel
           </Button>
           <Button onClick={handleSave} disabled={!canSave}>
-            {initialAgent ? "Save changes" : "Create agent"}
+            {initialConfig ? "Save changes" : "Create configuration"}
           </Button>
         </DialogFooter>
       </DialogContent>

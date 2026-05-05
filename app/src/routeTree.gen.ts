@@ -8,114 +8,114 @@
 // You should NOT make any changes in this file as it will be overwritten.
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
-import { Route as rootRouteImport } from "./routes/__root";
-import { Route as ChatIdRouteImport } from "./routes/chat.$id";
-import { Route as ChatsRouteImport } from "./routes/chats";
-import { Route as DraftRouteImport } from "./routes/draft";
-import { Route as IndexRouteImport } from "./routes/index";
-import { Route as SettingsRouteImport } from "./routes/settings";
+import { Route as rootRouteImport } from './routes/__root'
+import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as DraftRouteImport } from './routes/draft'
+import { Route as ChatsRouteImport } from './routes/chats'
+import { Route as IndexRouteImport } from './routes/index'
+import { Route as ChatIdRouteImport } from './routes/chat.$id'
 
 const SettingsRoute = SettingsRouteImport.update({
-  id: "/settings",
-  path: "/settings",
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const DraftRoute = DraftRouteImport.update({
-  id: "/draft",
-  path: "/draft",
+  id: '/draft',
+  path: '/draft',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const ChatsRoute = ChatsRouteImport.update({
-  id: "/chats",
-  path: "/chats",
+  id: '/chats',
+  path: '/chats',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const IndexRoute = IndexRouteImport.update({
-  id: "/",
-  path: "/",
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 const ChatIdRoute = ChatIdRouteImport.update({
-  id: "/chat/$id",
-  path: "/chat/$id",
+  id: '/chat/$id',
+  path: '/chat/$id',
   getParentRoute: () => rootRouteImport,
-} as any);
+} as any)
 
 export interface FileRoutesByFullPath {
-  "/": typeof IndexRoute;
-  "/chats": typeof ChatsRoute;
-  "/draft": typeof DraftRoute;
-  "/settings": typeof SettingsRoute;
-  "/chat/$id": typeof ChatIdRoute;
+  '/': typeof IndexRoute
+  '/chats': typeof ChatsRoute
+  '/draft': typeof DraftRoute
+  '/settings': typeof SettingsRoute
+  '/chat/$id': typeof ChatIdRoute
 }
 export interface FileRoutesByTo {
-  "/": typeof IndexRoute;
-  "/chats": typeof ChatsRoute;
-  "/draft": typeof DraftRoute;
-  "/settings": typeof SettingsRoute;
-  "/chat/$id": typeof ChatIdRoute;
+  '/': typeof IndexRoute
+  '/chats': typeof ChatsRoute
+  '/draft': typeof DraftRoute
+  '/settings': typeof SettingsRoute
+  '/chat/$id': typeof ChatIdRoute
 }
 export interface FileRoutesById {
-  __root__: typeof rootRouteImport;
-  "/": typeof IndexRoute;
-  "/chats": typeof ChatsRoute;
-  "/draft": typeof DraftRoute;
-  "/settings": typeof SettingsRoute;
-  "/chat/$id": typeof ChatIdRoute;
+  __root__: typeof rootRouteImport
+  '/': typeof IndexRoute
+  '/chats': typeof ChatsRoute
+  '/draft': typeof DraftRoute
+  '/settings': typeof SettingsRoute
+  '/chat/$id': typeof ChatIdRoute
 }
 export interface FileRouteTypes {
-  fileRoutesByFullPath: FileRoutesByFullPath;
-  fullPaths: "/" | "/chats" | "/draft" | "/settings" | "/chat/$id";
-  fileRoutesByTo: FileRoutesByTo;
-  to: "/" | "/chats" | "/draft" | "/settings" | "/chat/$id";
-  id: "__root__" | "/" | "/chats" | "/draft" | "/settings" | "/chat/$id";
-  fileRoutesById: FileRoutesById;
+  fileRoutesByFullPath: FileRoutesByFullPath
+  fullPaths: '/' | '/chats' | '/draft' | '/settings' | '/chat/$id'
+  fileRoutesByTo: FileRoutesByTo
+  to: '/' | '/chats' | '/draft' | '/settings' | '/chat/$id'
+  id: '__root__' | '/' | '/chats' | '/draft' | '/settings' | '/chat/$id'
+  fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute;
-  ChatsRoute: typeof ChatsRoute;
-  DraftRoute: typeof DraftRoute;
-  SettingsRoute: typeof SettingsRoute;
-  ChatIdRoute: typeof ChatIdRoute;
+  IndexRoute: typeof IndexRoute
+  ChatsRoute: typeof ChatsRoute
+  DraftRoute: typeof DraftRoute
+  SettingsRoute: typeof SettingsRoute
+  ChatIdRoute: typeof ChatIdRoute
 }
 
-declare module "@tanstack/react-router" {
+declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    "/settings": {
-      id: "/settings";
-      path: "/settings";
-      fullPath: "/settings";
-      preLoaderRoute: typeof SettingsRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/draft": {
-      id: "/draft";
-      path: "/draft";
-      fullPath: "/draft";
-      preLoaderRoute: typeof DraftRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/chats": {
-      id: "/chats";
-      path: "/chats";
-      fullPath: "/chats";
-      preLoaderRoute: typeof ChatsRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/": {
-      id: "/";
-      path: "/";
-      fullPath: "/";
-      preLoaderRoute: typeof IndexRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/chat/$id": {
-      id: "/chat/$id";
-      path: "/chat/$id";
-      fullPath: "/chat/$id";
-      preLoaderRoute: typeof ChatIdRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/draft': {
+      id: '/draft'
+      path: '/draft'
+      fullPath: '/draft'
+      preLoaderRoute: typeof DraftRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/chats': {
+      id: '/chats'
+      path: '/chats'
+      fullPath: '/chats'
+      preLoaderRoute: typeof ChatsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/chat/$id': {
+      id: '/chat/$id'
+      path: '/chat/$id'
+      fullPath: '/chat/$id'
+      preLoaderRoute: typeof ChatIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -125,7 +125,7 @@ const rootRouteChildren: RootRouteChildren = {
   DraftRoute: DraftRoute,
   SettingsRoute: SettingsRoute,
   ChatIdRoute: ChatIdRoute,
-};
+}
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
-  ._addFileTypes<FileRouteTypes>();
+  ._addFileTypes<FileRouteTypes>()

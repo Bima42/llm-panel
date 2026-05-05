@@ -1,6 +1,6 @@
 import { createStore } from "zustand/vanilla";
 import type { CustomModel } from "@/types/TModel";
-import type { AgentConfig, Settings } from "@/types/TSettings";
+import type { ConversationConfig, Settings } from "@/types/TSettings";
 
 export interface SettingsStoreState {
   settings: Settings | null;
@@ -19,12 +19,12 @@ export interface SettingsStoreState {
   addCustomModel: (model: CustomModel) => Promise<void>;
   updateCustomModel: (id: string, model: CustomModel) => Promise<void>;
   deleteCustomModel: (id: string) => Promise<void>;
-  addAgent: (agent: Omit<AgentConfig, "id">) => Promise<void>;
-  updateAgent: (
+  addConfiguration: (config: Omit<ConversationConfig, "id">) => Promise<void>;
+  updateConfiguration: (
     id: string,
-    updates: Partial<Omit<AgentConfig, "id">>,
+    updates: Partial<Omit<ConversationConfig, "id">>,
   ) => Promise<void>;
-  deleteAgent: (id: string) => Promise<void>;
+  deleteConfiguration: (id: string) => Promise<void>;
   reset: () => void;
 }
 
@@ -132,34 +132,39 @@ export const settingsStore = createStore<SettingsStoreState>()((set, get) => ({
     await get().updateSettings({ customModels, favoriteModelIds });
   },
 
-  addAgent: async (agent: Omit<AgentConfig, "id">) => {
+  addConfiguration: async (config: Omit<ConversationConfig, "id">) => {
     const current = get().settings;
     if (!current) return;
 
-    const newAgent: AgentConfig = { ...agent, id: crypto.randomUUID() };
-    const agents = [...(current.agents ?? []), newAgent];
-    await get().updateSettings({ agents });
+    const newConfig: ConversationConfig = {
+      ...config,
+      id: crypto.randomUUID(),
+    };
+    const configurations = [...(current.configurations ?? []), newConfig];
+    await get().updateSettings({ configurations });
   },
 
-  updateAgent: async (
+  updateConfiguration: async (
     id: string,
-    updates: Partial<Omit<AgentConfig, "id">>,
+    updates: Partial<Omit<ConversationConfig, "id">>,
   ) => {
     const current = get().settings;
     if (!current) return;
 
-    const agents = (current.agents ?? []).map((a) =>
-      a.id === id ? { ...a, ...updates } : a,
+    const configurations = (current.configurations ?? []).map((c) =>
+      c.id === id ? { ...c, ...updates } : c,
     );
-    await get().updateSettings({ agents });
+    await get().updateSettings({ configurations });
   },
 
-  deleteAgent: async (id: string) => {
+  deleteConfiguration: async (id: string) => {
     const current = get().settings;
     if (!current) return;
 
-    const agents = (current.agents ?? []).filter((a) => a.id !== id);
-    await get().updateSettings({ agents });
+    const configurations = (current.configurations ?? []).filter(
+      (c) => c.id !== id,
+    );
+    await get().updateSettings({ configurations });
   },
 
   reset: () => {

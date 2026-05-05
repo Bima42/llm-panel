@@ -27,17 +27,17 @@ llm-panel/
 
 ## Modules
 
-| Module | Path | Doc | Owns |
-|--------|------|-----|------|
-| **Frontend** | `app/src/components/`, `app/src/providers/`, `app/src/routes/` | `FRONTEND.md` | Bootstrap, routing, component hierarchy, store consumption |
-| **Design** | `app/src/styles/`, `app/tailwind.config.ts`, `app/src/components/ui/` | `DESIGN.md` | CSS variables, Tailwind config, theme engine, styling patterns |
-| **Stores** | `app/src/stores/`, `app/src/providers/store-provider.tsx` | `STORES.md` | Business logic, draft lifecycle, optimistic updates, message construction, model resolution |
-| **Agent** | `app/src/agent/` | `AGENT.md` | LLM streaming, event protocol, tool framework |
-| **Editor** | `app/src/editor/` | `EDITOR.md` | Plugins, DB sync, streaming integration, image cache |
-| **Nodes** | `app/src/editor/nodes/` | `NODES.md` | Custom Lexical nodes, offset conventions, nested editors |
-| **Commands** | `app/src/commands/` + `commands/` | `COMMANDS.md` | Slash command system, two-phase typeahead, registry |
-| **IPC** | `app/src/ipc/` | `IPC.md` | Electron IPC bridge, type inference, message serialization, model config dispatch |
-| **Database** | `app/src/ipc/handlers/database.ts` + `database/` | `DATABASE.md` | JSON file persistence, CRUD, image file I/O |
+| Module       | Path                                                                  | Doc           | Owns                                                                                        |
+| ------------ | --------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------- |
+| **Frontend** | `app/src/components/`, `app/src/providers/`, `app/src/routes/`        | `FRONTEND.md` | Bootstrap, routing, component hierarchy, store consumption                                  |
+| **Design**   | `app/src/styles/`, `app/tailwind.config.ts`, `app/src/components/ui/` | `DESIGN.md`   | CSS variables, Tailwind config, theme engine, styling patterns                              |
+| **Stores**   | `app/src/stores/`, `app/src/providers/store-provider.tsx`             | `STORES.md`   | Business logic, draft lifecycle, optimistic updates, message construction, model resolution |
+| **Agent**    | `app/src/agent/`                                                      | `AGENT.md`    | LLM streaming, event protocol, tool framework                                               |
+| **Editor**   | `app/src/editor/`                                                     | `EDITOR.md`   | Plugins, DB sync, streaming integration, image cache                                        |
+| **Nodes**    | `app/src/editor/nodes/`                                               | `NODES.md`    | Custom Lexical nodes, offset conventions, nested editors                                    |
+| **Commands** | `app/src/commands/` + `commands/`                                     | `COMMANDS.md` | Slash command system, two-phase typeahead, registry                                         |
+| **IPC**      | `app/src/ipc/`                                                        | `IPC.md`      | Electron IPC bridge, type inference, message serialization, model config dispatch           |
+| **Database** | `app/src/ipc/handlers/database.ts` + `database/`                      | `DATABASE.md` | JSON file persistence, CRUD, image file I/O                                                 |
 
 ## Module Dependencies
 
@@ -75,13 +75,14 @@ graph TD
 
 Three Zustand vanilla stores created with `createStore()` from `zustand/vanilla` at module level. Exposed via `app/src/providers/store-provider.tsx`. Consumed via `useXxxStore(selector)`.
 
-| Store | File | Hook | Domain |
-|-------|------|------|--------|
-| `agentStore` | `app/src/stores/agent-store.ts` | `useAgentStore()` | Streaming state, `sendMessages()`, `cancelStream()` |
-| `chatStore` | `app/src/stores/chat-store.ts` | `useChatStore()` | Chat CRUD, draft lifecycle, model list/selection, message construction |
-| `settingsStore` | `app/src/stores/settings-store.ts` | `useSettingsStore()` | Settings CRUD, API key validation, custom models CRUD, favorite toggling |
+| Store           | File                               | Hook                 | Domain                                                                                                     |
+| --------------- | ---------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `agentStore`    | `app/src/stores/agent-store.ts`    | `useAgentStore()`    | Streaming state, `sendMessages()`, `cancelStream()`                                                        |
+| `chatStore`     | `app/src/stores/chat-store.ts`     | `useChatStore()`     | Chat CRUD, draft lifecycle, model list/selection, message construction                                     |
+| `settingsStore` | `app/src/stores/settings-store.ts` | `useSettingsStore()` | Settings CRUD, API key validation, custom models CRUD, favorite toggling, conversation configurations CRUD |
 
 Cross-store dependencies:
+
 - `chatStore.fetchModels()` calls `window.electronAPI.agent.getModels()`. Model list lives in chat store; resolved model passed to `agentStore.sendMessages()`.
 - `chatStore.getModel()` and `getMaxContext()` resolve the active model ID against `chatStore.models` (OpenRouter) first, then fall back to `settingsStore.getState().settings.customModels`. Direct access to the vanilla store singleton — no React dependency required.
 
@@ -129,6 +130,7 @@ sequenceDiagram
 ### Image Lifecycle
 
 **Insertion:**
+
 1. `ImagePlugin` (`app/src/editor/plugins/image-plugin/image-plugin.tsx`) intercepts paste/drop → `mimeToExtension()` + `loadImageDimensions()` → generate UUID
 2. `window.electronAPI.images.save(uuid, ext, buffer)` → `database/images/{uuid}.{ext}`
 3. `addImageToCache(uuid, blob, ext)` (`app/src/editor/providers/use-image-cache.ts`) → `URL.createObjectURL()` → blob URL
@@ -164,13 +166,13 @@ sequenceDiagram
 
 ## Routes
 
-| Route | File | Component |
-|-------|------|-----------|
-| `/` | `app/src/routes/index.tsx` | `DraftPage` |
-| `/draft` | `app/src/routes/draft.tsx` | `DraftPage` |
-| `/chat/$id` | `app/src/routes/chat.$id.tsx` | `ChatPage` |
-| `/chats` | `app/src/routes/chats.tsx` | `ChatHistoryPage` |
-| `/settings` | `app/src/routes/settings.tsx` | `SettingsPage` |
+| Route       | File                          | Component         |
+| ----------- | ----------------------------- | ----------------- |
+| `/`         | `app/src/routes/index.tsx`    | `DraftPage`       |
+| `/draft`    | `app/src/routes/draft.tsx`    | `DraftPage`       |
+| `/chat/$id` | `app/src/routes/chat.$id.tsx` | `ChatPage`        |
+| `/chats`    | `app/src/routes/chats.tsx`    | `ChatHistoryPage` |
+| `/settings` | `app/src/routes/settings.tsx` | `SettingsPage`    |
 
 `/` and `/draft` render the same `DraftPage`. `app/src/routes/__root.tsx` provides the layout shell (`WindowTitleBar`, `Toaster`) and triggers `chatStore.fetchModels()` on mount.
 
@@ -184,36 +186,37 @@ sequenceDiagram
 - **Semantic color tokens only.** `text-foreground`, `bg-background`, `border-border`, etc. No raw Tailwind colors in components.
 - **Lucide PascalCase for all icon names.** Resolved at render time by `app/src/components/ui/icon-mapper.tsx`. Falls back to `File`.
 - **Monospace everywhere.** `font-mono` on `body`. No `font-sans` overrides.
-- **Fenced markdown for all command/file content.** Format: `` ```ext metadata\ncontent\n``` `` via `wrapInFences()` (`app/src/editor/nodes/collapsible/collapsible-node.tsx`). All commands use this function — never inline template literals.
+- **Fenced markdown for all command/file content.** Format: ` ```ext metadata\ncontent\n``` ` via `wrapInFences()` (`app/src/editor/nodes/collapsible/collapsible-node.tsx`). All commands use this function — never inline template literals.
 - **Offsets: absolute in DB, relative in nodes.** `CollapsibleBlockSection.range` stores absolute byte offsets into `chat.text`. `CollapsibleNode.__childSections` stores offsets relative to the immediate parent's content string. Conversion happens at exactly two points: `sync-editor-state.ts` (DB→Editor) and `SyncCollapsibleBlocksPlugin` (Editor→DB). Details: `docs/NODES.md`.
 
 ## Shared Types
 
-| Type | File | Represents |
-|------|------|------------|
-| `BaseChat`, `SavedChat`, `DraftChat` | `app/src/types/TChat.ts` | Chat data — draft is in-memory only, saved has UUID + timestamps |
-| `ChatImage` | `app/src/types/TChat.ts` | Image metadata with byte offset into `chat.text` |
-| `CreateChatInput`, `UpdateChatInput` | `app/src/types/TChat.ts` | Chat creation and update payloads |
-| `MessageMetadata`, `MessageRole` | `app/src/types/TMessage.ts` | Message turn markers with byte offsets |
-| `CollapsibleBlockSection` | `app/src/types/TCollapsibleBlock.ts` | Collapsible node ranges with absolute byte offsets |
-| `Settings` | `app/src/types/TSettings.ts` | App settings (appearance, API key, file exclusions, extension blocklist, image size, skills path, model favorites, custom models) |
-| `Model`, `OpenRouterModel`, `CustomModel` | `app/src/types/TModel.ts` | Unified model hierarchy — `source` discriminant (`'openrouter'` \| `'custom'`) drives dispatch at send time |
-| `ModelConfig` | `app/src/types/TModel.ts` | Agent-agnostic connection config constructed by IPC, consumed by `LLMModel` |
-| `CostDetails` | `app/src/types/TModel.ts` | Token and cost breakdown — infrastructure retained for future display; costs currently zeroed |
-| `CommandManifest`, `RegisteredCommand`, `CommandInput` | `app/src/types/TCommand.ts` | Custom command schema |
-| `FileTreeItem` | `app/src/types/TFileTree.ts` | Recursive file tree structure for file-based commands |
-| `FileContent` | `app/src/types/TFileTree.ts` | File read result (path, name, extension, content) |
+| Type                                                   | File                                 | Represents                                                                                                                                                     |
+| ------------------------------------------------------ | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BaseChat`, `SavedChat`, `DraftChat`                   | `app/src/types/TChat.ts`             | Chat data — draft is in-memory only, saved has UUID + timestamps                                                                                               |
+| `ChatImage`                                            | `app/src/types/TChat.ts`             | Image metadata with byte offset into `chat.text`                                                                                                               |
+| `CreateChatInput`, `UpdateChatInput`                   | `app/src/types/TChat.ts`             | Chat creation and update payloads                                                                                                                              |
+| `MessageMetadata`, `MessageRole`                       | `app/src/types/TMessage.ts`          | Message turn markers with byte offsets                                                                                                                         |
+| `CollapsibleBlockSection`                              | `app/src/types/TCollapsibleBlock.ts` | Collapsible node ranges with absolute byte offsets                                                                                                             |
+| `Settings`                                             | `app/src/types/TSettings.ts`         | App settings (appearance, API key, file exclusions, extension blocklist, image size, skills path, model favorites, custom models, conversation configurations) |
+| `ConversationConfig`                                   | `app/src/types/TSettings.ts`         | Named model + skills bundle stored in `settings.configurations`; activated via `/configuration` command                                                        |
+| `Model`, `OpenRouterModel`, `CustomModel`              | `app/src/types/TModel.ts`            | Unified model hierarchy — `source` discriminant (`'openrouter'` \| `'custom'`) drives dispatch at send time                                                    |
+| `ModelConfig`                                          | `app/src/types/TModel.ts`            | Agent-agnostic connection config constructed by IPC, consumed by `LLMModel`                                                                                    |
+| `CostDetails`                                          | `app/src/types/TModel.ts`            | Token and cost breakdown — infrastructure retained for future display; costs currently zeroed                                                                  |
+| `CommandManifest`, `RegisteredCommand`, `CommandInput` | `app/src/types/TCommand.ts`          | Custom command schema                                                                                                                                          |
+| `FileTreeItem`                                         | `app/src/types/TFileTree.ts`         | Recursive file tree structure for file-based commands                                                                                                          |
+| `FileContent`                                          | `app/src/types/TFileTree.ts`         | File read result (path, name, extension, content)                                                                                                              |
 
 ## Shared Utilities
 
-| Utility | File | Purpose |
-|---------|------|---------|
-| `cn()` | `app/src/lib/utils.ts` | Tailwind class merging (`clsx` + `tailwind-merge`) |
-| `countTokens()`, `countTokensExact()`, `formatTokenCount()` | `app/src/lib/token-counter.ts` | Token counting — O(1) approximation + exact via `js-tiktoken` |
-| `isToday()`, `isYesterday()`, `isThisWeek()`, `formatTime()`, `formatDateTime()` | `app/src/lib/date.ts` | Date comparisons and formatting for chat history |
-| `exportChatContent()` | `app/src/ipc/handlers/messages/message-serializer.ts` | Editor state → `Message[]` with interleaved text/image `ContentPart[]` |
-| `messagesToText()` | `app/src/ipc/handlers/messages/message-serializer.ts` | `Message[]` → plain text (for token counting) |
-| `resolveMessages()` | `app/src/ipc/handlers/messages/message-resolver.ts` | Image `ContentPart[]` → base64 data URLs for LLM consumption |
-| `wrapInFences()` | `app/src/editor/nodes/collapsible/collapsible-node.tsx` | Single source for fenced markdown formatting |
-| `mimeToExtension()`, `extensionToMime()`, `loadImageDimensions()` | `app/src/editor/utils/image-utils.ts` | Image MIME/extension mapping and dimension loading |
-| `icon-mapper.tsx` | `app/src/components/ui/icon-mapper.tsx` | Lucide icon name → React element |
+| Utility                                                                          | File                                                    | Purpose                                                                |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `cn()`                                                                           | `app/src/lib/utils.ts`                                  | Tailwind class merging (`clsx` + `tailwind-merge`)                     |
+| `countTokens()`, `countTokensExact()`, `formatTokenCount()`                      | `app/src/lib/token-counter.ts`                          | Token counting — O(1) approximation + exact via `js-tiktoken`          |
+| `isToday()`, `isYesterday()`, `isThisWeek()`, `formatTime()`, `formatDateTime()` | `app/src/lib/date.ts`                                   | Date comparisons and formatting for chat history                       |
+| `exportChatContent()`                                                            | `app/src/ipc/handlers/messages/message-serializer.ts`   | Editor state → `Message[]` with interleaved text/image `ContentPart[]` |
+| `messagesToText()`                                                               | `app/src/ipc/handlers/messages/message-serializer.ts`   | `Message[]` → plain text (for token counting)                          |
+| `resolveMessages()`                                                              | `app/src/ipc/handlers/messages/message-resolver.ts`     | Image `ContentPart[]` → base64 data URLs for LLM consumption           |
+| `wrapInFences()`                                                                 | `app/src/editor/nodes/collapsible/collapsible-node.tsx` | Single source for fenced markdown formatting                           |
+| `mimeToExtension()`, `extensionToMime()`, `loadImageDimensions()`                | `app/src/editor/utils/image-utils.ts`                   | Image MIME/extension mapping and dimension loading                     |
+| `icon-mapper.tsx`                                                                | `app/src/components/ui/icon-mapper.tsx`                 | Lucide icon name → React element                                       |

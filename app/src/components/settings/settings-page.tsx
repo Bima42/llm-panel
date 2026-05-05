@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import {
   Bot,
-  Cpu,
   Home,
   type LucideIcon,
   SlidersHorizontal,
@@ -14,11 +13,10 @@ import { cn } from "@/lib/utils";
 import { useTheme } from "@/providers/theme-provider";
 import { OpenRouterApiKeyManager } from "./api-key";
 import { AppearanceSwitcher } from "./appearance-switcher";
-import { AgentsSection } from "./agents/agents-section";
 import { CommandsSection } from "./commands/commands-section";
 import { CustomModelsManager } from "./custom-models";
 
-type Section = "general" | "models" | "agents" | "commands";
+type Section = "general" | "models" | "commands";
 
 interface NavItem {
   id: Section;
@@ -29,7 +27,6 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { id: "general", label: "General", icon: SlidersHorizontal },
   { id: "models", label: "Models", icon: Bot },
-  { id: "agents", label: "Agents", icon: Cpu },
   { id: "commands", label: "Commands", icon: Terminal },
 ];
 
@@ -81,7 +78,6 @@ export function SettingsPage() {
                   <CustomModelsManager />
                 </>
               )}
-              {activeSection === "agents" && <AgentsSection />}
               {activeSection === "commands" && <CommandsSection />}
             </div>
           </ScrollArea>

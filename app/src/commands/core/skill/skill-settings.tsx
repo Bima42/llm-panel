@@ -3,7 +3,9 @@ import { PathPicker } from "@/components/ui/path-picker";
 import { useSettingsStore } from "@/providers/store-provider";
 
 export function SkillSettings() {
-  const { settings, updateSettings, loadSettings } = useSettingsStore((state) => state);
+  const { settings, updateSettings, loadSettings } = useSettingsStore(
+    (state) => state,
+  );
 
   useEffect(() => {
     if (!settings) {
@@ -17,7 +19,10 @@ export function SkillSettings() {
 
   return (
     <section>
-      <h2 className="text-base font-semibold text-foreground mb-1">Skills Path</h2>
+      w
+      <h2 className="text-base font-semibold text-foreground mb-1">
+        Skills Path
+      </h2>
       <p className="text-sm text-muted-foreground mb-3">
         Directory containing your skill folders. Used by the /skill command.
       </p>

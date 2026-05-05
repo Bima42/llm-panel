@@ -15,6 +15,10 @@ app/src/commands/
 │   ├── use-file-tree.ts         → Async file tree loading with cancellation
 │   └── use-dropdown-nav.ts      → Keyboard navigation (KEY_DOWN_COMMAND)
 ├── core/
+│   ├── configuration/
+│   │   ├── index.ts                        → configurationCommand definition
+│   │   ├── configuration-dropdown.tsx      → Inline dropdown: configurations list, model + skills activation
+│   │   └── configuration-settings.tsx      → SettingsComponent: ConversationConfig CRUD
 │   ├── file/
 │   │   ├── index.tsx            → fileCommand definition
 │   │   ├── file-dropdown.tsx    → Inline dropdown: fzf search, file/folder insertion
@@ -35,6 +39,9 @@ app/src/components/settings/commands/
 ├── commands-home.tsx            → Grid of command cards + Default File Exclusions
 └── command-detail.tsx           → Router: renders SettingsComponent (core) or read-only manifest (custom)
 
+app/src/components/dialog/
+└── dialog-configuration.tsx     → ConfigurationDialog: create/edit ConversationConfig form
+
 commands/                        → Project root, NOT in app/src/
 └── {name}/                      → Each subfolder = one custom command
     ├── manifest.json            → REQUIRED: name, description, icon, executable, inputs
@@ -47,7 +54,7 @@ Slash command system. Users type `/` in the editor to trigger a two-phase typeah
 
 - Command registry (loading, caching, merging core + custom)
 - Command type definitions (`app/src/commands/types.ts`)
-- Core command implementations (`/file`, `/skill`, `/tree`)
+- Core command implementations (`/configuration`, `/file`, `/skill`, `/tree`)
 - Shared dropdown UI components and fuzzy search infrastructure
 - Custom command factory and inline dropdown
 - Settings UI architecture for commands (co-located configuration)
@@ -86,6 +93,7 @@ Commands manage their own configuration UI through a co-location pattern.
 **Co-location:** Core commands declare an optional `SettingsComponent` in their definition (e.g., `FileSettings` in `app/src/commands/core/file/`). This component is rendered inside the Settings page when the user clicks the command card.
 
 **UI Orchestration:** `app/src/components/settings/commands/commands-section.tsx` manages a local router (`selectedCommand` state).
+
 - `null` → renders `CommandsHome` (Default File Exclusions + grid of command cards).
 - `string` → renders `CommandDetail` with a back button. If core, renders the injected `SettingsComponent`. If custom, renders a read-only view of the manifest (executable and inputs table).
 
@@ -109,6 +117,18 @@ All filterable dropdowns (`/file`, `/skill`) compose the same set of building bl
 
 ## Core Commands
 
+### `/configuration` — Activate a conversation configuration
+
+**Files:** `app/src/commands/core/configuration/`
+
+Activates a saved `ConversationConfig`: switches the active model via `chatStore.setLLMModel()` and inserts each configured skill folder as a `CollapsibleNode`. Configurations are stored in `settings.configurations` and managed via the co-located `ConfigurationSettings` component.
+
+**Typeahead filtering:** Case-insensitive substring match on `name` and `description`. Matched configurations show name, description, and skill count in the dropdown.
+
+**Skill insertion:** Skills are resolved from `topLevelFolders` (loaded via `useFileTree` against `settings.skillsPath`). Unresolvable skill names emit `toast.warning` and are skipped. Multiple skill insertions are separated by empty paragraphs via a `$createParagraphNode()` separator.
+
+**Settings:** `ConfigurationSettings` provides full CRUD for `ConversationConfig` entries — list, add, edit, delete — co-located in `app/src/commands/core/configuration/`. The create/edit form (`app/src/components/dialog/dialog-configuration.tsx`) handles name, optional description, model selection via `ModelSelectorDropdown`, and skill selection via checkbox list from `useFileTree`.
+
 ### `/file` — Insert file or folder
 
 **Files:** `app/src/commands/core/file/`
@@ -116,6 +136,7 @@ All filterable dropdowns (`/file`, `/skill`) compose the same set of building bl
 **Progressive loading UX:** Empty query → top-level tree items only (`getTopLevelFiles`). Typed query → full flattened tree searched via `useFzfSearch` on name and path. Avoids overwhelming the user with hundreds of files on open.
 
 **Extension Blocklist:** Binary files are filtered out at two points:
+
 1. Before `fzf` indexing: blocked extensions are removed from the flattened list so they never appear in search results.
 2. During insertion: `insertFolderNode` passes the blocklist to `streamFolderContents`, which skips blocked files during recursive reads.
 
