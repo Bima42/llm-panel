@@ -9,6 +9,7 @@ import {
   flattenFileTree,
   getTopLevelFiles,
   isExtensionBlocked,
+  namePositions,
 } from "@/commands/lib/file-search";
 import { insertFileNode, insertFolderNode } from "@/commands/lib/insert-nodes";
 import { useDropdownNav } from "@/commands/lib/use-dropdown-nav";
@@ -18,16 +19,6 @@ import type { CommandDropdownProps } from "@/commands/types";
 import { useSettingsStore } from "@/providers/store-provider";
 
 const EMPTY_EXTENSIONS: string[] = [];
-
-function namePositions(result: FzfResult): Set<number> {
-  if (result.positions.size === 0) return result.positions;
-  const offset = (result.item.displayPath?.length || 0) - result.item.name.length;
-  const filtered = new Set<number>();
-  for (const p of result.positions) {
-    if (p >= offset) filtered.add(p - offset);
-  }
-  return filtered;
-}
 
 export function FileDropdown({
   query,
@@ -104,52 +95,27 @@ export function FileDropdown({
     );
   }
 
-  if (!worktree || worktree === "/no/worktree/selected") {
-    return (
-      <CommandList
-        isLoading={isLoading}
-        loadingMessage="Loading files…"
-        isEmpty={results.length === 0}
-        emptyMessage="No files found"
-        maxHeight={280}
-      >
-        {results.map((result, i) => (
-          <CommandItem
-            key={result.item.path}
-            ref={i === selectedIndex ? selectedItemRef : undefined}
-            isSelected={i === selectedIndex}
-            icon={result.item.type === "folder" ? <Folder size={12} /> : <File size={12} />}
-            label={highlightPositions(result.item.name, namePositions(result))}
-            description={
-              result.item.displayPath
-                ? highlightPositions(result.item.displayPath, result.positions)
-                : undefined
-            }
-            onClick={() => handleSelect(result)}
-            onMouseEnter={() => setSelectedIndex(i)}
-          />
-        ))}
-      </CommandList>
-    );
-  }
-
   return (
     <CommandList
       isLoading={isLoading}
       loadingMessage="Loading files…"
-      isEmpty={items.length === 0}
+      isEmpty={results.length === 0}
       emptyMessage="No files found"
       maxHeight={280}
     >
-      {items.map((item, i) => (
+      {results.map((result, i) => (
         <CommandItem
-          key={item.path}
+          key={result.item.path}
           ref={i === selectedIndex ? selectedItemRef : undefined}
           isSelected={i === selectedIndex}
-          icon={item.type === "folder" ? <Folder size={12} /> : <File size={12} />}
-          label={highlightMatch(item.name, query)}
-          description={item.displayPath ? highlightMatch(item.displayPath, query) : undefined}
-          onClick={() => handleSelect(item)}
+          icon={result.item.type === "folder" ? <Folder size={12} /> : <File size={12} />}
+          label={highlightPositions(result.item.name, namePositions(result))}
+          description={
+            result.item.displayPath
+              ? highlightPositions(result.item.displayPath, result.positions)
+              : undefined
+          }
+          onClick={() => handleSelect(result)}
           onMouseEnter={() => setSelectedIndex(i)}
         />
       ))}

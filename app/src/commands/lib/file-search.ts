@@ -38,3 +38,13 @@ export function isExtensionBlocked(name: string, blocked: string[]): boolean {
   if (dot < 1) return false;
   return blocked.includes(name.slice(dot + 1).toLowerCase());
 }
+
+export function namePositions(result: FzfResult): Set<number> {
+  if (result.positions.size === 0) return result.positions;
+  const offset = (result.item.displayPath?.length || 0) - result.item.name.length;
+  const filtered = new Set<number>();
+  for (const p of result.positions) {
+    if (p >= offset) filtered.add(p - offset);
+  }
+  return filtered;
+}
