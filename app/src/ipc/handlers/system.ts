@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 import { BrowserWindow, dialog, nativeTheme } from "electron";
 import type { FileContent, FileTreeItem } from "@/types/TFileTree";
 import type { DirectoryResult } from "../types";
+import { convertDocument, isConvertible } from "./document-processor";
 
 const execAsync = promisify(exec);
 
@@ -76,22 +77,20 @@ export async function getInitialSystemTheme(): Promise<boolean> {
 }
 
 export async function readFileContent(filePath: string): Promise<FileContent> {
+  const name = path.basename(filePath);
+  let extension = path.extname(filePath);
+  if (extension.startsWith(".")) {
+    extension = extension.slice(1);
+  }
+
   try {
-    const content = await fs.readFile(filePath, "utf-8");
-
-    const name = path.basename(filePath);
-
-    let extension = path.extname(filePath);
-    if (extension.startsWith(".")) {
-      extension = extension.slice(1);
+    if (isConvertible(extension)) {
+      const markdown = await convertDocument(filePath, extension);
+      return { path: filePath, name, extension, content: markdown, converted: true };
     }
 
-    return {
-      path: filePath,
-      name,
-      extension,
-      content,
-    };
+    const content = await fs.readFile(filePath, "utf-8");
+    return { path: filePath, name, extension, content };
   } catch (error) {
     console.error(`Error reading file at ${filePath}:`, error);
     throw error;

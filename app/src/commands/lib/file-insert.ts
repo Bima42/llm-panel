@@ -59,7 +59,7 @@ async function collectFolderContents(
       try {
         const file = await window.electronAPI.system.readFileContent(child.path);
         const dotParts = relativePath.split(".");
-        const extension = dotParts.length > 1 ? dotParts.pop()! : "txt";
+        const extension = file.converted ? "md" : (dotParts.length > 1 ? dotParts.pop()! : "txt");
         entries.push({
           kind: "file",
           relativePath,
@@ -137,7 +137,7 @@ export async function prepareFileInsert(
   const file = await window.electronAPI.system.readFileContent(item.path);
   const relativePath = item.path.replace(worktree, "").replace(/^\//, "");
   const dotParts = relativePath.split(".");
-  const extension = dotParts.length > 1 ? dotParts.pop()! : "txt";
+  const extension = file.converted ? "md" : (dotParts.length > 1 ? dotParts.pop()! : "txt");
   const content = wrapInFences(extension, relativePath, file.content);
   return {
     icon: "File",
@@ -163,7 +163,7 @@ export async function* streamFolderContents(
       try {
         const file = await window.electronAPI.system.readFileContent(child.path);
         const dotParts = relativePath.split(".");
-        const extension = dotParts.length > 1 ? dotParts.pop()! : "txt";
+        const extension = file.converted ? "md" : (dotParts.length > 1 ? dotParts.pop()! : "txt");
         const content = wrapInFences(extension, relativePath, file.content);
         yield {
           icon: "File",
