@@ -12,6 +12,8 @@ export interface TabStoreState {
     tabs: Tab[];
     activeTabId: string | null;
     tabStreamIds: Map<string, string>;
+    isLoading: boolean;
+    error: string | null;
 
     openTab: (chatId?: string, worktree?: string) => string;
     closeTab: (tabId: string) => void;
@@ -22,6 +24,7 @@ export interface TabStoreState {
     setTabStreamId: (tabId: string, streamId: string | null) => void;
     restoreTabs: (tabs: Tab[], activeTabId: string | null) => void;
     getActiveTab: () => Tab | null;
+    reset: () => void;
 }
 
 function makeTab(chatId?: string, worktree?: string): Tab {
@@ -33,15 +36,28 @@ function makeTab(chatId?: string, worktree?: string): Tab {
     };
 }
 
-function persistTabs(): void {
-    const { tabs, activeTabId } = tabStore.getState();
-    window.electronAPI.database.saveTabs({ tabs, activeTabId }).catch(console.error);
+const initialTabState = {
+    tabs: [] as Tab[],
+    activeTabId: null as string | null,
+    tabStreamIds: new Map<string, string>(),
+    isLoading: false,
+    error: null as string | null,
+};
+
+async function persistTabs(): Promise<void> {
+    tabStore.setState({ isLoading: true, error: null });
+    try {
+        const { tabs, activeTabId } = tabStore.getState();
+        await window.electronAPI.database.saveTabs({ tabs, activeTabId });
+    } catch (e: any) {
+        tabStore.setState({ error: e.message ?? 'Failed to persist tabs' });
+    } finally {
+        tabStore.setState({ isLoading: false });
+    }
 }
 
 export const tabStore = createStore<TabStoreState>()((set, get) => ({
-    tabs: [],
-    activeTabId: null,
-    tabStreamIds: new Map(),
+    ...initialTabState,
 
     openTab: (chatId?: string, worktree?: string) => {
         const tab = makeTab(chatId, worktree);
@@ -129,4 +145,6 @@ export const tabStore = createStore<TabStoreState>()((set, get) => ({
         const { tabs, activeTabId } = get();
         return tabs.find((t) => t.id === activeTabId) ?? null;
     },
+
+    reset: () => set(initialTabState),
 }));

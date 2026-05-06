@@ -126,7 +126,7 @@ export const agentStore = createStore<AgentStoreState>()((set, get) => ({
         set((state) => {
             const next = new Map(state.streams);
             next.set(streamId, makeInitialStreamState());
-            return { streams: next };
+            return { streams: next, rawChunks: [] };
         });
 
         const cleanupChunk = window.electronAPI.agent.onStreamChunk(streamId, (chunk) =>

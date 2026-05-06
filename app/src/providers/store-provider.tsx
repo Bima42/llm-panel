@@ -29,6 +29,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       agentStore.getState().resetConversation();
       chatStore.getState().reset();
       settingsStore.getState().reset();
+      tabStore.getState().reset();
     },
   });
 
