@@ -4,9 +4,11 @@
 
 - `app/src/stores/chat-store.ts` — chat lifecycle, drafts, models, message construction
 - `app/src/stores/agent-store.ts` — streaming state, IPC listener orchestration
+- `app/src/stores/tab-store.ts` — tab lifecycle, stream association, persistence
 - `app/src/stores/settings-store.ts` — settings CRUD, API key validation, custom models, favorites, configurations
 - `app/src/stores/store-utils.ts` — `asyncAction` helper (unused)
 - `app/src/providers/store-provider.tsx` — React bridge (context + selector hooks)
+- `app/src/providers/tab-stream-provider.tsx` — per-tab React bridge for stream ID (scoped, not in StoreProvider)
 
 Business logic layer between UI components and the IPC backend. Each store owns its domain's actions — CRUD, optimistic updates, IPC calls — and exposes state consumed by React components via selector hooks.
 
@@ -16,7 +18,7 @@ Business logic layer between UI components and the IPC backend. Each store owns 
 
 Stores are created with `createStore()` from `zustand/vanilla` — **not** `create()` from `zustand`. They exist as module-level singletons, independent of React. This means store state and actions are accessible outside the React tree (e.g., in tests or from other stores).
 
-React components access stores through `app/src/providers/store-provider.tsx`, which wraps all three store instances in a React context and exposes typed selector hooks.
+React components access stores through `app/src/providers/store-provider.tsx`, which wraps all four store instances in a React context and exposes typed selector hooks.
 
 **Consumption pattern:**
 
@@ -86,14 +88,34 @@ Full flow: `docs/OVERVIEW.md` → Send Message.
 
 The store's local participation:
 
-1. `sendMessages(messages, model: Model)` — registers IPC listeners (chunk/error/end) before invoking `agent.stream()`
-2. `_processStreamChunk(chunk)` — parses JSON, appends `answer` events to `assistantResponse`
-3. `cancelStream()` — calls `agent.cancel()` + immediately sets `isStreaming = false`
-4. `_endStream()` — called by the `onStreamEnd` listener; sets `isStreaming = false`
+1. `sendMessages(messages, model: Model)` — generates a `streamId`, registers IPC listeners (chunk/error/end) keyed to it, invokes `agent.stream(streamId, ...)`, and returns the `streamId`
+2. `_processStreamChunk(streamId, chunk)` — parses JSON, appends `answer` events to `streams[streamId].assistantResponse`
+3. `cancelStream(streamId)` — runs the stored cleanup fn (unregisters listeners), calls `agent.cancel(streamId)`, removes the entry from `streams`
+4. `_endStream(streamId)` — called by the `onStreamEnd` listener; sets `isStreaming = false` on the stream entry
 
-**IPC Listener Pattern:** Each listener returns an unsubscribe function. All three are registered BEFORE the `stream()` invoke and cleaned up in the `onStreamEnd` callback. This ensures no listener leaks.
+**IPC Listener Pattern:** Each listener returns an unsubscribe function. All three are registered BEFORE the `stream()` invoke and cleaned up in the `onStreamEnd` callback. This ensures no listener leaks. Unsubscribe functions live in `streamCleanups` (module-level, outside Zustand — not serializable).
 
-**Cancel race condition:** `cancelStream()` sets `isStreaming = false` immediately. The backend `agent:stream:end` event arrives later, triggering `_endStream()` which sets `isStreaming = false` again. Harmless but redundant. The listener cleanup in `onStreamEnd` prevents stale listeners from interfering with a subsequent stream.
+**Cancel race condition:** No longer applies. `cancelStream` removes the stream entry immediately; `_endStream` guards with `streams.has(streamId)` and is a no-op if the entry is already gone.
+
+## Tab Store (`app/src/stores/tab-store.ts`)
+
+Manages the tab bar: open/close/switch tabs, bind chatIds and worktrees to tabs, and track each tab's active stream for cancellation on close.
+
+### Tab Shape
+
+`Tab` holds `{ id, chatId, title, worktree }`. `chatId` is `null` while the tab holds a draft; set to the new chat ID after `promoteDraft()` succeeds.
+
+### Stream Association
+
+`tabStreamIds: Map<string, string>` maps tabId → streamId. `TabStreamProvider` calls `setTabStreamId` to mirror per-tab stream state into the store. `closeTab` reads this map to cancel a running stream before removing the tab — direct cross-store access via `agentStore.getState().cancelStream(streamId)`.
+
+### Persistence
+
+Every mutating action calls `persistTabs()`, which fires `window.electronAPI.database.saveTabs({ tabs, activeTabId })`. On startup, `restoreTabs(tabs, activeTabId)` rehydrates from the persisted payload.
+
+### TabStreamProvider (`app/src/providers/tab-stream-provider.tsx`)
+
+A scoped React provider (not a vanilla store) that wraps each tab's subtree. It holds `currentStreamId` in React `useState` and mirrors it to `tabStore` via `setTabStreamId`. The `useTabStream()` hook exposes it to components inside the tab.
 
 ## Settings Store (`app/src/stores/settings-store.ts`)
 
@@ -149,11 +171,10 @@ All three delegate to `updateSettings()` — no direct IPC calls and no secondar
 - **No retry logic in any store.** Failed IPC calls set `error` and return. No automatic retry for network errors, rate limits, or transient failures.
 - **`chatStore.updateCurrentChat` does not rollback on DB failure.** Local state stays optimistic. If the backend rejects the update, the UI shows stale data until the next `loadChat()`.
 - **`agentStore._processStreamError` only logs.** No `error` state in agent store. No toast. Stream errors are silently consumed. The `ErrorEvent` from the agent (yielded as JSON chunk) is parsed in `_processStreamChunk` but not acted upon either.
-- **`sendMessages` overwrites `messages` array.** `set({ messages })` on every call. The full conversation context comes from `chatStore.getMessages()`, not accumulated in the agent store. The `messages` state is effectively unused after the IPC call — nothing reads it.
-- **`rawChunks` accumulated but never read.** `agentStore` pushes every JSON chunk to `rawChunks[]`. No UI displays them. No cleanup between streams (reset happens at start of `sendMessages`). Intended for future usage/cost display.
+- **`rawChunks` accumulated but never read.** `agentStore` pushes every JSON chunk to `rawChunks[]`. No UI displays them. Reset at the start of each `sendMessages` call. Intended for future usage/cost display.
 - **Draft `worktree` defaults to `'/no/worktree/selected'`.** This string is displayed in `WindowTitleBar` if no directory is chosen. It's not a real path — just a placeholder.
 - **`fetchModels` error is stored but not displayed prominently.** `modelsError` is set on failure. `ModelSelectorDropdown` shows it inline, but there's no toast or banner. If models fail to load at startup, the user sees "Select model" with an empty list.
 - **`chatStore.getMessages()` calls `exportChatContent()` on every invocation.** Not memoized. Creates a new `Message[]` array each time. Called by `getTokenCount()` (renders in footer) and by `ShortcutsPlugin` (on Cmd+Enter). The `Footer` component mitigates this by using granular selectors and `useMemo`.
 - **`hasContent()` checks `images.length > 0` as a content indicator.** An empty chat with only an image pasted is considered "has content" and can be sent. This is intentional — image-only messages are valid.
 - **`getTokenCount()` and `getMaxContext()` are not memoized.** Each call recomputes. The `Footer` component wraps its own `useMemo` around these values to prevent unnecessary re-renders.
-- **`store-utils.ts` exports `asyncAction` but it is unused.** None of the three stores use it. Each store manages `isLoading` manually.
+- **`store-utils.ts` exports `asyncAction` but it is unused.** No store uses it. Each store manages `isLoading` manually.
