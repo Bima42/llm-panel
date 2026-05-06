@@ -24,7 +24,8 @@ export const TabBar = () => {
     };
 
     const handleOpenTab = () => {
-        openTab();
+        const activeTab = tabStore.getState().getActiveTab();
+        openTab(undefined, activeTab?.worktree);
         navigate({ to: '/draft' });
     };
 

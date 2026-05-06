@@ -7,6 +7,7 @@ import { Footer } from './footer';
 import { DraftChat, UpdateChatInput } from '@/types/TChat';
 import { MessageMetadata } from '@/types/TMessage';
 import { useChatStore, useTabStore } from '@/providers/store-provider';
+import { tabStore } from '@/stores/tab-store';
 import { TabStreamProvider } from '@/providers/tab-stream-provider';
 
 const DEFAULT_MODEL_ID = 'anthropic/claude-3.5-sonnet';
@@ -44,9 +45,10 @@ export const DraftPage = ({ tabId, isActive }: DraftPageProps) => {
             } catch {
                 // non-fatal
             }
+            const tab = tabStore.getState().tabs.find((t) => t.id === tabId);
             const draft: DraftChat = {
                 name: 'New Chat',
-                worktree: '/no/worktree/selected',
+                worktree: tab?.worktree ?? '/no/worktree/selected',
                 model: DEFAULT_MODEL_ID,
                 fileExclusions,
                 text: '',

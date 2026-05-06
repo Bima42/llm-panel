@@ -13,7 +13,7 @@ export interface TabStoreState {
     activeTabId: string | null;
     tabStreamIds: Map<string, string>;
 
-    openTab: (chatId?: string) => string;
+    openTab: (chatId?: string, worktree?: string) => string;
     closeTab: (tabId: string) => void;
     switchTab: (tabId: string) => void;
     updateTabTitle: (tabId: string, title: string) => void;
@@ -24,12 +24,12 @@ export interface TabStoreState {
     getActiveTab: () => Tab | null;
 }
 
-function makeTab(chatId?: string): Tab {
+function makeTab(chatId?: string, worktree?: string): Tab {
     return {
         id: crypto.randomUUID(),
         chatId: chatId ?? null,
         title: 'New Chat',
-        worktree: undefined,
+        worktree,
     };
 }
 
@@ -43,8 +43,8 @@ export const tabStore = createStore<TabStoreState>()((set, get) => ({
     activeTabId: null,
     tabStreamIds: new Map(),
 
-    openTab: (chatId?: string) => {
-        const tab = makeTab(chatId);
+    openTab: (chatId?: string, worktree?: string) => {
+        const tab = makeTab(chatId, worktree);
         set((state) => ({ tabs: [...state.tabs, tab], activeTabId: tab.id }));
         persistTabs();
         return tab.id;
