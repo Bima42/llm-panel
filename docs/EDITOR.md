@@ -72,34 +72,44 @@ Ensures every `MessageBadgeNode` is always followed by a `ParagraphNode` via `re
 
 | Shortcut | Action | Guard |
 |----------|--------|-------|
-| `Cmd/Ctrl + Enter` | Promote draft if needed → `sendMessages()` | Blocked during streaming |
+| `Cmd/Ctrl + Enter` | Promote draft if needed → `sendMessages()` → `setCurrentStreamId(streamId)` | Blocked if this tab is streaming; also blocked if current tab is a draft and any other draft is already streaming (`isBlockedByDraftStream`) |
 | `Shift + Enter` | Insert `MessageBadgeNode` with next ID | Blocked during streaming |
-| `Esc` | Cancel active stream | Only during streaming |
+| `Esc` | Cancel active stream (`cancelStream(currentStreamId)`) | Only during streaming; registered at `COMMAND_PRIORITY_CRITICAL` |
 
 Message ID for Shift+Enter: scans existing badges in root, takes max numeric value, increments. Format: `"0-{n}"`.
+
+**Tab coupling.** `isStreaming` is scoped per-tab: the plugin reads `state.streams.get(currentStreamId)?.isStreaming` where `currentStreamId` comes from `useTabStream()`. `isBlockedByDraftStream` is computed from `useTabStore` (`tabs`, `tabStreamIds`) and guards against a second draft attempting to send while another draft stream is in flight. See `.claude/issues/11-draft-concurrent-stream-guard.md` for the deferred multi-draft design. After a successful send, `setCurrentStreamId(streamId)` wires the new stream ID to the current tab.
 
 ### StreamingPlugin (`streaming-plugin/streaming-plugin.tsx`)
 
 Manages the lifecycle of a streamed assistant response. State tracked in refs — not React state — to avoid re-renders during streaming.
 
 ```
-START (isStreaming false→true)
-  → insert assistant MessageBadgeNode + empty ParagraphNode
-  → store paragraph key for later content appending
+START (isStreaming false→true, scoped to currentStreamId)
+  → setStreamingMessageId(streamId, assistantMsgId) on agent store
+  → editor.update({ tag: 'streaming' })
+      → insert assistant MessageBadgeNode + empty ParagraphNode
+      → store paragraph key for later content appending
 
-CONTENT (assistantResponse grows)
+CONTENT (assistantResponse grows for this stream)
   → requestAnimationFrame batching (only latest rAF executes)
   → append new content since last processed position
   → single line: append to current paragraph
-  → multi-line: create new ParagraphNodes, update current paragraph reference
+  → multi-line: create new ParagraphNodes via insertAfter, update current paragraph reference
 
 END (isStreaming true→false)
   → flush remaining content
-  → insert user MessageBadgeNode + empty ParagraphNode
-  → reset all tracking state
+  → additional requestAnimationFrame delay (ensures final content renders first)
+  → editor.update({ tag: 'streaming' })
+      → insert user MessageBadgeNode + empty ParagraphNode
+      → reset streamingNodeKey, lastProcessedLength
+  → setStreamingMessageId(streamId, null) on agent store
+  → reset wasStreaming, activeStreamId refs
 ```
 
 All editor updates during streaming tagged `{ tag: 'streaming' }` so `SyncCollapsibleBlocksPlugin` skips them.
+
+**Per-tab stream isolation.** Each plugin instance subscribes only to the stream whose ID matches the tab returned by `useTabStream()`. `isStreaming` and `assistantResponse` are read from `state.streams.get(currentStreamId)`, not a global flag. An `activeStreamId` ref captures the stream ID at start so it can be passed to `endStreaming` after `wasStreaming` is cleared.
 
 ### SlashCommandPlugin (`slash-command-plugin/slash-command-plugin.tsx`)
 
@@ -133,7 +143,7 @@ Editor-scoped context wrapping all plugins.
 | Consumer | What it reads |
 |----------|---------------|
 | `SyncCollapsibleBlocksPlugin` | `onChatUpdate`, `onCollapsibleBlocksChange`, `onMessagesChange`, `onImagesChange`, `messages` |
-| `StreamingPlugin` | `messages` (for badge ID generation) |
+| `StreamingPlugin` | `messages` (for badge ID generation); `useAgentStore` for per-stream `isStreaming` / `assistantResponse`; `useTabStream` for `currentStreamId` |
 | `SlashCommandPlugin` | `worktree`, `fileExclusions` |
 | `ImagePlugin` | `addImageToCache` |
 | `ImageNodeComponent` | `imageBlobUrls`, `imageLoadErrors` |
