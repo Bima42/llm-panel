@@ -141,6 +141,10 @@ Appends one entry during folder streaming. Start offset is calculated from the c
 
 **Message ID format:** `"{replica_id}-{value}"` — `replica_id` is always `0`. Two independent generation paths exist (ShortcutsPlugin and StreamingPlugin), which can diverge if state is stale. See `docs/EDITOR.md` → Current State & Gotchas.
 
+**Interactive role toggle:** clicking the badge cycles `role` between `"user"` and `"assistant"` via `setRole()`. Click is suppressed while the badge is in streaming state. The `setRole(role: MessageRole)` mutator follows the standard `getWritable()` pattern.
+
+**Streaming indicator:** when `stream.isStreaming === true`, `role === "assistant"`, and `messageId === stream.streamingMessageId`, the badge renders an animated spinner and a "Press Esc to cancel" hint. This state is driven by `useTabStream()` (for `currentStreamId`) and `useAgentStore()` (for stream state). Both providers must be present in the component tree for the badge to render correctly.
+
 ---
 
 ## ImageNode
@@ -186,6 +190,7 @@ Extraction pipeline (Editor → DB): `docs/EDITOR.md` → SyncCollapsibleBlocksP
 | `MessageBadgeNode` | `ShortcutsPlugin` | `shortcuts-plugin/shortcuts-plugin.tsx` | Shift+Enter |
 | `MessageBadgeNode` | `StreamingPlugin` | `streaming-plugin/streaming-plugin.tsx` | Stream start + end |
 | `MessageBadgeNode` | DB reconstruction | `app/src/editor/utils/sync-editor-state.ts` | `LexicalComposer` init |
+| `MessageBadgeNode` (role mutated) | Role toggle click | `app/src/editor/nodes/message-badge-node.tsx` | User clicks badge while not streaming |
 | `ImageNode` | `ImagePlugin` | `image-plugin/image-plugin.tsx` | Paste or drop image |
 | `ImageNode` | DB reconstruction | `app/src/editor/utils/sync-editor-state.ts` | `LexicalComposer` init |
 | `ImageNode` | Clipboard paste | `app/src/editor/nodes/image-node.tsx` | `importDOM()` detects `data-lexical-image` |
@@ -196,6 +201,7 @@ Extraction pipeline (Editor → DB): `docs/EDITOR.md` → SyncCollapsibleBlocksP
 
 - **`$applyNodeReplacement` on all factories except `MessageBadgeNode`.** The omission on `MessageBadgeNode` is intentional — do not add it without verifying insertion correctness.
 - **`$wrapNodeParagraph` is the shared invariant enforcer.** Any new block-level `DecoratorNode` needing a guaranteed trailing `ParagraphNode` MUST use this utility from `app/src/editor/utils/wrap-node-paragraph.ts`. Never implement a custom check.
+- **`DecoratorNode` components may carry provider dependencies.** `MessageBadgeNode` requires `TabStreamProvider` and `StoreProvider` in the component tree. Document required providers on any new `DecoratorNode` whose `decorate()` render calls React hooks.
 - **Type determination by data, never by status.** `childSections.length === 0` = file mode. `> 0` = folder mode. No other property determines this.
 - **`getTextContent()` returns `""` for non-content nodes.** `MessageBadgeNode`, `ImageNode`, and `CollapsibleNode` in non-ready status contribute zero characters to the flat text string. The sync plugin's running offset accumulation depends on this — any node that appears to have content but returns `""` will silently corrupt position tracking.
 - **Transient states are write-once from the creation point.** Commands set `'loading'` or `'streaming'` at node creation, then transition to `'ready'` via `setStatus()`. No other code sets non-ready statuses.
