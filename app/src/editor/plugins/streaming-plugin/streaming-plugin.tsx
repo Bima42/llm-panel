@@ -52,7 +52,7 @@ export default function StreamingPlugin() {
                 // Store reference
                 streamingNodeKey.current = streamingPara.getKey();
                 lastProcessedLength.current = 0;
-            });
+            }, { tag: 'streaming' });
         },
         [editor, getNextMessageId, setStreamingMessageId],
     );
@@ -81,7 +81,7 @@ export default function StreamingPlugin() {
                 // Reset stored references
                 streamingNodeKey.current = null;
                 lastProcessedLength.current = 0;
-            });
+            }, { tag: 'streaming' });
         },
         [editor, messages, setStreamingMessageId],
     );
@@ -92,12 +92,10 @@ export default function StreamingPlugin() {
 
             editor.update(
                 () => {
-                    const streamingNode = editor.getEditorState().read(() => {
-                        const root = $getRoot();
-                        return root.getChildren().find((node) => node.getKey() === streamingNodeKey.current) as
-                            | ParagraphNode
-                            | undefined;
-                    });
+                    const root = $getRoot();
+                    const streamingNode = root.getChildren().find(
+                        (node) => node.getKey() === streamingNodeKey.current,
+                    ) as ParagraphNode | undefined;
 
                     if (!streamingNode) return;
 
