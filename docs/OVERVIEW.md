@@ -11,12 +11,12 @@ llm-panel/
 │   ├── editor/      → Lexical editor: nodes, plugins, sync
 │   ├── commands/    → Slash command system: core + custom
 │   ├── ipc/         → IPC bridge: routing, type inference, message handlers
-│   ├── stores/      → Zustand stores (agent, chat, settings)
-│   ├── providers/   → React context providers (store, theme)
-│   ├── components/  → UI components (pages, features, primitives)
+│   ├── stores/      → Zustand stores (agent, chat, settings, tabs)
+│   ├── providers/   → React context providers (store, theme, tab-stream)
+│   ├── components/  → UI components (pages, features, primitives, layout shell)
 │   ├── routes/      → TanStack Router file-based routes
 │   ├── types/       → Shared TypeScript types
-│   ├── lib/         → Utilities (cn, date, token counter)
+│   ├── lib/         → Utilities (cn, date, token counter, tab navigation)
 │   ├── hooks/       → React hooks
 │   └── styles/      → Global CSS + CSS variable theme
 ├── commands/        → Custom command scripts (user-defined)
@@ -31,13 +31,13 @@ llm-panel/
 | ------------ | --------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------- |
 | **Frontend** | `app/src/components/`, `app/src/providers/`, `app/src/routes/`        | `FRONTEND.md` | Bootstrap, routing, component hierarchy, store consumption                                  |
 | **Design**   | `app/src/styles/`, `app/tailwind.config.ts`, `app/src/components/ui/` | `DESIGN.md`   | CSS variables, Tailwind config, theme engine, styling patterns                              |
-| **Stores**   | `app/src/stores/`, `app/src/providers/store-provider.tsx`             | `STORES.md`   | Business logic, draft lifecycle, optimistic updates, message construction, model resolution |
+| **Stores**   | `app/src/stores/`, `app/src/providers/store-provider.tsx`             | `STORES.md`   | Business logic, draft lifecycle, optimistic updates, message construction, model resolution; tab lifecycle, stream-to-tab mapping, tab persistence |
 | **Agent**    | `app/src/agent/`                                                      | `AGENT.md`    | LLM streaming, event protocol, tool framework                                               |
 | **Editor**   | `app/src/editor/`                                                     | `EDITOR.md`   | Plugins, DB sync, streaming integration, image cache                                        |
 | **Nodes**    | `app/src/editor/nodes/`                                               | `NODES.md`    | Custom Lexical nodes, offset conventions, nested editors                                    |
 | **Commands** | `app/src/commands/` + `commands/`                                     | `COMMANDS.md` | Slash command system, two-phase typeahead, registry                                         |
 | **IPC**      | `app/src/ipc/`                                                        | `IPC.md`      | Electron IPC bridge, type inference, message serialization, model config dispatch           |
-| **Database** | `app/src/ipc/handlers/database.ts` + `database/`                      | `DATABASE.md` | JSON file persistence, CRUD, image file I/O                                                 |
+| **Database** | `app/src/ipc/handlers/database.ts` + `database/`                      | `DATABASE.md` | JSON file persistence, CRUD, image file I/O, tab state persistence (`saveTabs`)             |
 
 ## Module Dependencies
 
@@ -66,20 +66,23 @@ graph TD
 1. `app.whenReady()` → `database.initialize()` — creates `database/` folders, writes default `settings.json` if absent
 2. `loadCommandsRegistry()` — scans `commands/` for custom command manifests
 3. `registerIPC()` — registers all `ipcMain.handle()` routes (handlers assume DB and registry ready)
-4. `createMainWindow()` — loads renderer
+4. `setupNativeThemeListener()` — subscribes to OS `nativeTheme` changes for live dark/light mode updates
+5. `setupApplicationMenu()` — builds the macOS application menu (Edit, View, etc.)
+6. `createMainWindow()` — loads renderer
 5. `StoreProvider` mounts — vanilla stores exist as singletons; context wraps them
 6. `ThemeProvider` mounts — loads settings, applies theme, renders `null` until ready (prevents flash)
 7. `RootComponent` renders — `chatStore.fetchModels()` → layout shell + `<Outlet />`
 
 ## Global State
 
-Three Zustand vanilla stores created with `createStore()` from `zustand/vanilla` at module level. Exposed via `app/src/providers/store-provider.tsx`. Consumed via `useXxxStore(selector)`.
+Four Zustand vanilla stores created with `createStore()` from `zustand/vanilla` at module level. Exposed via `app/src/providers/store-provider.tsx`. Consumed via `useXxxStore(selector)`.
 
 | Store           | File                               | Hook                 | Domain                                                                                                     |
 | --------------- | ---------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `agentStore`    | `app/src/stores/agent-store.ts`    | `useAgentStore()`    | Streaming state, `sendMessages()`, `cancelStream()`                                                        |
+| `agentStore`    | `app/src/stores/agent-store.ts`    | `useAgentStore()`    | Streaming state, `sendMessages()`, `cancelStream(streamId)`                                                |
 | `chatStore`     | `app/src/stores/chat-store.ts`     | `useChatStore()`     | Chat CRUD, draft lifecycle, model list/selection, message construction                                     |
 | `settingsStore` | `app/src/stores/settings-store.ts` | `useSettingsStore()` | Settings CRUD, API key validation, custom models CRUD, favorite toggling, conversation configurations CRUD |
+| `tabStore`      | `app/src/stores/tab-store.ts`      | `useTabStore()`      | Tab lifecycle (open/close/switch), tab ↔ stream ID mapping, tab persistence                               |
 
 Cross-store dependencies:
 
@@ -95,12 +98,12 @@ Triggered by Cmd+Enter in `ShortcutsPlugin` (`app/src/editor/plugins/shortcuts-p
 1. `chatStore.promoteDraft()` — if draft exists: `window.electronAPI.database.createChat(draft)` → navigate to `/chat/$id`
 2. `chatStore.getMessages()` → `exportChatContent(text, messages, images)` (`app/src/ipc/handlers/messages/message-serializer.ts`) → `Message[]` with interleaved text and image `ContentPart[]`
 3. `chatStore.getModel()` → resolves active `Model` (OpenRouter or custom — see Model Selection flow)
-4. `agentStore.sendMessages(messages, model: Model)` — registers IPC listeners (chunk / error / end) before invoke → `window.electronAPI.agent.stream(messages, model)`
+4. `agentStore.sendMessages(messages, model: Model)` → returns a `streamId` (UUID). Registers IPC listeners scoped to that `streamId` before invoke → `window.electronAPI.agent.stream(streamId, messages, model)`. The `streamId` is stored in `TabStreamProvider` context and mirrored into `tabStore.tabStreamIds[tabId]`.
 5. `server.ts` (`app/src/ipc/server.ts`) intercepts: `resolveMessages(messages)` (`app/src/ipc/handlers/messages/message-resolver.ts`) → reads `database/images/` → converts `type: 'image'` ContentParts to `type: 'image_url'` with base64 data URLs
 6. `createModelConfig(model)` in `app/src/ipc/handlers/agent.ts` — dispatches by `model.source`: custom models use their own connection params; OpenRouter models use global API key from settings + fixed base URL
 7. `Agent.stream(modelConfig)` → `LLMModel.stream()` → OpenAI SDK streaming
-8. Each chunk: `agent:stream:chunk` event → `agentStore._processStreamChunk()` → `StreamingPlugin` (`app/src/editor/plugins/streaming-plugin/streaming-plugin.tsx`) appends to editor with `{ tag: 'streaming' }`
-9. `agent:stream:end` event → `agentStore.isStreaming = false` → `StreamingPlugin` inserts user `MessageBadgeNode` + empty `ParagraphNode`
+8. Each chunk: `agent:stream:chunk` event scoped to `streamId` → `agentStore._processStreamChunk(streamId, chunk)` → `StreamingPlugin` (`app/src/editor/plugins/streaming-plugin/streaming-plugin.tsx`) subscribed via `useTabStream()` appends to editor with `{ tag: 'streaming' }`
+9. `agent:stream:end` event → `agentStore._endStream(streamId)` sets `streams.get(streamId).isStreaming = false` → `StreamingPlugin` inserts user `MessageBadgeNode` + empty `ParagraphNode`; `tabStore.setTabStreamId(tabId, null)` clears the tab ↔ stream mapping
 
 ### Editor ↔ DB Sync
 
@@ -175,6 +178,8 @@ sequenceDiagram
 | `/settings` | `app/src/routes/settings.tsx` | `SettingsPage`    |
 
 `/` and `/draft` render the same `DraftPage`. `app/src/routes/__root.tsx` provides the layout shell (`WindowTitleBar`, `Toaster`) and triggers `chatStore.fetchModels()` on mount.
+
+**Routing model with tabs:** The URL reflects the active tab for bookmarkability, but all open tabs are simultaneously mounted by `TabPanelStack` (`app/src/components/layout/tab-panel-stack.tsx`) as an absolute-positioned CSS stack. Tab switching updates the URL and toggles visibility via the `hidden` class — it does not unmount inactive tabs. This keeps each tab's Lexical editor and `StreamingPlugin` alive across tab switches.
 
 ## Global Conventions
 
