@@ -1,10 +1,13 @@
 import { X, Plus } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
+import { useShallow } from 'zustand/react/shallow';
 import { useTabStore } from '@/providers/store-provider';
 import { tabStore } from '@/stores/tab-store';
 
 export const TabBar = () => {
-    const { tabs, activeTabId, openTab, closeTab, switchTab } = useTabStore((s) => s);
+    const { tabs, activeTabId, openTab, closeTab, switchTab } = useTabStore(
+        useShallow((s) => ({ tabs: s.tabs, activeTabId: s.activeTabId, openTab: s.openTab, closeTab: s.closeTab, switchTab: s.switchTab })),
+    );
     const navigate = useNavigate();
 
     const navigateToTab = (tabId: string) => {

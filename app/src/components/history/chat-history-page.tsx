@@ -6,6 +6,7 @@ import { isToday, isYesterday, isThisWeek, formatTime, formatDateTime } from '@/
 import { DeleteChatDialog } from '../dialog/dialog-delete-chat';
 import { SearchBar } from '@/components/ui/search-bar';
 import { SimpleButton } from '../ui/simple-button';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { useChatStore } from '@/providers/store-provider';
 import { openChatInNewTab } from '@/lib/tab-navigation';
 import { controlOrMeta } from '@/editor/shortcuts/shortcuts';
@@ -68,7 +69,7 @@ interface ChatListProps {
 }
 
 const ChatList = ({ groupedChats, allChatsCount, searchTerm, onDeleteRequest, onOpenInNewTab }: ChatListProps) => (
-  <main className="flex-grow overflow-y-auto">
+  <ScrollArea className="flex-grow">
     {Object.entries(groupedChats).map(([groupName, chats]) =>
       chats.length > 0 ? (
         <section key={groupName} className="pt-2">
@@ -94,7 +95,7 @@ const ChatList = ({ groupedChats, allChatsCount, searchTerm, onDeleteRequest, on
         <p className="text-sm text-muted-foreground">No results found for "{searchTerm}"</p>
       </div>
     )}
-  </main>
+  </ScrollArea>
 );
 
 export function ChatHistoryPage() {

@@ -1,5 +1,6 @@
 import { SimpleButton } from '@/components/ui/simple-button';
 import { ArrowUp, ChevronDown, Square } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 import { ModelSelectorDropdown } from './model-selector-dropdown';
 import { useChatStore, useAgentStore, useTabStore } from '@/providers/store-provider';
 import { useTabStream } from '@/providers/tab-stream-provider';
@@ -16,8 +17,12 @@ const TokenCounter = ({ tokenCount, maxContext }: { tokenCount: number; maxConte
 };
 
 export const Footer = () => {
-    const { currentDraft, promoteDraft, getModel, getMessages, hasContent, getTokenCount, getMaxContext } = useChatStore((state) => state);
-    const { sendMessages, isAnyDraftStreaming } = useAgentStore((state) => state);
+    const { currentDraft, promoteDraft, getModel, getMessages, hasContent, getTokenCount, getMaxContext } = useChatStore(
+        useShallow((s) => ({ currentDraft: s.currentDraft, promoteDraft: s.promoteDraft, getModel: s.getModel, getMessages: s.getMessages, hasContent: s.hasContent, getTokenCount: s.getTokenCount, getMaxContext: s.getMaxContext })),
+    );
+    const { sendMessages, isAnyDraftStreaming } = useAgentStore(
+        useShallow((s) => ({ sendMessages: s.sendMessages, isAnyDraftStreaming: s.isAnyDraftStreaming })),
+    );
     const { tabId, currentStreamId, setCurrentStreamId } = useTabStream();
 
     const tabs = useTabStore((state) => state.tabs);

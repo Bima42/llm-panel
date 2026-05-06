@@ -4,7 +4,6 @@ import { Navbar } from './navbar';
 import { Chat } from './chat';
 import { Footer } from './footer';
 import { UpdateChatInput, SavedChat } from '@/types/TChat';
-import { chatStore } from '@/stores/chat-store';
 import { useChatStore } from '@/providers/store-provider';
 import { TabStreamProvider } from '@/providers/tab-stream-provider';
 
@@ -16,8 +15,8 @@ interface ChatPageProps {
 
 const ChatPage = ({ tabId, chatId, isActive }: ChatPageProps) => {
     const [localChat, setLocalChat] = useState<SavedChat | null>(null);
-    const { updateCurrentChat } = useChatStore(
-        useShallow((s) => ({ updateCurrentChat: s.updateCurrentChat })),
+    const { updateCurrentChat, setCurrentChat } = useChatStore(
+        useShallow((s) => ({ updateCurrentChat: s.updateCurrentChat, setCurrentChat: s.setCurrentChat })),
     );
 
     // Load this tab's chat data on mount, independent of the global store slot
@@ -34,9 +33,9 @@ const ChatPage = ({ tabId, chatId, isActive }: ChatPageProps) => {
     // below uses reference equality (storeChat !== localChat) to prevent echo loops.
     useEffect(() => {
         if (isActive && localChat) {
-            chatStore.getState().setCurrentChat(localChat);
+            setCurrentChat(localChat);
         }
-    }, [isActive, localChat]);
+    }, [isActive, localChat, setCurrentChat]);
 
     // While active, mirror external store changes (e.g. worktree set from the titlebar)
     // back into local state so the Navbar reflects them. Guard with reference equality

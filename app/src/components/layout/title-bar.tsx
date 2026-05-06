@@ -1,7 +1,6 @@
 import { useLocation } from "@tanstack/react-router";
-import { useTabStore } from "@/providers/store-provider";
-import { chatStore } from "@/stores/chat-store";
-import { tabStore } from "@/stores/tab-store";
+import { useShallow } from "zustand/react/shallow";
+import { useChatStore, useTabStore } from "@/providers/store-provider";
 import { Folder } from "lucide-react";
 
 const shrinkPath = (path: string | undefined): string => {
@@ -26,7 +25,12 @@ const shrinkPath = (path: string | undefined): string => {
 
 export const WindowTitleBar = () => {
   const location = useLocation();
-  const { tabs, activeTabId } = useTabStore((s) => s);
+  const { tabs, activeTabId, updateTabWorktree } = useTabStore(
+    useShallow((s) => ({ tabs: s.tabs, activeTabId: s.activeTabId, updateTabWorktree: s.updateTabWorktree })),
+  );
+  const { hasDraft, hasChat, updateDraft, updateCurrentChat } = useChatStore(
+    useShallow((s) => ({ hasDraft: !!s.currentDraft, hasChat: !!s.currentChat, updateDraft: s.updateDraft, updateCurrentChat: s.updateCurrentChat })),
+  );
   const activeTab = tabs.find((t) => t.id === activeTabId) ?? null;
 
   const pathname = location.pathname;
@@ -46,15 +50,14 @@ export const WindowTitleBar = () => {
       const result = await window.electronAPI.system.openDirectory();
       if (!result.path) return;
 
-      const { currentDraft, currentChat, updateDraft, updateCurrentChat } = chatStore.getState();
-      if (currentDraft) {
+      if (hasDraft) {
         updateDraft({ worktree: result.path });
-      } else if (currentChat) {
+      } else if (hasChat) {
         await updateCurrentChat({ worktree: result.path });
       }
 
       if (activeTabId) {
-        tabStore.getState().updateTabWorktree(activeTabId, result.path);
+        updateTabWorktree(activeTabId, result.path);
       }
     } catch (error) {
       console.error("Error selecting directory:", error);
