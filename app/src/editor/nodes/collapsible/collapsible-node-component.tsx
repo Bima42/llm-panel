@@ -1,3 +1,4 @@
+import type { CollapsibleBlockImageData } from "@/types/TCollapsibleBlock";
 import { useLexicalNodeSelection } from "@lexical/react/useLexicalNodeSelection";
 import { $getNodeByKey, $getRoot, type EditorState, type LexicalEditor } from "lexical";
 import { ChevronRight, Loader2 } from "lucide-react";
@@ -138,6 +139,7 @@ interface CollapsibleNodeComponentProps {
   collapsed: boolean;
   childSections: ChildSection[];
   status: CollapsibleNodeStatus;
+  imageData: CollapsibleBlockImageData | null;
   parentEditor: LexicalEditor;
 }
 

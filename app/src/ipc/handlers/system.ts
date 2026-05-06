@@ -170,3 +170,7 @@ export async function readTree(folderPath: string, fileExclusions: string[] = []
 
   return stdout;
 }
+
+export async function readFileBinary(filePath: string): Promise<Uint8Array> {
+  return fs.readFile(filePath);
+}

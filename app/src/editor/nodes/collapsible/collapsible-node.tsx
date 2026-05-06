@@ -12,6 +12,7 @@ import {
   type Spread,
 } from "lexical";
 import type { ReactNode } from "react";
+import type { CollapsibleBlockImageData } from "@/types/TCollapsibleBlock";
 import { CollapsibleNodeComponent } from "@/editor/nodes/collapsible/collapsible-node-component";
 
 export type CollapsibleNodeStatus = "loading" | "streaming" | "ready";
@@ -24,6 +25,7 @@ export interface ChildSection {
   end: number;
   collapsed: boolean;
   children: ChildSection[];
+  imageData?: CollapsibleBlockImageData | null;
 }
 
 export type SerializedCollapsibleNode = Spread<
@@ -35,6 +37,7 @@ export type SerializedCollapsibleNode = Spread<
     collapsed: boolean;
     childSections: ChildSection[];
     status: CollapsibleNodeStatus;
+    imageData: CollapsibleBlockImageData | null;
   },
   SerializedLexicalNode
 >;
@@ -54,6 +57,14 @@ function $convertCollapsibleElement(domNode: HTMLElement): DOMConversionOutput |
     /* ignore */
   }
 
+  let imageData: CollapsibleBlockImageData | null = null;
+  try {
+    const raw = domNode.getAttribute("data-image-data");
+    if (raw) imageData = JSON.parse(raw);
+  } catch {
+    /* ignore */
+  }
+
   const node = $createCollapsibleNode(
     icon,
     label,
@@ -62,6 +73,7 @@ function $convertCollapsibleElement(domNode: HTMLElement): DOMConversionOutput |
     collapsed,
     childSections,
     "ready",
+    imageData,
   );
   return { node };
 }
@@ -74,6 +86,7 @@ export class CollapsibleNode extends DecoratorNode<ReactNode> {
   __collapsed: boolean;
   __childSections: ChildSection[];
   __status: CollapsibleNodeStatus;
+  __imageData: CollapsibleBlockImageData | null;
 
   static getType(): string {
     return "collapsible-node";
@@ -88,6 +101,7 @@ export class CollapsibleNode extends DecoratorNode<ReactNode> {
       node.__collapsed,
       node.__childSections,
       node.__status,
+      node.__imageData,
       node.__key,
     );
   }
@@ -100,6 +114,7 @@ export class CollapsibleNode extends DecoratorNode<ReactNode> {
     collapsed: boolean = true,
     childSections: ChildSection[] = [],
     status: CollapsibleNodeStatus = "ready",
+    imageData: CollapsibleBlockImageData | null = null,
     key?: NodeKey,
   ) {
     super(key);
@@ -110,6 +125,7 @@ export class CollapsibleNode extends DecoratorNode<ReactNode> {
     this.__collapsed = collapsed;
     this.__childSections = childSections;
     this.__status = status;
+    this.__imageData = imageData;
   }
 
   isInline(): boolean {
@@ -137,6 +153,9 @@ export class CollapsibleNode extends DecoratorNode<ReactNode> {
     if (this.__childSections.length > 0) {
       span.setAttribute("data-child-sections", JSON.stringify(this.__childSections));
     }
+    if (this.__imageData) {
+      span.setAttribute("data-image-data", JSON.stringify(this.__imageData));
+    }
     span.textContent = `${this.__label}: ${this.__metadata}`;
     return { element: span };
   }
@@ -162,6 +181,7 @@ export class CollapsibleNode extends DecoratorNode<ReactNode> {
       serializedNode.collapsed,
       serializedNode.childSections || [],
       "ready",
+      serializedNode.imageData ?? null,
     );
   }
 
@@ -175,6 +195,7 @@ export class CollapsibleNode extends DecoratorNode<ReactNode> {
       collapsed: this.__collapsed,
       childSections: this.__childSections,
       status: "ready",
+      imageData: this.__imageData,
       type: "collapsible-node",
       version: 1,
     };
@@ -191,6 +212,7 @@ export class CollapsibleNode extends DecoratorNode<ReactNode> {
         collapsed={this.__collapsed}
         childSections={this.__childSections}
         status={this.__status}
+        imageData={this.__imageData}
         parentEditor={editor}
       />
     );
@@ -198,6 +220,7 @@ export class CollapsibleNode extends DecoratorNode<ReactNode> {
 
   getTextContent(): string {
     if (this.__status !== "ready") return "";
+    if (this.__imageData) return "";
     return this.__content;
   }
 
@@ -208,6 +231,12 @@ export class CollapsibleNode extends DecoratorNode<ReactNode> {
 
   setContent(content: string): void {
     const writable = this.getWritable();
+    if (writable.__imageData && content !== "") {
+      console.warn(
+        "[CollapsibleNode] setContent called with non-empty content on an image node — ignored.",
+      );
+      return;
+    }
     writable.__content = content;
   }
 
@@ -226,31 +255,55 @@ export class CollapsibleNode extends DecoratorNode<ReactNode> {
     writable.__metadata = metadata;
   }
 
+  setImageData(imageData: CollapsibleBlockImageData | null): void {
+    const writable = this.getWritable();
+    writable.__imageData = imageData;
+  }
+
   appendStreamedEntry(
     entryIcon: string,
     entryLabel: string,
     entryMetadata: string,
     entryContent: string,
     entryChildren: ChildSection[] = [],
+    entryImageData?: CollapsibleBlockImageData | null,
   ): void {
     const writable = this.getWritable();
     const separator = writable.__content.length > 0 ? "\n" : "";
     const start = writable.__content.length + separator.length;
 
-    writable.__content = writable.__content + separator + entryContent;
+    if (entryImageData) {
+      writable.__content = writable.__content + separator;
 
-    writable.__childSections = [
-      ...writable.__childSections,
-      {
-        icon: entryIcon,
-        label: entryLabel,
-        metadata: entryMetadata,
-        start,
-        end: writable.__content.length,
-        collapsed: true,
-        children: entryChildren,
-      },
-    ];
+      writable.__childSections = [
+        ...writable.__childSections,
+        {
+          icon: entryIcon,
+          label: entryLabel,
+          metadata: entryMetadata,
+          start,
+          end: start,
+          collapsed: true,
+          children: [],
+          imageData: entryImageData,
+        },
+      ];
+    } else {
+      writable.__content = writable.__content + separator + entryContent;
+
+      writable.__childSections = [
+        ...writable.__childSections,
+        {
+          icon: entryIcon,
+          label: entryLabel,
+          metadata: entryMetadata,
+          start,
+          end: writable.__content.length,
+          collapsed: true,
+          children: entryChildren,
+        },
+      ];
+    }
   }
 }
 
@@ -262,9 +315,10 @@ export function $createCollapsibleNode(
   collapsed: boolean = true,
   childSections: ChildSection[] = [],
   status: CollapsibleNodeStatus = "ready",
+  imageData: CollapsibleBlockImageData | null = null,
 ): CollapsibleNode {
   return $applyNodeReplacement(
-    new CollapsibleNode(icon, label, metadata, content, collapsed, childSections, status),
+    new CollapsibleNode(icon, label, metadata, content, collapsed, childSections, status, imageData),
   );
 }
 
@@ -287,7 +341,7 @@ export function $createFencedCollapsibleNode(
   status: CollapsibleNodeStatus = "ready",
 ): CollapsibleNode {
   const content = wrapInFences(extension, metadata, rawContent);
-  return $createCollapsibleNode(icon, label, metadata, content, collapsed, childSections, status);
+  return $createCollapsibleNode(icon, label, metadata, content, collapsed, childSections, status, null);
 }
 
 export function $createPlainCollapsibleNode(
@@ -299,5 +353,5 @@ export function $createPlainCollapsibleNode(
   childSections: ChildSection[] = [],
   status: CollapsibleNodeStatus = "ready",
 ): CollapsibleNode {
-  return $createCollapsibleNode(icon, label, metadata, content, collapsed, childSections, status);
+  return $createCollapsibleNode(icon, label, metadata, content, collapsed, childSections, status, null);
 }

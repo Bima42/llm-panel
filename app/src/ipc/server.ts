@@ -6,7 +6,7 @@ import * as db from "./handlers/database";
 import * as images from "./handlers/images";
 import { resolveMessages } from "./handlers/messages/message-resolver";
 import * as system from "./handlers/system";
-import { readFileContent, readFileTree, readTree } from "./handlers/system";
+import { readFileBinary, readFileContent, readFileTree, readTree } from "./handlers/system";
 
 const AGENT_CHANNELS = {
   CHUNK: "agent:stream:chunk",
@@ -24,6 +24,7 @@ export function registerIPC(): void {
   ipcMain.handle("file:readTree", (_, folderPath, fileExclusions) =>
     readTree(folderPath, fileExclusions),
   );
+  ipcMain.handle("file:readBinary", (_, filePath) => readFileBinary(filePath));
 
   ipcMain.handle("db:getSettings", () => db.getSettings());
   ipcMain.handle("db:updateSettings", (_, s) => db.updateSettings(s));

@@ -23,6 +23,13 @@ export function extensionToMime(extension: string): string {
   return EXT_TO_MIME[extension] ?? "application/octet-stream";
 }
 
+export function isImageExtension(filename: string): boolean {
+  const dot = filename.lastIndexOf(".");
+  if (dot < 1) return false;
+  const ext = filename.slice(dot + 1).toLowerCase();
+  return ext === "png" || ext === "jpg" || ext === "jpeg" || ext === "webp" || ext === "gif";
+}
+
 export function loadImageDimensions(blob: Blob): Promise<{ width: number; height: number }> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(blob);
