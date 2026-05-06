@@ -44,8 +44,10 @@ Two exports are deliberately excluded from `ElectronAPI` via the generic `KOmit`
 These functions must never be callable from the renderer. The omission is the security boundary.
 
 **Event interfaces** defined in handler files and merged into `ElectronAPI`:
-- `AgentEvents` in `app/src/ipc/handlers/agent.ts` — `onStreamChunk`, `onStreamError`, `onStreamEnd`
+- `AgentEvents` in `app/src/ipc/handlers/agent.ts` — `onStreamChunk(streamId, cb)`, `onStreamError(streamId, cb)`, `onStreamEnd(streamId, cb)`.
+  Payload interfaces exported from the same file: `StreamChunkPayload { streamId, chunk }`, `StreamErrorPayload { streamId, error }`, `StreamEndPayload { streamId }`.
 - `SystemEvents` in `app/src/ipc/handlers/system.ts` — `onSystemThemeChange`
+- `MenuEvents` (inline in `app/src/ipc/client.ts`) — `onNavigate`. Push channel: `menu:navigate`. Sent by the main process via `webContents.send()` from the native menu setup — not via `ipcMain.handle`, so there is no handler file for this event group.
 
 Each event listener returns `() => void` (an unsubscribe function). The consumer MUST call it — no automatic cleanup.
 
@@ -62,6 +64,18 @@ Critical non-obvious points:
 - `agent:stream:end` is sent when the generator exhausts normally. If the generator **throws**, `server.ts` sends `agent:stream:error` but **NOT** `agent:stream:end` — the renderer's end listener never fires in this case
 - `agent:stream:error` (push event) is sent only on unhandled exceptions in `server.ts`. `ErrorEvent`s emitted by the agent itself are yielded as normal chunks via `agent:stream:chunk` — two separate error paths
 
+### Multi-stream routing via `streamId`
+
+Each stream invocation carries a `streamId` (UUID string) chosen by the caller. `server.ts` includes it in every push-event payload:
+
+```
+agent:stream:chunk  →  { streamId: string; chunk: string }
+agent:stream:error  →  { streamId: string; error: string }
+agent:stream:end    →  { streamId: string }
+```
+
+The renderer's event listeners receive a `streamId` filter argument so that multiple open tabs can stream simultaneously without cross-contamination. `agent.ts` maintains `activeStreams: Map<string, AbortController>` — one controller per in-flight stream. `cleanupStream()` removes the entry only when the stored controller still matches the one that registered it (guards against UUID reuse on a later stream with the same id).
+
 ## Agent Handler — Model Config Dispatch (`app/src/ipc/handlers/agent.ts`)
 
 Resolves source-specific connection details before any model reaches the agent.
@@ -75,6 +89,10 @@ Constructs a `ModelConfig` (`{ model_id, base_url, api_key? }`) by dispatching o
 **`api_key: 'not-needed'` placeholder.** The `openai` npm package throws if `apiKey` is `undefined` or empty string, even for local endpoints that ignore authentication. This placeholder bypasses the SDK constraint. Removing it or replacing it with `undefined` breaks the send flow for all custom models.
 
 Full send flow: `docs/OVERVIEW.md` → Send Message — step 6.
+
+### `cancel(streamId)`
+
+Exposed as `agent:cancel`. Calls `controller.abort()` on the matching `AbortController` and immediately removes the entry from `activeStreams`. No-op if `streamId` is not found (stream already ended, already cancelled, or never started). The renderer MUST invoke this when a tab is closed mid-stream — without it the `AbortController` leaks until the generator exhausts naturally.
 
 ### `getModels()`
 
@@ -126,9 +144,11 @@ Handlers in `registerIPC()` assume the database structure exists and the registr
 
 ## Channel Naming Convention
 
-- Invoke channels: `{domain}:{action}` — e.g. `db:getChatById`, `agent:stream`, `images:save`
-- Push event channels: `{domain}:{action}:{event}` — e.g. `agent:stream:chunk`, `sys:theme:updated`
-- Domains: `sys`, `file`, `db`, `agent`, `commands`, `images`
+- Invoke channels: `{domain}:{action}` — e.g. `db:getChatById`, `agent:stream`, `agent:cancel`, `db:tabs:save`, `db:tabs:load`, `images:save`
+- Push event channels: `{domain}:{action}:{event}` — e.g. `agent:stream:chunk`, `sys:theme:updated`, `menu:navigate`
+- Domains: `sys`, `file`, `db`, `agent`, `commands`, `images`, `menu`
+
+`db:tabs:save(data: PersistedTabsData)` and `db:tabs:load()` persist and restore the tab strip to `database/tabs.json`. `PersistedTabsData`: `{ tabs: Array<{ id, chatId, title, worktree }>, activeTabId: string | null }`. Returns `null` on first launch (ENOENT). `menu` has no `ipcMain.handle` routes — `menu:navigate` is pushed via `webContents.send()` from the native menu setup.
 
 ## Conventions
 
@@ -139,6 +159,7 @@ Handlers in `registerIPC()` assume the database structure exists and the registr
 ## Current State & Gotchas
 
 - **`agent:stream:end` is not sent on exception.** If the generator throws, `agent:stream:error` is sent but `agent:stream:end` never is. The renderer's end listener doesn't fire — the UI stays in streaming state until manual cancel.
+- **Cancelling a stream does not wait for the generator to drain.** `agent:cancel` calls `controller.abort()` and immediately removes the stream from `activeStreams`. The `for await` loop in `server.ts` will throw on the next `yield`, but any chunks already buffered in the generator may still be emitted before the abort propagates. Callers should unsubscribe the chunk listener before or immediately after invoking `agent:cancel` to avoid processing stale chunks.
 - **`api_key: 'not-needed'` is a SDK workaround, not a real key.** The `openai` npm package rejects `undefined` or empty string for `apiKey` even when the endpoint ignores authentication. If the SDK relaxes this constraint in a future version, the placeholder becomes dead code — but must not be removed until verified, since the current SDK version still requires it.
 - **Mixed import style in `server.ts`.** The system handler is imported both as `import * as system` and as `import { readFileContent, readFileTree, readTree } from './handlers/system'`. Inconsistent.
 - **`commands:executeCustom` is manually typed.** No single signature to infer — must be kept in sync manually with the implementation in `server.ts`.
