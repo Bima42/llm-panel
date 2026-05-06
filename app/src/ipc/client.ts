@@ -31,25 +31,31 @@ export function exposeIPC(): void {
     },
 
     agent: {
-      stream: (msgs, model) => ipcRenderer.invoke("agent:stream", msgs, model),
-      cancel: () => ipcRenderer.invoke("agent:cancel"),
-      validateApiKey: (key) => ipcRenderer.invoke("agent:validateApiKey", key),
-      getModels: () => ipcRenderer.invoke("agent:getModels"),
-      onStreamChunk: (callback) => {
-        const handler = (_: any, chunk: string) => callback(chunk);
-        ipcRenderer.on("agent:stream:chunk", handler);
-        return () => ipcRenderer.removeListener("agent:stream:chunk", handler);
-      },
-      onStreamError: (callback) => {
-        const handler = (_: any, error: string) => callback(error);
-        ipcRenderer.on("agent:stream:error", handler);
-        return () => ipcRenderer.removeListener("agent:stream:error", handler);
-      },
-      onStreamEnd: (callback) => {
-        const handler = () => callback();
-        ipcRenderer.on("agent:stream:end", handler);
-        return () => ipcRenderer.removeListener("agent:stream:end", handler);
-      },
+        stream: (streamId, msgs, model) => ipcRenderer.invoke('agent:stream', streamId, msgs, model),
+        cancel: (streamId) => ipcRenderer.invoke('agent:cancel', streamId),
+        validateApiKey: (key) => ipcRenderer.invoke('agent:validateApiKey', key),
+        getModels: () => ipcRenderer.invoke('agent:getModels'),
+        onStreamChunk: (streamId, callback) => {
+            const handler = (_: any, payload: { streamId: string; chunk: string }) => {
+                if (payload.streamId === streamId) callback(payload.chunk);
+            };
+            ipcRenderer.on('agent:stream:chunk', handler);
+            return () => ipcRenderer.removeListener('agent:stream:chunk', handler);
+        },
+        onStreamError: (streamId, callback) => {
+            const handler = (_: any, payload: { streamId: string; error: string }) => {
+                if (payload.streamId === streamId) callback(payload.error);
+            };
+            ipcRenderer.on('agent:stream:error', handler);
+            return () => ipcRenderer.removeListener('agent:stream:error', handler);
+        },
+        onStreamEnd: (streamId, callback) => {
+            const handler = (_: any, payload: { streamId: string }) => {
+                if (payload.streamId === streamId) callback();
+            };
+            ipcRenderer.on('agent:stream:end', handler);
+            return () => ipcRenderer.removeListener('agent:stream:end', handler);
+        }
     },
 
     commands: {

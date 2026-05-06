@@ -1,18 +1,19 @@
 import {
-  $getNodeByKey,
-  DecoratorNode,
-  type EditorConfig,
-  type LexicalEditor,
-  type LexicalNode,
-  type NodeKey,
-  type SerializedLexicalNode,
-  type Spread,
-} from "lexical";
-import { Loader2 } from "lucide-react";
-import type { ReactNode } from "react";
-import { Badge } from "@/components/ui/badge";
-import { useAgentStore } from "@/providers/store-provider";
-import type { MessageRole } from "@/types/TMessage";
+    DecoratorNode,
+    NodeKey,
+    LexicalNode,
+    SerializedLexicalNode,
+    Spread,
+    LexicalEditor,
+    EditorConfig,
+    $getNodeByKey
+} from 'lexical';
+import { ReactNode } from 'react';
+import { Badge } from '@/components/ui/badge';
+import { MessageRole } from '@/types/TMessage';
+import { useAgentStore } from '@/providers/store-provider';
+import { useTabStream } from '@/providers/tab-stream-provider';
+import { Loader2 } from 'lucide-react';
 
 interface MessageBadgeComponentProps {
   role: MessageRole;
@@ -21,13 +22,13 @@ interface MessageBadgeComponentProps {
   editor: LexicalEditor;
 }
 
-const MessageBadgeComponent = ({
-  role,
-  messageId,
-  nodeKey,
-  editor,
-}: MessageBadgeComponentProps) => {
-  const { isStreaming, streamingMessageId } = useAgentStore((state) => state);
+const MessageBadgeComponent = ({ role, messageId, nodeKey, editor }: MessageBadgeComponentProps) => {
+    const { currentStreamId } = useTabStream();
+    const stream = useAgentStore((state) =>
+        currentStreamId ? state.streams.get(currentStreamId) : undefined,
+    );
+    const isStreaming = stream?.isStreaming ?? false;
+    const streamingMessageId = stream?.streamingMessageId ?? null;
 
   const showSpinner = isStreaming && role === "assistant" && messageId === streamingMessageId;
 

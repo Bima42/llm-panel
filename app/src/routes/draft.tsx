@@ -1,6 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { DraftPage } from "@/components/chat/draft-page";
+import { createFileRoute } from '@tanstack/react-router';
 
-export const Route = createFileRoute("/draft")({
-  component: DraftPage,
+// Rendering is handled by TabPanelStack in __root__; this route exists only for URL purposes
+export const Route = createFileRoute('/draft')({
+    component: () => null,
 });

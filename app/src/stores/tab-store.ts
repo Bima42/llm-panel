@@ -11,6 +11,7 @@ export interface Tab {
 export interface TabStoreState {
     tabs: Tab[];
     activeTabId: string | null;
+    tabStreamIds: Map<string, string>;
 
     openTab: (chatId?: string) => string;
     closeTab: (tabId: string) => void;
@@ -18,6 +19,7 @@ export interface TabStoreState {
     updateTabTitle: (tabId: string, title: string) => void;
     updateTabWorktree: (tabId: string, path: string) => void;
     updateTabChatId: (tabId: string, chatId: string) => void;
+    setTabStreamId: (tabId: string, streamId: string | null) => void;
     restoreTabs: (tabs: Tab[], activeTabId: string | null) => void;
     getActiveTab: () => Tab | null;
 }
@@ -39,6 +41,7 @@ function persistTabs(): void {
 export const tabStore = createStore<TabStoreState>()((set, get) => ({
     tabs: [],
     activeTabId: null,
+    tabStreamIds: new Map(),
 
     openTab: (chatId?: string) => {
         const tab = makeTab(chatId);
@@ -48,21 +51,24 @@ export const tabStore = createStore<TabStoreState>()((set, get) => ({
     },
 
     closeTab: (tabId: string) => {
-        const { tabs, activeTabId } = get();
+        const { tabs, activeTabId, tabStreamIds } = get();
 
-        const closingTab = tabs.find((t) => t.id === tabId);
-        if (closingTab?.chatId) {
-            const { isStreaming, streamingChatKey } = agentStore.getState();
-            if (isStreaming && streamingChatKey === closingTab.chatId) {
-                agentStore.getState().cancelStream();
+        // Cancel this tab's stream (if any) before closing
+        const streamId = tabStreamIds.get(tabId);
+        if (streamId) {
+            const stream = agentStore.getState().streams.get(streamId);
+            if (stream?.isStreaming) {
+                agentStore.getState().cancelStream(streamId);
             }
         }
 
         const remaining = tabs.filter((t) => t.id !== tabId);
+        const nextStreamIds = new Map(tabStreamIds);
+        nextStreamIds.delete(tabId);
 
         if (remaining.length === 0) {
             const newTab = makeTab();
-            set({ tabs: [newTab], activeTabId: newTab.id });
+            set({ tabs: [newTab], activeTabId: newTab.id, tabStreamIds: nextStreamIds });
             persistTabs();
             return;
         }
@@ -73,7 +79,7 @@ export const tabStore = createStore<TabStoreState>()((set, get) => ({
             newActiveTabId = remaining[Math.min(idx, remaining.length - 1)].id;
         }
 
-        set({ tabs: remaining, activeTabId: newActiveTabId });
+        set({ tabs: remaining, activeTabId: newActiveTabId, tabStreamIds: nextStreamIds });
         persistTabs();
     },
 
@@ -101,6 +107,18 @@ export const tabStore = createStore<TabStoreState>()((set, get) => ({
             tabs: state.tabs.map((t) => (t.id === tabId ? { ...t, chatId } : t)),
         }));
         persistTabs();
+    },
+
+    setTabStreamId: (tabId, streamId) => {
+        set((state) => {
+            const next = new Map(state.tabStreamIds);
+            if (streamId === null) {
+                next.delete(tabId);
+            } else {
+                next.set(tabId, streamId);
+            }
+            return { tabStreamIds: next };
+        });
     },
 
     restoreTabs: (tabs: Tab[], activeTabId: string | null) => {

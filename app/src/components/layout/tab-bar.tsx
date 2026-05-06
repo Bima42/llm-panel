@@ -1,51 +1,41 @@
 import { X, Plus } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
-import { useChatStore, useTabStore } from '@/providers/store-provider';
+import { useTabStore } from '@/providers/store-provider';
 import { tabStore } from '@/stores/tab-store';
-import { chatStore } from '@/stores/chat-store';
-import type { Tab } from '@/stores/tab-store';
 
 export const TabBar = () => {
     const { tabs, activeTabId, openTab, closeTab, switchTab } = useTabStore((s) => s);
-    const { initDraft, loadChat } = useChatStore((s) => s);
     const navigate = useNavigate();
 
-    const navigateToTab = async (tab: Tab) => {
+    const navigateToTab = (tabId: string) => {
+        const tab = tabStore.getState().tabs.find((t) => t.id === tabId);
+        if (!tab) return;
         if (tab.chatId) {
-            await loadChat(tab.chatId);
-            const loaded = chatStore.getState().currentChat;
-            if (loaded?.worktree) {
-                tabStore.getState().updateTabWorktree(tab.id, loaded.worktree);
-            }
             navigate({ to: '/chat/$id', params: { id: tab.chatId } });
         } else {
-            await initDraft();
             navigate({ to: '/draft' });
         }
     };
 
-    const handleSwitchTab = async (tabId: string) => {
+    const handleSwitchTab = (tabId: string) => {
         if (tabId === activeTabId) return;
         switchTab(tabId);
-        const tab = tabs.find((t) => t.id === tabId);
-        if (tab) await navigateToTab(tab);
+        navigateToTab(tabId);
     };
 
-    const handleOpenTab = async () => {
+    const handleOpenTab = () => {
         openTab();
-        await initDraft();
         navigate({ to: '/draft' });
     };
 
-    const handleCloseTab = async (e: React.MouseEvent, tabId: string) => {
+    const handleCloseTab = (e: React.MouseEvent, tabId: string) => {
         e.stopPropagation();
         const wasActive = tabId === activeTabId;
         closeTab(tabId);
-
+        // Only update the URL if the active tab changed
         if (wasActive) {
-            const { tabs: newTabs, activeTabId: newActiveId } = tabStore.getState();
-            const newActive = newTabs.find((t) => t.id === newActiveId);
-            if (newActive) await navigateToTab(newActive);
+            const { activeTabId: newActiveId } = tabStore.getState();
+            if (newActiveId) navigateToTab(newActiveId);
         }
     };
 

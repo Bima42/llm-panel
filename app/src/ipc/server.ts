@@ -37,23 +37,23 @@ export function registerIPC(): void {
   ipcMain.handle("db:tabs:save", (_, data) => db.saveTabs(data));
   ipcMain.handle("db:tabs:load", () => db.loadTabs());
 
-  ipcMain.handle("agent:stream", async (event, msgs, model) => {
-    try {
-      const resolvedMessages = await resolveMessages(msgs);
-      const generator = agent.stream(resolvedMessages, model);
-      for await (const chunk of generator) {
-        event.sender.send(AGENT_CHANNELS.CHUNK, chunk);
-      }
-      event.sender.send(AGENT_CHANNELS.END);
-    } catch (error: any) {
-      console.error("Agent stream error:", error);
-      const errorMessage = error.message || "An unknown error occurred in the agent.";
-      event.sender.send(AGENT_CHANNELS.ERROR, errorMessage);
-    }
-  });
-  ipcMain.handle("agent:cancel", () => agent.cancel());
-  ipcMain.handle("agent:validateApiKey", (_, key) => agent.validateApiKey(key));
-  ipcMain.handle("agent:getModels", () => agent.getModels());
+    ipcMain.handle('agent:stream', async (event, streamId: string, msgs, model) => {
+        try {
+            const resolvedMessages = await resolveMessages(msgs);
+            const generator = agent.stream(streamId, resolvedMessages, model);
+            for await (const chunk of generator) {
+                event.sender.send(AGENT_CHANNELS.CHUNK, { streamId, chunk });
+            }
+            event.sender.send(AGENT_CHANNELS.END, { streamId });
+        } catch (error: any) {
+            console.error('Agent stream error:', error);
+            const errorMessage = error.message || 'An unknown error occurred in the agent.';
+            event.sender.send(AGENT_CHANNELS.ERROR, { streamId, error: errorMessage });
+        }
+    });
+    ipcMain.handle('agent:cancel', (_, streamId: string) => agent.cancel(streamId));
+    ipcMain.handle('agent:validateApiKey', (_, key) => agent.validateApiKey(key));
+    ipcMain.handle('agent:getModels', () => agent.getModels());
 
   ipcMain.handle("commands:getRegistry", () => commandsRegistry.getRegistry());
   ipcMain.handle("commands:execute", (_, executable, args, cwd) =>
